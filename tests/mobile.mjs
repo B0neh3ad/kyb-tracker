@@ -630,11 +630,12 @@ try {
   reader.setDefaultTimeout(8500);
   await reader.goto("http://localhost:3000");
   await reader.getByRole("button", { name: "게시물", exact: true }).click();
-  await reader
-    .locator(".post")
-    .first()
-    .getByRole("button", { name: "댓글 0개 모두 보기" })
-    .click();
+  const firstPost = reader.locator(".post").first();
+  const openComments = firstPost.getByRole("button", { name: "댓글 0개 보기" });
+  await openComments.waitFor();
+  assert.doesNotMatch(await firstPost.innerText(), /모두 보기/);
+  assert.equal(await openComments.locator(".lucide-message-circle").count(), 1);
+  await openComments.click();
   await reader.getByPlaceholder("이름").fill("방문객");
   await reader.getByPlaceholder("댓글 남기기").fill("게시글에 댓글");
   await reader.getByRole("button", { name: "댓글 보내기" }).click();
@@ -643,6 +644,17 @@ try {
     await reader.locator(".post,.behind,.source,.sheet,.shade").count(),
     0,
   );
+  const commentRow = reader.locator(".entry").first();
+  const replyButton = commentRow.getByRole("button", { name: "답글 달기" });
+  const replyBox = await replyButton.boundingBox();
+  const likeBox = await commentRow
+    .getByRole("button", { name: "좋아요" })
+    .boundingBox();
+  assert(
+    replyBox.x > 180 && replyBox.x < likeBox.x && replyBox.y === likeBox.y,
+  );
+  assert.equal(await replyButton.innerText(), "");
+  assert((await commentRow.boundingBox()).height < 90);
   await reader.getByRole("button", { name: "뒤로", exact: true }).click();
   await reader.getByRole("button", { name: "응원", exact: true }).click();
   const cheer = reader.locator(".cheer-entry").first();
@@ -680,7 +692,11 @@ try {
   await reader.close();
   await back();
   await page.locator(".gallery button").first().click();
-  await click("댓글 1개 모두 보기");
+  assert.doesNotMatch(
+    await page.locator(".post").first().innerText(),
+    /모두 보기/,
+  );
+  await click("댓글 1개 보기");
   await wait("게시글에 댓글");
   assert.equal(await page.locator(".source").count(), 0);
   await click("답글 달기");

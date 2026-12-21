@@ -163,11 +163,9 @@ function Entry({
     return () => select((active) => (active === i.id ? undefined : active));
   }, [select, i.id]);
   const post = i.kind === "post";
-  const compact = page === "응원";
+  const compact = page === "응원" || page === "댓글";
   const nested =
-    reply &&
-    (page === "댓글" || page === "응원" || page === "내 프로필") &&
-    i.kind !== "reply";
+    reply && (compact || page === "내 프로필") && i.kind !== "reply";
   const actionLabel =
     i.kind === "comment" || i.kind === "reply" ? "답글" : "댓글";
   const comments = () => go(post ? "댓글" : "응원 한마디", { id: i.id });
@@ -196,7 +194,13 @@ function Entry({
     <div className="row actions">
       {!compact && like}
       <button
-        aria-label={compact ? actionLabel + " 달기" : undefined}
+        aria-label={
+          post
+            ? `댓글 ${i.replies}개 보기`
+            : compact
+              ? actionLabel + " 달기"
+              : undefined
+        }
         aria-expanded={reply ? editing : undefined}
         onClick={() => {
           if (!reply) return comments();
@@ -290,9 +294,6 @@ function Entry({
         <div className="post-body">
           {actions}
           <p>{i.body}</p>
-          <button className="text-sm" onClick={comments}>
-            댓글 {i.replies}개 모두 보기
-          </button>
         </div>
       </article>
     );
