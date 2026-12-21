@@ -30,11 +30,16 @@ async function recordedPath(tx: Tx, records: Record<string, any>[]) {
   if (candidates.size) {
     const stops = await rows(
       tx,
-      sql`select at from kyb.audit where action in ('stop','hide','resume') and at between ${samples[0].at} and ${samples.at(-1)!.at}`,
+      sql`select uid,at from kyb.audit where action in ('stop','hide','resume') and at between ${samples[0].at} and ${samples.at(-1)!.at}`,
     );
     for (const i of candidates)
       if (
-        stops.some(({ at }) => samples[i - 1].at <= at && at <= samples[i].at)
+        stops.some(
+          ({ uid, at }) =>
+            uid === records[i].uid &&
+            samples[i - 1].at <= at &&
+            at <= samples[i].at,
+        )
       )
         candidates.delete(i);
   }
@@ -59,7 +64,12 @@ async function recalculate({ tx }: Context) {
 // and the owner can remove the workout as one unit.
 const block = 2048;
 const batch = sql`((-segment) / ${block}::int)`;
-async function importWalk(c: Context, b: any, now: number) {
+async function insertWalk(
+  c: Context,
+  version: number,
+  data: unknown,
+  now: number,
+) {
   const { tx } = c;
   const coords = z
     .array(
@@ -72,7 +82,7 @@ async function importWalk(c: Context, b: any, now: number) {
     )
     .min(2)
     .max(1600)
-    .parse(b.points);
+    .parse(data);
   const start = coords[0][0],
     end = coords.at(-1)![0];
   check(
@@ -117,7 +127,7 @@ async function importWalk(c: Context, b: any, now: number) {
   const offset = n * block;
   check(offset < 2147481600);
   await tx.execute(sql`insert into kyb.points(id,uid,consent,sharing_version,segment,observed,at,visible,lat,lng,meters)
-    select f.id,${c.me!.id},2,${b.version},-(${offset}::int)-f.segment,f.at,f.at,${new Date(now).toISOString()}::timestamptz,f.lat,f.lng,0
+    select f.id,${c.me!.id},2,${version},-(${offset}::int)-f.segment,f.at,f.at,${new Date(now).toISOString()}::timestamptz,f.lat,f.lng,0
     from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as f(id uuid,at timestamptz,lat float8,lng float8,segment int)
     where not exists(select 1 from kyb.points where not hidden and at=f.at)`);
   const inserted = await one(
@@ -125,9 +135,8 @@ async function importWalk(c: Context, b: any, now: number) {
     sql`select count(*) n from kyb.points where ${batch}=${n} and segment<0`,
   );
   check(+inserted.n >= 2, "기존 보고와 중복되는 경로입니다", 409);
-  await recalculate(c);
   await audit(c, "importWalk", points[0].id);
-  return { count: +inserted.n };
+  return +inserted.n;
 }
 export async function location(c: Context, a: string, b: any) {
   const { tx, owner } = c;
@@ -233,7 +242,20 @@ export async function location(c: Context, a: string, b: any) {
     ).t,
   );
   check(trip(now).open, "위치 보고 기간이 아닙니다");
-  if (a === "importWalk") return importWalk(c, b, now);
+  if (a === "importWalk") {
+    // One request transaction holds the sharing lock and rolls back every
+    // workout if even the last selection is invalid or already registered.
+    const walks = z
+      .array(z.unknown())
+      .min(1)
+      .max(20)
+      .parse(b.walks === undefined ? [b.points] : b.walks);
+    let count = 0;
+    for (const walk of walks)
+      count += await insertWalk(c, state.version, walk, now);
+    await recalculate(c);
+    return { count };
+  }
   const { id, lat, lng, observed } = z
     .object({
       id: z.uuid(),

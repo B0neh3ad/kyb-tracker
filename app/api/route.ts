@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
     const photo = req.headers.get("content-type") === "image/jpeg";
     const raw = await req.arrayBuffer();
     check(
-      raw.byteLength <= (photo ? 3500000 : 128000),
+      raw.byteLength <= (photo ? 3500000 : 2000000),
       "입력 용량을 줄여 주세요",
       413,
     );

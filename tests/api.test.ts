@@ -239,12 +239,24 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
       [t0 + 540000, 37.467, 126.95, 0],
     ],
   };
+  await owner.send(
+    "importWalk",
+    { version, consent: "immediate", walks: [nextWalk.points, walk.points] },
+    409,
+  );
+  assert.deepEqual((await guest.send("track")).points, track);
+  const breakTime = new Date(t0 + 300000);
+  await sql`insert into kyb.audit(uid,action,at) values(${registered.id},'stop',${breakTime})`;
   await owner.send("importWalk", nextWalk);
   const combined = (await guest.send("track")).points;
   assert.equal(combined.length, 6);
   assert.equal(combined[4].bridge, true);
   assert.equal(combined[4].segment, combined[3].segment);
   assert(combined[4].meters > combined[3].meters);
+  await sql`insert into kyb.audit(uid,action,at) values(${(await owner.state()).me.id},'stop',${breakTime})`;
+  const interrupted = (await guest.send("track")).points;
+  assert(!interrupted[4].bridge);
+  assert.notEqual(interrupted[4].segment, interrupted[3].segment);
   await owner.send("deleteWalk", { id: combined[4].id });
   assert.deepEqual((await guest.send("track")).points, track);
   await owner.send("stop");

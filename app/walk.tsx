@@ -28,7 +28,7 @@ export function WalkImport({ test }: { test?: TestMode }) {
   const input = useRef<HTMLInputElement>(null);
   const [draft, stage] = useState<Draft>();
   const [files, setFiles] = useState<RouteFile[]>([]);
-  const [index, setIndex] = useState("");
+
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
   const joined = useMemo(
@@ -39,11 +39,22 @@ export function WalkImport({ test }: { test?: TestMode }) {
   const latest = points.at(-1);
   const count = draft?.routes.length ?? test?.walks.length ?? 0;
 
+  const conflict =
+    !test &&
+    draft &&
+    draft.routes.some((walk, i) =>
+      draft.routes.some(
+        (other, j) =>
+          j < i &&
+          other[0].at <= walk.at(-1)!.at &&
+          walk[0].at <= other.at(-1)!.at,
+      ),
+    );
+  const tooMany = !test && count > 20;
   function reset() {
     stage(undefined);
     setAgree(false);
     setError("");
-    setIndex("");
     scroll.current?.scrollTo(0, 0);
   }
   async function open(picked: File[], example = false) {
@@ -71,16 +82,23 @@ export function WalkImport({ test }: { test?: TestMode }) {
       );
   }
   async function choose(i: string) {
-    reset();
-    setIndex(i);
+    setError("");
+    setAgree(false);
     try {
+      const route = parseRoute(await files[Number(i)].read(), now, !!test);
       stage({
-        routes: [parseRoute(await files[Number(i)].read(), now, !!test)],
+        routes: test ? [route] : [...(draft?.routes ?? []), route],
         example: false,
       });
+      scroll.current?.scrollTo(0, 0);
     } catch (e) {
       setError(errorText(e));
     }
+  }
+  function exclude(i: number) {
+    setAgree(false);
+    setError("");
+    stage({ routes: draft!.routes.filter((_, j) => j !== i), example: false });
   }
   async function register() {
     if (!draft) return;
@@ -89,16 +107,14 @@ export function WalkImport({ test }: { test?: TestMode }) {
       reset();
       return;
     }
-    if (!agree || draft.routes.length !== 1) return;
+    if (!agree || conflict || tooMany) return;
+    const walks = draft.routes.map((route) =>
+      route.map((p) => [Date.parse(p.at), p.lat, p.lng, p.segment]),
+    );
     await api("importWalk", {
       version: sharing.version,
       consent: "immediate",
-      points: draft.routes[0].map((p) => [
-        Date.parse(p.at),
-        p.lat,
-        p.lng,
-        p.segment,
-      ]),
+      ...(walks.length === 1 ? { points: walks[0] } : { walks }),
     });
     home("트래커");
     toast("경로를 등록하고 공개했습니다.");
@@ -107,7 +123,10 @@ export function WalkImport({ test }: { test?: TestMode }) {
   return (
     <>
       {!test && <Top title="걷기 기록 가져오기" />}
-      <div ref={scroll} className="scroll gpx-view">
+      <div
+        ref={scroll}
+        className={"scroll gpx-view" + (draft ? " reviewing" : "")}
+      >
         {latest && (
           <MapView
             key={draft ? "review" : "registered"}
@@ -145,10 +164,7 @@ export function WalkImport({ test }: { test?: TestMode }) {
                 joined.overlap) && (
                 <div>
                   {joined.bridges > 0 && (
-                    <small>
-                      주황색 점선은 파일 사이의 이동을 직선으로 추정한
-                      구간입니다.
-                    </small>
+                    <small>주황색 점선은 기록 사이의 추정 경로입니다.</small>
                   )}
                   {joined.separated > 0 && (
                     <small>
@@ -156,7 +172,7 @@ export function WalkImport({ test }: { test?: TestMode }) {
                       연결하지 않았어요.
                     </small>
                   )}
-                  {joined.overlap && (
+                  {test && joined.overlap && (
                     <small>
                       시간이 겹친 부분은 먼저 시작한 기록만 사용했어요.
                     </small>
@@ -195,12 +211,52 @@ export function WalkImport({ test }: { test?: TestMode }) {
                 </li>
               </ol>
               <small className="mt-3">
-                파일은 이 기기에서만 읽습니다. 등록할 때 선택한 경로의 시각과 약
-                100m 격자 위치만 전송합니다.
+                GPX 여러 개를 함께 선택할 수도 있습니다. 파일은 이 기기에서만
+                읽고, 등록할 때 선택한 경로의 시각과 약 100m 격자 위치만
+                전송합니다.
               </small>
             </div>
           )}
 
+          {files.length > 0 && (!draft || !test) && (
+            <label>
+              {!draft && "운동 경로 " + files.length + "개"}
+              <select
+                value=""
+                onChange={(e) => {
+                  const i = e.target.value;
+                  run(() => choose(i));
+                }}
+              >
+                <option value="" disabled>
+                  {draft ? "ZIP에서 운동 추가" : "경로 선택"}
+                </option>
+                {files.map((file, i) => (
+                  <option key={i} value={i}>
+                    {file.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {draft && !test && count > 1 && (
+            <details open={conflict || tooMany} className="walk-selection">
+              <summary>선택한 걷기 기록 {count}개</summary>
+              {draft.routes.map((route, i) => (
+                <div className="row justify-between" key={i}>
+                  <small>
+                    {stamp(route[0].at)} ~ {stamp(route.at(-1)!.at)}
+                  </small>
+                  <button
+                    className="danger min-h-11 px-2"
+                    onClick={() => exclude(i)}
+                  >
+                    제외
+                  </button>
+                </div>
+              ))}
+            </details>
+          )}
           {draft ? (
             <>
               {test ? (
@@ -208,6 +264,15 @@ export function WalkImport({ test }: { test?: TestMode }) {
                   선택한 GPX {count}개를 이 브라우저에만 저장합니다. 실제
                   트래커에는 공개되지 않습니다.
                 </small>
+              ) : tooMany ? (
+                <p role="alert" className="danger">
+                  한 번에 운동 20개까지 등록할 수 있어요. 일부 기록을 제외해
+                  주세요.
+                </p>
+              ) : conflict ? (
+                <p role="alert" className="danger">
+                  시간이 겹치는 기록을 제외한 뒤 경로를 확인해 주세요.
+                </p>
               ) : !trip(now).open ? (
                 <p>위치 보고 기간이 아닙니다.</p>
               ) : !sharing.active ? (
@@ -219,23 +284,27 @@ export function WalkImport({ test }: { test?: TestMode }) {
                     checked={agree}
                     onChange={(e) => setAgree(e.target.checked)}
                   />
-                  이 경로는 등록 즉시 링크를 아는 누구나 볼 수 있고 여정 종료
-                  후에도 공개됩니다. 공개에 동의합니다.
+                  선택한 경로는 등록 즉시 링크를 아는 누구나 볼 수 있고 여정
+                  종료 후에도 공개됩니다. 공개에 동의합니다.
                 </label>
               )}
-              <button
-                className="primary"
-                disabled={
-                  !test && (!trip(now).open || !sharing.active || !agree)
-                }
-                onClick={() => run(register)}
-              >
-                <Check />
-                경로 등록
-              </button>
-              <button className="soft" onClick={reset}>
-                취소
-              </button>
+              <div className="walk-actions">
+                <button className="soft" onClick={reset}>
+                  취소
+                </button>
+                <button
+                  className="primary"
+                  disabled={
+                    !!conflict ||
+                    tooMany ||
+                    (!test && (!trip(now).open || !sharing.active || !agree))
+                  }
+                  onClick={() => run(register)}
+                >
+                  <Check />
+                  경로 등록
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -263,31 +332,10 @@ export function WalkImport({ test }: { test?: TestMode }) {
                   )}
                 </>
               )}
-              {files.length > 0 && (
-                <label>
-                  운동 경로 {files.length}개
-                  <select
-                    value={index}
-                    onChange={(e) => {
-                      const i = e.target.value;
-                      run(() => choose(i));
-                    }}
-                  >
-                    <option value="" disabled>
-                      경로 선택
-                    </option>
-                    {files.map((file, i) => (
-                      <option key={i} value={i}>
-                        {file.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
               <input
                 hidden
                 type="file"
-                multiple={!!test}
+                multiple
                 ref={input}
                 aria-label="건강 데이터 파일"
                 accept={

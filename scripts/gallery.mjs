@@ -13,6 +13,8 @@ for (const [id, label] of [
   ["reset", "새 비밀번호 설정"],
   ["profile-tab", "프로필 탭"],
   ["walk", "걷기 기록 가져오기"],
+  ["walk-wide", "등록 전 전체 화면"],
+  ["walk-guest", "소형 화면 방문자 지도"],
   ["walk-published", "등록 직후 공개 지도"],
   ["gpx-review", "GPX 등록 전 확인"],
   ["history", "위치 기록 관리"],

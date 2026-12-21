@@ -6,7 +6,8 @@ import {
   Clock3,
   ChevronLeft,
   LocateFixed,
-  Footprints,
+  Expand,
+  Shrink,
   Heart,
   Flag,
   MapPin,
@@ -102,6 +103,7 @@ export function MapView({
   const timeline = !preview && !past && points.length > 1;
   const browsing = timeline && time !== null;
   const selected = browsing ? positionAt(points as PathPoint[], time) : null;
+  const [wide, expand] = useState(false);
   const [retry, reload] = useState(0);
   const [failed, fail] = useState(false),
     [place, set] = useState(""),
@@ -109,6 +111,14 @@ export function MapView({
   const { home, now } = useApp();
   const p = points.at(-1),
     ended = trip(now).ended;
+  useEffect(() => {
+    if (!wide) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") expand(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [wide]);
   function fitAll() {
     const v = view.current;
     if (!v || points.length < 2) return;
@@ -127,6 +137,14 @@ export function MapView({
     const node = el.current!;
     node.replaceChildren();
     view.current = null;
+    const observer = new ResizeObserver(() => {
+      const v = view.current;
+      if (!v) return;
+      const position = v.map.getCenter();
+      v.map.relayout();
+      v.map.setCenter(position);
+    });
+    observer.observe(node);
     sdk()
       .then((m) => {
         if (!live) return;
@@ -211,6 +229,7 @@ export function MapView({
       });
     return () => {
       live = false;
+      observer.disconnect();
       node.replaceChildren();
     };
   }, [p, past, fitRoute, retry]);
@@ -242,7 +261,13 @@ export function MapView({
     view.current?.map.panTo(view.current.center);
   }
   return (
-    <div className={"map " + (preview ? "preview" : "")}>
+    <div
+      className={[
+        "map",
+        preview ? "preview" : "public-map",
+        wide ? "map-wide" : "",
+      ].join(" ")}
+    >
       <div ref={el} className="absolute inset-0" />
       {failed && (
         <div className="fallback">
@@ -265,14 +290,26 @@ export function MapView({
           )}
         </div>
       )}
-      {preview ? (
-        <b className="route">{caption}</b>
-      ) : (
-        !past && (
-          <b className="route">
-            <Flag size={16} /> 서울대　→　동해
-          </b>
-        )
+      <button
+        className="round map-size"
+        aria-label={wide ? "전체 화면 닫기" : "지도 전체 화면"}
+        aria-pressed={wide}
+        onClick={() => expand(!wide)}
+      >
+        {wide ? <Shrink size={19} /> : <Expand size={19} />}
+      </button>
+      {!wide &&
+        (preview ? (
+          <b className="route">{caption}</b>
+        ) : (
+          !past && (
+            <b className="route">
+              <Flag size={14} /> 서울대 → 동해
+            </b>
+          )
+        ))}
+      {!preview && points.some((p) => p.bridge) && (
+        <small className="bridge-note">추정 구간</small>
       )}
       {!failed && (
         <>
@@ -378,80 +415,54 @@ export function MapView({
           )}
         </section>
       )}
-      {!preview && !browsing && (
-        <section className="mapcard">
-          <div className="row justify-between">
-            <div>
-              <small>
-                <strong className={past ? "pastlabel" : ""}>
-                  {past ? "당시 용범이 위치" : "● 최근 위치"}
-                </strong>
-                　
-                {p
-                  ? stamp(p.at) + " 보고"
+      {!preview && !browsing && !wide && (
+        <section className="mapcard journey-summary">
+          <button
+            className="journey-location"
+            disabled={!p}
+            aria-label={p ? "위치 확대" : undefined}
+            onClick={() => {
+              center();
+              view.current?.map.setLevel(3);
+            }}
+          >
+            <b>
+              <span className={past ? "past-dot" : ""} />
+              {p
+                ? place ||
+                  (past ? "당시 위치" : ended ? "마지막 위치" : "최근 위치")
+                : past
+                  ? "공개된 위치가 없어요"
                   : ended
                     ? "여정 종료"
-                    : "서울대 → 동해"}
-              </small>
-              <h2>
-                {p
-                  ? place ||
-                    (past
-                      ? "당시 위치"
-                      : ended
-                        ? "마지막 위치"
-                        : "최근 공개 위치")
-                  : past
-                    ? "공개된 위치가 없어요"
-                    : "첫 위치 보고를 기다리고 있어요"}
-              </h2>
-            </div>
-            {past ? (
-              <button aria-label="닫기" onClick={() => home("트래커")}>
-                <X />
-              </button>
-            ) : (
-              p && (
-                <button
-                  aria-label="위치 확대"
-                  onClick={() => {
-                    center();
-                    view.current?.map.setLevel(3);
-                  }}
-                >
-                  <ChevronRight />
-                </button>
-              )
-            )}
-          </div>
-          {points.some((p) => p.bridge) && (
-            <small className="bridge-note">
-              주황색 점선은 운동 기록 사이의 추정 경로입니다.
-            </small>
-          )}
-          <div className="row justify-between border-t pt-3 mt-4">
-            <b className="row text-lg" title="추정 거리">
-              <Footprints />
-              <small>추정</small>
-              {p ? (p.meters / 1000).toFixed(1) : "—"} km
+                    : "첫 위치를 기다리고 있어요"}
             </b>
-            <button
-              className="primary"
-              onClick={() => home(past ? "트래커" : "응원")}
-            >
-              {past ? (
-                <>
-                  <LocateFixed />
-                  {ended ? "마지막" : "현재"} 위치로
-                </>
-              ) : (
-                <>
-                  <Heart />
-                  응원하기
-                </>
-              )}
-            </button>
-          </div>
+            <small>
+              {p
+                ? (past ? "댓글 당시 " : "") +
+                  stamp(p.at) +
+                  " · 약 " +
+                  (p.meters / 1000).toFixed(1) +
+                  " km"
+                : "서울대 → 동해"}
+            </small>
+          </button>
+          <button
+            className="primary"
+            onClick={() => home(past ? "트래커" : "응원")}
+          >
+            {past ? (
+              <>
+                <LocateFixed size={17} />
+                {ended ? "마지막" : "현재"} 위치로
+              </>
+            ) : (
+              <>
+                <Heart size={17} />
+                응원하기
+              </>
+            )}
+          </button>
         </section>
       )}
     </div>

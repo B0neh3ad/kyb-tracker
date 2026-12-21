@@ -138,7 +138,10 @@ export default function Page() {
         arg,
       }}
     >
-      <main aria-busy={busy}>
+      <main
+        aria-busy={busy}
+        className={page === "트래커" ? "tracker-screen" : undefined}
+      >
         {!state.csrf ? (
           <div className="empty grow">
             <Turtle size={64} />

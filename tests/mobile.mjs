@@ -264,6 +264,22 @@ try {
       )
       .join("") +
     "</trkseg></trk></gpx>";
+  const older = gpx
+    .replace(
+      /<time>([^<]+)<\/time>/g,
+      (_, time) =>
+        "<time>" +
+        new Date(Date.parse(time) - 1200000).toISOString() +
+        "</time>",
+    )
+    .replace(
+      /lat="([0-9.]+)"/g,
+      (_, lat) => 'lat="' + (Number(lat) - 0.016) + '"',
+    );
+  await zip.add(
+    "apple_health_export/workout-routes/morning.gpx",
+    new TextReader(older),
+  );
   await zip.add(
     "apple_health_export/export.xml",
     new TextReader("PRIVATE_DATA"),
@@ -282,7 +298,23 @@ try {
     if (r.method() === "POST") outgoing.push(r.postData() || "");
   };
   page.on("request", collect);
-  await page.locator("input[type=file]").setInputFiles({
+  const ownerPicker = page.locator("input[type=file]");
+  await ownerPicker.setInputFiles(
+    [gpx, older].map((xml, i) => ({
+      name: i + ".gpx",
+      mimeType: "application/gpx+xml",
+      buffer: Buffer.from(xml),
+    })),
+  );
+  await wait("선택한 걷기 기록 2개");
+  await click("지도 전체 화면");
+  await page.waitForFunction(
+    () => document.querySelector(".map")?.clientHeight === innerHeight,
+  );
+  await snap("walk-wide");
+  await click("전체 화면 닫기");
+  await click("취소");
+  await ownerPicker.setInputFiles({
     name: "export.zip",
     mimeType: "application/zip",
     buffer: zipBytes,
@@ -295,13 +327,46 @@ try {
   await wait("등록 전 확인");
   if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY)
     await page.locator(".preview .marker").waitFor();
+  await page.getByRole("checkbox").check();
+  await routes.selectOption({ label: "route_2026-12-21.gpx" });
+  await page.getByText(/시간이 겹치는 기록/).waitFor();
+  assert(await btn("경로 등록").isDisabled());
+  await click("제외");
+  await routes.selectOption({ label: "morning.gpx" });
+  await wait("선택한 걷기 기록 2개");
   await snap("walk");
+  const submitBox = await btn("경로 등록").boundingBox();
+  assert(submitBox.y + submitBox.height <= 844);
+  assert((await page.locator(".preview").boundingBox()).height >= 405);
   assert(await btn("경로 등록").isDisabled());
   assert(!outgoing.join("").includes("importWalk"));
   await page.getByRole("checkbox").check();
   await click("경로 등록");
   await btn("시간별 보기").waitFor();
+  await page.getByText("추정 구간", { exact: true }).waitFor();
+  await page.getByRole("status").waitFor({ state: "detached" });
   await snap("walk-published");
+  const guest = await browser.newPage({
+    viewport: { width: 320, height: 568 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  await guest.goto("http://localhost:3000");
+  await guest
+    .getByText("추정 구간", { exact: true })
+    .waitFor({ timeout: 8500 });
+  assert.doesNotMatch(
+    await guest.locator("main").innerText(),
+    /GPX|ZIP|등록|파일|운동 기록|개 이어 보기/,
+  );
+  assert((await guest.locator(".map").boundingBox()).height >= 450);
+  assert((await guest.locator(".journey-summary").boundingBox()).height < 85);
+  await guest.screenshot({ path: ".local/screen-walk-guest.png" });
+  await guest.getByRole("button", { name: "지도 전체 화면" }).click();
+  assert.equal((await guest.locator(".map").boundingBox()).height, 568);
+  await guest.keyboard.press("Escape");
+  await guest.locator(".journey-summary").waitFor();
+  await guest.close();
   if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY) {
     await click("전체 경로");
     await click("김용범 위치");
@@ -309,7 +374,7 @@ try {
   await menu();
   await click("위치 기록 관리");
   const del = page.getByRole("button", { name: /걷기 기록 삭제/ });
-  await del.waitFor();
+  await del.nth(1).waitFor();
   await wait("공개");
   page.off("request", collect);
   assert.doesNotMatch(
@@ -317,8 +382,14 @@ try {
     /PRIVATE_DATA|<trkpt|export.zip|route_2026/,
   );
   const sent = JSON.parse(outgoing.find((v) => v.includes("importWalk")));
-  assert.equal(sent.points.length, 4);
-  assert.notEqual(sent.points[0][2], 126.9521);
+  assert.deepEqual(
+    sent.walks.map((w) => w.length),
+    [4, 4],
+  );
+  assert.notEqual(sent.walks[0][0][2], 126.9521);
+  page.once("dialog", (d) => d.accept());
+  await del.first().click();
+  await del.nth(1).waitFor({ state: "detached" });
   page.once("dialog", (d) => d.accept());
   await del.click();
   await del.waitFor({ state: "detached" });
