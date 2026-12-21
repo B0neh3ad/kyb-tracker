@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import {
   Menu,
+  CircleUserRound,
   Map,
   Images,
   HandHeart,
@@ -13,12 +14,13 @@ import { App, Data, api, session, Turtle } from "./ui";
 import { useKeyboard } from "./use-keyboard";
 import { trip, tabs } from "../lib/trip";
 import { LocationHistory, RouteDemo } from "./locations";
+import { WalkImport } from "./walk";
 import { Tracker, Report } from "./map";
 import { Account } from "./account";
 import { Social } from "./social";
 import { Support } from "./support";
 import { Operations } from "./operations";
-const icons = [Map, Images, HandHeart, MessageCircleHeart];
+const icons = [Map, Images, HandHeart, MessageCircleHeart, CircleUserRound];
 const first = { page: tabs[0], arg: {} as Data };
 export default function Page() {
   useKeyboard();
@@ -199,6 +201,8 @@ export default function Page() {
                 <Tracker />
               ) : page === "내 위치 보고" && owner ? (
                 <Report />
+              ) : page === "걷기 기록 가져오기" && owner ? (
+                <WalkImport />
               ) : page === "위치 기록 관리" && owner ? (
                 <LocationHistory />
               ) : page === "경로 테스트" && admin ? (
@@ -235,9 +239,9 @@ export default function Page() {
                 <Account />
               )}
             </div>
-            {main && (
-              <nav>
-                {tabs.map((t, i) => {
+            {(main || (me && page === "내 프로필")) && (
+              <nav aria-label="주요 화면">
+                {(me ? [...tabs, "내 프로필"] : tabs).map((t, i) => {
                   const Icon = icons[i];
                   return (
                     (i !== 2 || state.donations) && (
@@ -250,7 +254,7 @@ export default function Page() {
                         <span>
                           <Icon size={22} />
                         </span>
-                        {t}
+                        {t === "내 프로필" ? "프로필" : t}
                       </button>
                     )
                   );

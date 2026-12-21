@@ -7,9 +7,9 @@ import {
 import {
   LogOut,
   MailPlus,
+  Footprints,
   MapPin,
   CircleUserRound,
-  MessageCircle,
   HandHeart,
   Trophy,
   Settings,
@@ -436,7 +436,7 @@ function Member() {
   const { me, admin, owner, go, home, run, refresh, page, arg, donations } =
     useApp();
   const [tab, set] = useState(arg.tab || "응원");
-  const data = useData(me && donations ? "mine" : "");
+  const data = useData(page === "내 프로필" && me && donations ? "mine" : "");
   const inbox = useData(admin && page === "메뉴" ? "inbox" : "");
   const unread = inbox.items?.filter((i: Data) => !i.checked).length;
   const profile = page === "내 프로필";
@@ -513,8 +513,8 @@ function Member() {
         </div>
       </>
     );
-  const line = (title: string, icon: any, dest = title, tab?: string) => (
-    <Line onClick={() => go(dest, { tab })}>
+  const line = (title: string, icon: any) => (
+    <Line onClick={() => go(title)}>
       {icon}
       {title}
     </Line>
@@ -525,7 +525,11 @@ function Member() {
       <div className="scroll pad">
         {me ? (
           <>
-            <button className="row w-full mb-5" onClick={() => go("내 프로필")}>
+            <button
+              aria-label="내 프로필"
+              className="row w-full mb-4"
+              onClick={() => go("내 프로필")}
+            >
               {person}
               <ChevronRight />
             </button>
@@ -543,41 +547,15 @@ function Member() {
                 현재 위치 보고
               </button>
             )}
-            {admin ? (
+            {admin && (
               <>
+                {owner && line("걷기 기록 가져오기", <Footprints />)}
                 {owner && line("위치 기록 관리", <MapPin />)}
                 {line("경로 테스트", <MapPin />)}
                 {line("새 게시물", <ImagePlus />)}
                 {donations && line("후원 관리", <HandHeart />)}
                 {line("방문 통계", <ChartNoAxesColumn />)}
                 {line("접속 기록", <List />)}
-              </>
-            ) : (
-              <>
-                {donations && (
-                  <div className="box row justify-around text-center mb-3">
-                    <span>
-                      <small>댓글</small>
-                      {data.comments || 0}개
-                    </span>
-                    <span>
-                      <small>순위</small>
-                      {rank ? rank + "위" : "—"}
-                    </span>
-                    <span>
-                      <small>후원금</small>
-                      {total}
-                    </span>
-                  </div>
-                )}
-                {line("내 프로필", <CircleUserRound />)}
-                {line("댓글과 응원", <MessageCircle />, "내 프로필", "댓글")}
-                {donations && (
-                  <>
-                    {line("내 후원", <HandHeart />, "내 프로필", "후원")}
-                    {line("내 순위", <Trophy />, "내 프로필", "내 순위")}
-                  </>
-                )}
               </>
             )}
           </>

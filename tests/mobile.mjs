@@ -1,3 +1,4 @@
+import { ZipWriter, Uint8ArrayWriter, TextReader } from "@zip.js/zip.js";
 import { readLink } from "./inbox.mjs";
 import { chromium } from "@playwright/test";
 import postgres from "postgres";
@@ -108,6 +109,7 @@ try {
   await page.goto("http://localhost:3000");
   await wait("트래커");
   await snap(1);
+  assert.equal(await btn("프로필").count(), 0);
   await click("응원");
   await snap(4);
   const order = page.getByLabel("응원 정렬");
@@ -156,6 +158,17 @@ try {
   await wait("트래커");
   await menu();
   await snap(16);
+  assert.doesNotMatch(
+    await page.locator("main").innerText(),
+    /댓글과 응원|내 후원|내 순위|후원금/,
+  );
+  await back();
+  await click("프로필");
+  assert.equal(await page.locator("nav button").last().innerText(), "프로필");
+  assert.equal(await btn("프로필").getAttribute("aria-current"), "page");
+  await snap("profile-tab");
+  await page.locator("nav").getByText("트래커").click();
+  await menu();
   // Simulate a member who joined before email registration.
   const stored = await ctx.storageState();
   const restored = await browser.newContext({ storageState: stored });
@@ -228,6 +241,70 @@ try {
   await click("패스키로 계속");
   await menu();
   await snap(24);
+  await click("걷기 기록 가져오기");
+  const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
+  const gpx =
+    '<gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>' +
+    [0, 1, 2, 3]
+      .map(
+        (i) =>
+          '<trkpt lat="' +
+          (37.46 + i * 0.001) +
+          '" lon="126.9521"><time>' +
+          new Date(Date.now() - (30 - i) * 60000).toISOString() +
+          "</time></trkpt>",
+      )
+      .join("") +
+    "</trkseg></trk></gpx>";
+  await zip.add(
+    "apple_health_export/export.xml",
+    new TextReader("PRIVATE_DATA"),
+  );
+  await zip.add(
+    "apple_health_export/workout-routes/route_2026-12-21.gpx",
+    new TextReader(gpx),
+  );
+  await zip.add(
+    "apple_health_export/workout-routes/other.gpx",
+    new TextReader("<gpx/>"),
+  );
+  const outgoing = [];
+  const collect = (r) => {
+    if (r.method() === "POST") outgoing.push(r.postData() || "");
+  };
+  page.on("request", collect);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "export.zip",
+      mimeType: "application/zip",
+      buffer: Buffer.from(await zip.close()),
+    });
+  const routes = page.locator("select");
+  await routes.selectOption({ label: "other.gpx" });
+  await page.getByRole("alert").waitFor();
+  await routes.selectOption({ label: "route_2026-12-21.gpx" });
+  await btn("걷기 기록 등록").waitFor();
+  await snap("walk");
+  assert(await btn("걷기 기록 등록").isDisabled());
+  assert(!outgoing.join("").includes("importWalk"));
+  await page.getByRole("checkbox").check();
+  await click("걷기 기록 등록");
+  const del = page.getByRole("button", { name: /걷기 기록 삭제/ });
+  await del.waitFor();
+  page.off("request", collect);
+  assert.doesNotMatch(
+    outgoing.join(""),
+    /PRIVATE_DATA|<trkpt|export.zip|route_2026/,
+  );
+  const sent = JSON.parse(outgoing.find((v) => v.includes("importWalk")));
+  assert.equal(sent.points.length, 4);
+  assert.notEqual(sent.points[0][2], 126.9521);
+  page.once("dialog", (d) => d.accept());
+  await del.click();
+  await del.waitFor({ state: "detached" });
+  await back();
+  await menu();
   await click("현재 위치 보고");
   await cdp.send("Browser.setPermission", {
     permission: { name: "geolocation" },

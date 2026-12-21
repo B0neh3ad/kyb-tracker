@@ -11,6 +11,8 @@ const sections = titles.map((s, i) => {
 for (const [id, label] of [
   ["forgot", "재설정 링크 요청"],
   ["reset", "새 비밀번호 설정"],
+  ["profile-tab", "프로필 탭"],
+  ["walk", "걷기 기록 가져오기"],
   ["history", "위치 기록 관리"],
   ["timeline", "시간별 보기"],
   ["demo", "관리자 경로 테스트"],

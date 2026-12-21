@@ -45,11 +45,13 @@ function RecordRow({
 export function LocationHistory() {
   const { run, toast, now } = useApp();
   const [items, set] = useState<Data[]>(),
+    [walks, setWalks] = useState<Data[]>([]),
     [more, page] = useState(false),
     [selected, pick] = useState<Data>();
   async function load(before?: string) {
     const data = await api("locationHistory", { before });
     set((prev) => (before ? [...(prev || []), ...data.items] : data.items));
+    if (!before) setWalks(data.walks);
     page(data.more);
   }
   useEffect(() => {
@@ -89,6 +91,42 @@ export function LocationHistory() {
             좌표를 누르면 해당 위치를 확인할 수 있습니다. 삭제한 위치는 다음
             지도 갱신 때 사라집니다.
           </small>
+          {walks.map((w) => (
+            <div className="row border-b py-3" key={w.id}>
+              <div>
+                <b>걷기 기록 {w.n}개 지점</b>
+                <small>
+                  {stamp(w.at)} ~ {stamp(w.finish)}
+                </small>
+                <small>
+                  {w.hidden
+                    ? "숨김"
+                    : Date.parse(w.visible) > now
+                      ? "공개 대기"
+                      : "공개"}
+                </small>
+              </div>
+              <button
+                className="danger ml-auto min-h-11"
+                aria-label={stamp(w.at) + " 걷기 기록 삭제"}
+                onClick={() => {
+                  if (
+                    confirm(
+                      "선택한 운동 경로 전체를 삭제할까요? 직접 보고한 위치와 글은 유지됩니다.",
+                    )
+                  )
+                    run(async () => {
+                      await api("deleteWalk", { id: w.id });
+                      setWalks((old) => old.filter((v) => v.id !== w.id));
+                      toast("걷기 기록을 삭제했습니다");
+                    });
+                }}
+              >
+                <Trash2 size={18} />
+                삭제
+              </button>
+            </div>
+          ))}
           {items?.map((i) => (
             <RecordRow
               key={i.id}
@@ -104,7 +142,7 @@ export function LocationHistory() {
               remove={() => remove(i)}
             />
           ))}
-          {items?.length === 0 && (
+          {items?.length === 0 && !walks.length && (
             <div className="empty">위치 기록이 없습니다</div>
           )}
           {more && (

@@ -192,6 +192,48 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await owner.send("hide");
   await owner.send("resume");
   const { version } = await owner.send("sharing");
+  const t0 = Date.now() - 3600000;
+  const walk = {
+    version,
+    consent: true,
+    points: [
+      [t0, 37.461, 126.95, 0],
+      [t0 + 60000, 37.462, 126.95, 0],
+      [t0 + 120000, 37.463, 126.95, 1],
+      [t0 + 180000, 37.464, 126.95, 1],
+    ],
+  };
+  for (const c of [guest, member, admin]) {
+    await c.send("importWalk", walk, 403);
+    await c.send("deleteWalk", { id: uuid() }, 403);
+  }
+  await owner.send("importWalk", { ...walk, consent: false }, 403);
+  await owner.send("importWalk", { ...walk, version: version - 1 }, 403);
+  await owner.send(
+    "importWalk",
+    { ...walk, points: walk.points.toReversed() },
+    400,
+  );
+  await owner.send(
+    "importWalk",
+    {
+      ...walk,
+      points: [...walk.points, [Date.now() + 60000, 37.465, 126.95, 1]],
+    },
+    400,
+  );
+  assert.equal((await owner.send("importWalk", walk)).count, 4);
+  await owner.send("importWalk", walk, 409);
+  assert.equal((await guest.send("track")).points.length, 0);
+  const workout = (await owner.send("locationHistory")).walks[0];
+  await owner.send("deletePoint", { id: workout.id }, 404);
+  await sql`update kyb.points set visible=now()-interval '1 second' where segment<0 and not hidden`;
+  const track = (await guest.send("track")).points;
+  assert.equal(track.length, 4);
+  assert.equal(track[0].lat, snap({ lat: 37.461, lng: 126.95 }).lat);
+  assert.notEqual(track[1].segment, track[2].segment);
+  await owner.send("deleteWalk", { id: workout.id });
+  assert.equal((await guest.send("track")).points.length, 0);
   const p = {
     version,
     id: uuid(),

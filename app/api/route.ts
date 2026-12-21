@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
     const photo = req.headers.get("content-type") === "image/jpeg";
     const raw = await req.arrayBuffer();
     check(
-      raw.byteLength <= (photo ? 3500000 : 24000),
+      raw.byteLength <= (photo ? 3500000 : 128000),
       "입력 용량을 줄여 주세요",
       413,
     );
@@ -113,6 +113,11 @@ export async function POST(req: NextRequest) {
       ? { a: "upload", avatar: req.nextUrl.searchParams.has("avatar"), raw }
       : JSON.parse(Buffer.from(raw).toString());
     const a = z.string().parse(b.a);
+    check(
+      photo || a === "importWalk" || raw.byteLength <= 24000,
+      "입력 용량을 줄여 주세요",
+      413,
+    );
     const auth = ["login", "signup", "legacy"].includes(a);
     const group =
       a === "forgot"
@@ -196,6 +201,8 @@ export async function POST(req: NextRequest) {
           "track",
           "sharing",
           "locationHistory",
+          "importWalk",
+          "deleteWalk",
           "deletePoint",
           "stop",
           "resume",

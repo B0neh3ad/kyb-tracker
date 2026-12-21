@@ -2,9 +2,97 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { Context, one, rows, check, audit } from "./db";
 import { pathFrom, linkMeters, maxGap, type Sample } from "./path";
-import { snap, distance, trip } from "./trip";
+import { snap, distance, trip, day } from "./trip";
 export const visible = sql`not hidden and visible<=now()`;
 export const latest = sql`(select id from kyb.points where ${visible} order by at desc limit 1)`;
+async function recalculate({ tx }: Context) {
+  const retained = await rows(
+    tx,
+    sql`select id,at,lat,lng,segment,meters from kyb.points where not hidden order by at`,
+  );
+  const changes = pathFrom(retained as Sample[]).flatMap((p, i) =>
+    p.meters === retained[i].meters ? [] : [{ id: p.id, meters: p.meters }],
+  );
+  if (changes.length)
+    await tx.execute(sql`update kyb.points p set meters=f.meters
+      from jsonb_to_recordset(${JSON.stringify(changes)}::jsonb) as f(id uuid,meters int) where p.id=f.id`);
+}
+
+// Regular reports use nonnegative sharing versions. Each Apple workout
+// reserves one block of negative segment IDs so pauses stay disconnected
+// and the owner can remove the workout as one unit.
+const block = 2048;
+const batch = sql`((-segment) / ${block}::int)`;
+async function importWalk(c: Context, b: any, now: number) {
+  const { tx } = c;
+  const coords = z
+    .array(
+      z.tuple([
+        z.int(),
+        z.number().min(33).max(39),
+        z.number().min(124).max(132),
+        z.int().min(0).max(1599),
+      ]),
+    )
+    .min(2)
+    .max(1600)
+    .parse(b.points);
+  const start = coords[0][0],
+    end = coords.at(-1)![0];
+  check(
+    trip(start).open && end <= now && end - start <= day,
+    "여정 중에 끝난 하루 이내의 운동을 선택하세요",
+    400,
+  );
+  const samples = coords.map(([t, lat, lng, segment], i) => {
+    check(
+      !i ||
+        (t > coords[i - 1][0] &&
+          segment >= coords[i - 1][3] &&
+          segment <= coords[i - 1][3] + 1),
+      "경로 순서를 확인해 주세요",
+      400,
+    );
+    return {
+      id: crypto.randomUUID(),
+      at: new Date(t).toISOString(),
+      ...snap({ lat, lng }),
+      segment,
+    };
+  });
+  const points = pathFrom(samples);
+  check(points.at(-1)!.meters > 0, "연결할 수 있는 걷기 구간이 없습니다", 400);
+  const from = points[0].at,
+    to = points.at(-1)!.at;
+  const overlap = await one(
+    tx,
+    sql`select 1 from kyb.points where segment<0 and not hidden
+    group by ${batch} having max(at)>=${from} and min(at)<=${to} limit 1`,
+  );
+  check(
+    !overlap,
+    "같은 시간대의 운동이 이미 있습니다. 위치 기록 관리에서 확인해 주세요.",
+    409,
+  );
+  const { n } = await one(
+    tx,
+    sql`select coalesce(max(${batch}),0)+1 as n from kyb.points where segment<0`,
+  );
+  const offset = n * block;
+  check(offset < 2147481600);
+  await tx.execute(sql`insert into kyb.points(id,uid,consent,segment,observed,at,visible,lat,lng,meters)
+    select f.id,${c.me!.id},1,-(${offset}::int)-f.segment,f.at,f.at,${new Date(now).toISOString()}::timestamptz+interval '10 minutes',f.lat,f.lng,0
+    from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as f(id uuid,at timestamptz,lat float8,lng float8,segment int)
+    where not exists(select 1 from kyb.points where not hidden and at=f.at)`);
+  const inserted = await one(
+    tx,
+    sql`select count(*) n from kyb.points where ${batch}=${n} and segment<0`,
+  );
+  check(+inserted.n >= 2, "기존 보고와 중복되는 경로입니다", 409);
+  await recalculate(c);
+  await audit(c, "importWalk", points[0].id);
+  return { count: +inserted.n };
+}
 export async function location(c: Context, a: string, b: any) {
   const { tx, owner } = c;
   if (a === "track") {
@@ -33,32 +121,46 @@ export async function location(c: Context, a: string, b: any) {
     const items = await rows(
       tx,
       sql`select id,at,lat,lng,visible,hidden from kyb.points
-      where uid=${c.me!.id} and (${before}::uuid is null or at<(select at from kyb.points where id=${before} and uid=${c.me!.id}))
+      where segment>=0 and uid=${c.me!.id} and (${before}::uuid is null or at<(select at from kyb.points where id=${before} and uid=${c.me!.id}))
       order by at desc limit 51`,
     );
-    return { items: items.slice(0, 50), more: items.length > 50 };
+    const walks = before
+      ? []
+      : await rows(
+          tx,
+          sql`select (array_agg(id order by at))[1] id, min(at) at,max(at) as finish, max(visible) visible, bool_or(hidden) hidden,count(*) as n
+      from kyb.points where segment<0 and uid=${c.me!.id} group by ${batch} order by min(at) desc`,
+        );
+    return { items: items.slice(0, 50), more: items.length > 50, walks };
   }
   const state = await one(tx, sql`select * from kyb.sharing for update`);
   if (a === "sharing") return state;
+  if (a === "deleteWalk") {
+    const id = z.uuid().parse(b.id);
+    const walk = await one(
+      tx,
+      sql`select ${batch} as n from kyb.points where id=${id} and segment<0 and uid=${c.me!.id}`,
+    );
+    check(walk, "이미 삭제했거나 찾을 수 없는 기록입니다", 404);
+    const match = sql`segment<0 and ${batch}=${walk.n} and uid=${c.me!.id}`;
+    await tx.execute(
+      sql`update kyb.entries set point=null where point in (select id from kyb.points where ${match})`,
+    );
+    await tx.execute(sql`delete from kyb.points where ${match}`);
+    await recalculate(c);
+    await audit(c, a, id);
+    return;
+  }
   if (a === "deletePoint") {
     const id = z.uuid().parse(b.id);
     const point = await one(
       tx,
-      sql`select id from kyb.points where id=${id} and uid=${c.me!.id} for update`,
+      sql`select id from kyb.points where id=${id} and segment>=0 and uid=${c.me!.id} for update`,
     );
     check(point, "이미 삭제했거나 찾을 수 없는 기록입니다", 404);
     await tx.execute(sql`update kyb.entries set point=null where point=${id}`);
     await tx.execute(sql`delete from kyb.points where id=${id}`);
-    const retained = await rows(
-      tx,
-      sql`select id,at,lat,lng,segment,meters from kyb.points where not hidden order by at`,
-    );
-    const changes = pathFrom(retained as Sample[]).flatMap((p, i) =>
-      p.meters === retained[i].meters ? [] : [{ id: p.id, meters: p.meters }],
-    );
-    if (changes.length)
-      await tx.execute(sql`update kyb.points p set meters=f.meters
-      from jsonb_to_recordset(${JSON.stringify(changes)}::jsonb) as f(id uuid,meters int) where p.id=f.id`);
+    await recalculate(c);
     await audit(c, a, id);
     return;
   }
@@ -73,22 +175,13 @@ export async function location(c: Context, a: string, b: any) {
     return audit(c, a);
   }
   check(
-    a === "report" &&
+    (a === "report" || a === "importWalk") &&
       state.active &&
       state.version === b.version &&
       b.consent === true &&
       process.env.STOP_REPORTS !== "1",
     "공유 상태와 동의를 확인하세요",
   );
-  const { id, lat, lng, observed } = z
-    .object({
-      id: z.uuid(),
-      lat: z.number().min(33).max(39),
-      lng: z.number().min(124).max(132),
-      accuracy: z.number().positive().max(100),
-      observed: z.int(),
-    })
-    .parse(b);
   const now = +new Date(
     (
       await one(
@@ -98,6 +191,16 @@ export async function location(c: Context, a: string, b: any) {
     ).t,
   );
   check(trip(now).open, "위치 보고 기간이 아닙니다");
+  if (a === "importWalk") return importWalk(c, b, now);
+  const { id, lat, lng, observed } = z
+    .object({
+      id: z.uuid(),
+      lat: z.number().min(33).max(39),
+      lng: z.number().min(124).max(132),
+      accuracy: z.number().positive().max(100),
+      observed: z.int(),
+    })
+    .parse(b);
   if (await one(tx, sql`select id from kyb.points where id=${id}`)) return;
   check(
     !(await one(

@@ -52,6 +52,7 @@ export const rows = async (tx: Tx, q: SQL) => {
       "updated",
       "observed",
       "visible",
+      "finish",
       "verified",
       "checked",
     ]) {
