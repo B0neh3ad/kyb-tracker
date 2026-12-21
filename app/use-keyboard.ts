@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
 // On iOS the keyboard can pan and shrink only the visual viewport.
-// Move the app and its sheets together, without stealing a user's manual scroll.
+// Move the app with the viewport, without stealing a user's manual scroll.
 export function useKeyboard() {
   useEffect(() => {
     const viewport = window.visualViewport;
@@ -23,7 +23,7 @@ export function useKeyboard() {
         root.style.setProperty("--viewport-top", viewport!.offsetTop + "px");
       }
       if (reveal && editable) {
-        const panel = field.closest<HTMLElement>(".sheet, .scroll");
+        const panel = field.closest<HTMLElement>(".scroll");
         if (panel) {
           const bounds = panel.getBoundingClientRect();
           const rect = field.getBoundingClientRect();

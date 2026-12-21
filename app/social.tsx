@@ -1,12 +1,11 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type RefObject } from "react";
 import {
   Heart,
   MessageCircle,
   MapPin,
   Ellipsis,
   Send,
-  Smile,
   ChevronRight,
   ChevronDown,
   Share2,
@@ -55,8 +54,16 @@ function Pin({ item }: { item: Data }) {
     </button>
   );
 }
+// Only the display frame is capped. The stored image keeps its original shape.
+function frameRatio(img: HTMLImageElement) {
+  return Math.max(
+    9 / 16,
+    Math.min(16 / 9, img.naturalWidth / img.naturalHeight),
+  );
+}
 function Photos({ item }: { item: Data }) {
   const [idx, set] = useState(0);
+  const [ratios, setRatios] = useState<Record<string, number>>({});
   const el = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -72,13 +79,33 @@ function Photos({ item }: { item: Data }) {
     <div ref={el} className="relative">
       <div
         className="photos"
+        style={{ aspectRatio: ratios[item.photos[idx]] ?? 4 / 3 }}
         onScroll={(e) => {
           const n = e.currentTarget;
-          set(Math.round(n.scrollLeft / n.clientWidth));
+          if (n.clientWidth)
+            set(
+              Math.max(
+                0,
+                Math.min(
+                  item.photos.length - 1,
+                  Math.round(n.scrollLeft / n.clientWidth),
+                ),
+              ),
+            );
         }}
       >
         {item.photos.map((v: string) => (
-          <img key={v} loading="lazy" src={"/media/" + v} alt="여정 사진" />
+          <img
+            key={v}
+            loading="lazy"
+            src={"/media/" + v}
+            alt="여정 사진"
+            style={{ aspectRatio: ratios[v] }}
+            onLoad={(event) => {
+              const ratio = frameRatio(event.currentTarget);
+              setRatios((prev) => ({ ...prev, [v]: ratio }));
+            }}
+          />
         ))}
       </div>
       {item.photos.length > 1 && (
@@ -105,9 +132,14 @@ function Entry({
   reply?: (v: Data) => void;
   onChange: () => void;
 }) {
-  const { go, run, admin, toast, home } = useApp(),
-    [pin, set] = useState(false);
+  const { go, run, admin, toast, home, page } = useApp(),
+    [pin, set] = useState(false),
+    [expanded, expand] = useState(false);
   const post = i.kind === "post";
+  const nested =
+    reply && (page === "댓글" || page === "응원") && i.kind !== "reply";
+  const actionLabel =
+    i.kind === "comment" || i.kind === "reply" ? "답글" : "댓글";
   const comments = () => go(post ? "댓글" : "응원 한마디", { id: i.id });
   async function remove() {
     if (confirm("이 글을 숨기시겠어요?")) {
@@ -130,13 +162,17 @@ function Entry({
         <Heart fill={i.liked ? "#ff834d" : "none"} />
         {i.likes}
       </button>
-      <button onClick={() => (reply ? reply(i) : comments())}>
+      <button
+        onClick={() => {
+          if (!reply) return comments();
+          if (nested) expand(true);
+          reply(i);
+        }}
+      >
         <MessageCircle />
         {post
           ? i.replies
-          : i.kind === "comment" || i.kind === "reply"
-            ? "답글 " + (i.replies || "달기")
-            : "댓글 " + (i.replies || "달기")}
+          : actionLabel + " " + (reply ? "달기" : i.replies || "달기")}
       </button>
       {!post && i.point && (
         <button aria-label="당시 위치" onClick={() => set(!pin)}>
@@ -196,7 +232,7 @@ function Entry({
             )}
           </div>
         </div>
-        <Photos item={i} />
+        {i.photos.length > 0 && <Photos item={i} />}
         <div className="post-body">
           {actions}
           <p>{i.body}</p>
@@ -208,14 +244,14 @@ function Entry({
     );
   return (
     <article className="entry">
-      <Avatar u={i} />
+      <Avatar u={i} size={i.kind === "reply" ? 29 : 38} />
       <div className="grow min-w-0">
         {head}
         <p>
           {i.recipient && <strong>@{i.recipient} </strong>}
           {i.body}
         </p>
-        {i.kind === "comment" && (
+        {i.kind === "comment" && page !== "댓글" && page !== "응원 한마디" && (
           <button
             className="source"
             onClick={() => go("글 보기", { id: i.parent })}
@@ -227,6 +263,19 @@ function Entry({
         )}
         {actions}
         {pin && <Pin item={i} />}
+        {nested && i.replies > 0 && (
+          <div className="nested-replies">
+            <button
+              className="thread-toggle"
+              aria-expanded={expanded}
+              onClick={() => expand(!expanded)}
+            >
+              <ChevronDown size={15} />
+              {actionLabel} {i.replies}개 {expanded ? "접기" : "보기"}
+            </button>
+            {expanded && <Feed kind="" id={i.id} reply={reply} />}
+          </div>
+        )}
       </div>
     </article>
   );
@@ -280,28 +329,46 @@ export function Feed({
         </div>
       ) : grid ? (
         <div className="gallery">
-          {items.map((i) => (
-            <button
-              key={i.id}
-              onClick={() => {
-                mark(i.id);
-                go("글 보기", { id: i.id });
-              }}
-            >
-              {i.photos[0] ? (
-                <img
-                  loading="lazy"
-                  src={"/media/" + i.photos[0] + "?thumb"}
-                  alt="게시물"
-                />
-              ) : (
-                <span>{i.body.slice(0, 32)}</span>
-              )}
-              {now - Date.parse(i.at) < day &&
-                !localStorage.getItem("read:" + i.id) && <b>NEW</b>}
-              {i.photos.length > 1 && <Copy size={16} />}
-            </button>
-          ))}
+          {Array.from({ length: Math.ceil(items.length / 3) }, (_, row) => {
+            const group = items.slice(row * 3, row * 3 + 3);
+            return (
+              <div
+                className="gallery-row"
+                key={group[0].id}
+                style={{ width: (group.length / 3) * 100 + "%" }}
+              >
+                {group.map((i) => (
+                  <button
+                    key={i.id}
+                    onClick={() => {
+                      mark(i.id);
+                      go("글 보기", { id: i.id });
+                    }}
+                  >
+                    {i.photos[0] ? (
+                      <img
+                        loading="lazy"
+                        src={"/media/" + i.photos[0] + "?thumb"}
+                        alt="게시물"
+                        onLoad={(event) => {
+                          const img = event.currentTarget;
+                          img.parentElement?.style.setProperty(
+                            "--photo-ratio",
+                            String(frameRatio(img)),
+                          );
+                        }}
+                      />
+                    ) : (
+                      <span>{i.body.slice(0, 32)}</span>
+                    )}
+                    {now - Date.parse(i.at) < day &&
+                      !localStorage.getItem("read:" + i.id) && <b>NEW</b>}
+                    {i.photos.length > 1 && <Copy size={16} />}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
         </div>
       ) : (
         items.map((i) => (
@@ -331,89 +398,113 @@ function Composer({
   kind,
   id,
   reply,
-  close,
+  clear,
+  field,
 }: {
-  kind: string;
+  kind: "cheer" | "comment" | "reply";
   id?: string;
   reply?: Data;
-  close: () => void;
+  clear: () => void;
+  field: RefObject<HTMLTextAreaElement | null>;
 }) {
-  const { me, go, toast, run, refresh } = useApp(),
-    [name, set] = useState(localStorage.guest || ""),
-    [body, text] = useState("");
-  const { points } = useTrack(),
-    p = points.at(-1);
+  const { me, go, run, refresh, toast } = useApp();
+  const [name, setName] = useState(() => localStorage.guest || "");
+  const [body, text] = useState("");
   const label =
-    kind === "cheer" ? "응원 한마디" : kind === "reply" ? "답글" : "댓글";
+    kind === "cheer" ? "응원 한마디" : kind === "comment" ? "댓글" : "답글";
+  const ready = !!body.trim() && !!(me || name.trim());
+  useEffect(() => {
+    const input = field.current;
+    if (!input) return;
+    input.style.height = "auto";
+    input.style.height = input.scrollHeight + "px";
+  }, [body, field]);
   return (
-    <div className="shade" onClick={close}>
-      <div className="sheet stack" onClick={(e) => e.stopPropagation()}>
-        <div className="row justify-between">
-          <h3>{label}</h3>
-          <button aria-label="닫기" onClick={close}>
-            <X />
+    <form
+      className="inline-composer"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready) return;
+        run(async () => {
+          await api("write", {
+            kind,
+            name,
+            body,
+            id: reply ? (reply.kind === "reply" ? reply.parent : reply.id) : id,
+            reply: reply?.kind === "reply" ? reply.id : null,
+          });
+          if (!me) localStorage.guest = name;
+          text("");
+          clear();
+          field.current?.blur();
+          await refresh();
+          toast("등록했습니다");
+        });
+      }}
+    >
+      {reply && (
+        <div className="reply-to">
+          <strong className="truncate">{reply.nickname} 님에게 답글</strong>
+          <button
+            type="button"
+            aria-label="답글 취소"
+            onClick={() => {
+              clear();
+              field.current?.focus();
+            }}
+          >
+            <X size={17} />
           </button>
         </div>
-        {p && (
-          <div className="box row">
-            <Turtle />
-            <div>
-              <small>용범이 위치</small>최근 공개 위치　{stamp(p.at)}
-            </div>
-          </div>
-        )}
-        <div className="row">
-          <Avatar u={me} />
-          {me ? (
-            <Name u={me} />
-          ) : (
-            <>
-              <input
-                value={name}
-                placeholder="이름"
-                maxLength={20}
-                onChange={(e) => set(e.target.value)}
-              />
-              <button className="chip" onClick={() => go("로그인")}>
-                로그인
-              </button>
-            </>
-          )}
-        </div>
-        {reply && <strong>{reply.nickname} 님에게 답글 쓰는 중</strong>}
-        <label>
-          {label} 메시지
-          <textarea
-            value={body}
-            onChange={(e) => text(e.target.value)}
-            maxLength={140}
+      )}
+      {!me && (
+        <div className="guest-name">
+          <input
+            aria-label="비회원 이름"
+            value={name}
+            placeholder="이름"
+            maxLength={20}
+            onChange={(e) => setName(e.target.value)}
           />
-          <small className="text-right">{body.length} / 140</small>
-        </label>
+          <button type="button" className="chip" onClick={() => go("로그인")}>
+            로그인
+          </button>
+        </div>
+      )}
+      <div className="compose">
+        {me && <Avatar u={me} size={32} />}
+        <textarea
+          ref={field}
+          aria-label={label + " 남기기"}
+          placeholder={label + " 남기기"}
+          rows={1}
+          maxLength={140}
+          value={body}
+          onChange={(e) => text(e.target.value)}
+          onKeyDown={(e) => {
+            if (
+              e.key === "Enter" &&
+              !e.shiftKey &&
+              !e.nativeEvent.isComposing &&
+              e.keyCode !== 229 &&
+              (e.ctrlKey || e.metaKey || matchMedia("(pointer:fine)").matches)
+            ) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        {body.length >= 110 && <small>{body.length}/140</small>}
         <button
-          className="primary"
-          disabled={!body.trim() || (!me && !name.trim())}
-          onClick={() =>
-            run(async () => {
-              await api("write", {
-                kind,
-                name,
-                body,
-                id,
-                reply: reply?.id === id ? null : reply?.id,
-              });
-              if (!me) localStorage.guest = name;
-              close();
-              await refresh();
-              toast("등록했습니다");
-            })
-          }
+          type="submit"
+          className="send-message"
+          aria-label={label + " 보내기"}
+          disabled={!ready}
         >
-          <Send />
-          {label} 보내기
+          <Send size={18} />
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 function Preview({ file }: { file: File }) {
@@ -531,7 +622,7 @@ export function Social() {
   const { page, arg, go, admin, back } = useApp(),
     [filter, set] = useState("전체"),
     [popular, sort] = useState(false),
-    [writing, write] = useState(false),
+    field = useRef<HTMLTextAreaElement>(null),
     [reply, target] = useState<Data>();
   const posts = page === "게시물",
     feed = page === "응원",
@@ -543,126 +634,95 @@ export function Social() {
   }).items?.[0];
   const answer = (i: Data) => {
     target(i);
-    write(true);
+    field.current?.focus({ preventScroll: true });
   };
   if (page === "새 게시물" || page === "후원글 쓰기")
     return <Writer thanks={page === "후원글 쓰기"} />;
   return (
-    <>
-      {comments && parent && (
-        <div className="behind" inert>
-          <Entry item={parent} onChange={() => {}} />
-        </div>
+    <div className="screen">
+      {!posts && !feed && (
+        <Top title={comments ? "댓글 " + (parent?.replies ?? "") : page} />
       )}
-      <div className={comments ? "comment-layer" : "screen"}>
-        {comments ? (
-          <div className="row justify-between pad border-b">
-            <h3>댓글 {parent?.replies}</h3>
-            <button aria-label="뒤로" onClick={back}>
-              <X />
-            </button>
+      <div className="scroll">
+        {posts && arg.grid && (
+          <div className="row pad">
+            <Avatar size={80} u={{ role: "owner" }} />
+            <div>
+              <Name u={{ nickname: "김용범", role: "owner" }} />
+              <small>12.21 → 12.30</small>
+            </div>
           </div>
-        ) : (
-          !posts && !feed && <Top title={page} />
         )}
-        <div className="scroll">
-          {posts && arg.grid && (
-            <div className="row pad">
-              <Avatar size={80} u={{ role: "owner" }} />
-              <div>
-                <Name u={{ nickname: "김용범", role: "owner" }} />
-                <small>12.21 → 12.30</small>
-              </div>
-            </div>
-          )}
-          {posts && admin && (
-            <button className="line px-5" onClick={() => go("새 게시물")}>
-              <Plus />새 게시물
-            </button>
-          )}
-          {feed && (
-            <div className="pad feed-heading">
-              <div className="row justify-between mb-3">
-                <h2>응원</h2>
-                <div className="sort-order">
-                  <select
-                    aria-label="응원 정렬"
-                    value={popular ? "popular" : "latest"}
-                    onChange={(e) => sort(e.target.value === "popular")}
-                  >
-                    <option value="latest">최신순</option>
-                    <option value="popular">인기순</option>
-                  </select>
-                  <ChevronDown size={16} aria-hidden />
-                </div>
-              </div>
-              <Choice
-                options={["전체", "한마디", "댓글"]}
-                value={filter}
-                set={set}
-              />
-            </div>
-          )}
-          {posts || feed ? (
-            <Feed
-              kind={
-                posts
-                  ? "post"
-                  : filter === "전체"
-                    ? "all"
-                    : filter === "댓글"
-                      ? "comment"
-                      : "cheer"
-              }
-              grid={!!arg.grid}
-              popular={popular}
-            />
-          ) : (
-            <>
-              {parent && !comments && (
-                <Entry
-                  item={parent}
-                  reply={thread ? answer : undefined}
-                  onChange={back}
-                />
-              )}
-              {!detail && (
-                <>
-                  {thread && <h3 className="pad">답글 {parent?.replies}</h3>}
-                  <Feed
-                    kind=""
-                    id={arg.id}
-                    reply={thread ? answer : undefined}
-                  />
-                </>
-              )}
-            </>
-          )}
-        </div>
-        {!posts && !detail && (
-          <button
-            className="compose"
-            onClick={() => {
-              target(undefined);
-              write(true);
-            }}
-          >
-            <Smile />
-            {feed ? "응원 한마디" : thread ? "답글" : "댓글"} 남기기
-            <span>
-              <Send size={18} />
-            </span>
+        {posts && admin && (
+          <button className="line px-5" onClick={() => go("새 게시물")}>
+            <Plus />새 게시물
           </button>
         )}
+        {feed && (
+          <div className="pad feed-heading">
+            <div className="row justify-between mb-3">
+              <h2>응원</h2>
+              <div className="sort-order">
+                <select
+                  aria-label="응원 정렬"
+                  value={popular ? "popular" : "latest"}
+                  onChange={(e) => sort(e.target.value === "popular")}
+                >
+                  <option value="latest">최신순</option>
+                  <option value="popular">인기순</option>
+                </select>
+                <ChevronDown size={16} aria-hidden />
+              </div>
+            </div>
+            <Choice
+              options={["전체", "한마디", "댓글"]}
+              value={filter}
+              set={set}
+            />
+          </div>
+        )}
+        {posts || feed ? (
+          <Feed
+            kind={
+              posts
+                ? "post"
+                : filter === "전체"
+                  ? "all"
+                  : filter === "댓글"
+                    ? "comment"
+                    : "cheer"
+            }
+            reply={feed ? answer : undefined}
+            grid={!!arg.grid}
+            popular={popular}
+          />
+        ) : (
+          <>
+            {parent && !comments && (
+              <Entry
+                item={parent}
+                reply={thread ? answer : undefined}
+                onChange={back}
+              />
+            )}
+            {!detail && (
+              <>
+                {thread && <h3 className="pad">답글 {parent?.replies}</h3>}
+                <Feed kind="" id={arg.id} reply={answer} />
+              </>
+            )}
+          </>
+        )}
       </div>
-      {writing && (
+      {!posts && !detail && (
         <Composer
+          field={field}
           id={arg.id}
-          kind={feed ? "cheer" : thread ? "reply" : "comment"}
+          kind={thread || reply ? "reply" : feed ? "cheer" : "comment"}
           reply={reply}
-          close={() => write(false)}
+          clear={() => target(undefined)}
         />
       )}
-    </>
+    </div>
   );
 }

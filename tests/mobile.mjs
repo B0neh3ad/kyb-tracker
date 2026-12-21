@@ -2,6 +2,7 @@ import { ZipWriter, Uint8ArrayWriter, TextReader } from "@zip.js/zip.js";
 import { readLink } from "./inbox.mjs";
 import { chromium } from "@playwright/test";
 import postgres from "postgres";
+import sharp from "sharp";
 import assert from "node:assert/strict";
 
 process.loadEnvFile(".local/env");
@@ -91,8 +92,8 @@ async function keyboard(target, submit) {
   };
   assert(await target.evaluate(fits), "keyboard covers input for " + submit);
   await target.evaluate((el) => {
-    const panel = el.closest(".sheet, .scroll");
-    panel.scrollTop = panel.scrollHeight;
+    const panel = el.closest(".scroll");
+    if (panel) panel.scrollTop = panel.scrollHeight;
     visualViewport.dispatchEvent(new Event("scroll"));
   });
   await page.waitForTimeout(60);
@@ -132,16 +133,30 @@ try {
   await order.selectOption("popular");
   assert.equal(await order.inputValue(), "popular");
   await order.selectOption("latest");
-  await click("응원 한마디 남기기");
+  await page.getByPlaceholder("응원 한마디 남기기").click();
   await page.getByPlaceholder("이름").fill("손님");
   await page.locator("textarea").fill("힘내세요");
   await snap(8);
-  await keyboard(page.locator(".sheet textarea"), "응원 한마디 보내기");
+  await keyboard(
+    page.locator(".inline-composer textarea"),
+    "응원 한마디 보내기",
+  );
   await click("응원 한마디 보내기");
   await wait("힘내세요");
-  await click("댓글 달기");
+  await page
+    .locator(".entry")
+    .first()
+    .getByRole("button", { name: "댓글 달기" })
+    .click();
+  await page.getByPlaceholder("답글 남기기").fill("응원합니다");
+  await keyboard(page.locator(".inline-composer textarea"), "답글 보내기");
   await snap(9);
-  await back();
+  await click("답글 취소");
+  assert.equal(
+    await page.getByPlaceholder("응원 한마디 남기기").inputValue(),
+    "응원합니다",
+  );
+  assert.equal(await page.locator(".shade, .sheet").count(), 0);
   await menu();
   await click("건의사항");
   await page.locator("textarea").fill("테스트입니다");
@@ -423,7 +438,7 @@ try {
   await click("위치 보고");
   await wait("트래커");
   await click("응원");
-  await click("응원 한마디 남기기");
+  await page.getByPlaceholder("응원 한마디 남기기").click();
   await page.locator("textarea").fill("당시 위치 확인");
   await click("응원 한마디 보내기");
   await click("당시 위치");
@@ -452,17 +467,138 @@ try {
     await back();
   }
   await click("새 게시물");
-  await page.locator("input[type=file]").setInputFiles("kyb.png");
+  const shapes = [
+    [640, 360],
+    [360, 480],
+    [360, 640],
+    [640, 480],
+    [900, 300],
+    [300, 900],
+  ];
+  const ratios = [16 / 9, 3 / 4, 9 / 16, 4 / 3, 16 / 9, 9 / 16];
+  const fixtures = await Promise.all(
+    shapes.map(async ([width, height], i) => ({
+      name: "shape-" + i + ".png",
+      mimeType: "image/png",
+      buffer: await sharp({
+        create: {
+          width,
+          height,
+          channels: 3,
+          background: [
+            "#338574",
+            "#458daf",
+            "#7f83bf",
+            "#b47e53",
+            "#877859",
+            "#32567e",
+          ][i],
+        },
+      })
+        .png()
+        .toBuffer(),
+    })),
+  );
+  await page.locator("input[type=file]").setInputFiles(fixtures);
   await page.locator("textarea").fill("여정 기록");
+  const checkFrame = async (frame, ratio) => {
+    const box = await frame.boundingBox();
+    assert(
+      box &&
+        box.width > 10 &&
+        box.height > 10 &&
+        Math.abs(box.width / box.height - ratio) < 0.012,
+      "expected " + ratio + ", measured " + JSON.stringify(box),
+    );
+  };
+  await page.locator(".pick img").last().waitFor();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".pick img")].every(
+      (img) => img.naturalWidth,
+    ),
+  );
+  for (let i = 0; i < ratios.length; i++)
+    await checkFrame(page.locator(".pick").nth(i), ratios[i]);
   await snap(7);
   await keyboard(page.locator("textarea"), "게시하기");
   await click("게시하기");
   await wait("여정 기록");
+  const strip = page.locator(".photos").first();
+  await strip.waitFor();
+  for (const i of [0, 1, 2, 3, 4, 5, 0]) {
+    await strip.evaluate((el, n) => {
+      el.scrollLeft = n * el.clientWidth;
+    }, i);
+    await page.waitForFunction(
+      (label) => document.querySelector(".count")?.innerText.trim() === label,
+      i + 1 + " / 6",
+    );
+    const img = strip.locator("img").nth(i);
+    await img.evaluate((el) => el.decode());
+    await page.waitForTimeout(100);
+    await checkFrame(strip, ratios[i]);
+    await checkFrame(img, ratios[i]);
+    const size = await img.evaluate((el) => [
+      el.naturalWidth,
+      el.naturalHeight,
+    ]);
+    assert.deepEqual(size, shapes[i]);
+    if (i === 2) await snap("portrait");
+  }
+  console.log(
+    "Original and capped photo ratios verified in preview and carousel",
+  );
   await snap(2);
   await click("격자");
+  await page
+    .locator(".gallery img")
+    .first()
+    .evaluate((el) => el.decode());
   await snap(5);
+  await checkFrame(page.locator(".gallery button").first(), 16 / 9);
   await page.locator(".gallery button").first().click();
-  await click("댓글 0개 모두 보기");
+  // A separate visitor leaves the comment. The post author answers below.
+  const reader = await browser.newPage({
+    viewport: { width: 320, height: 680 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  reader.setDefaultTimeout(8500);
+  await reader.goto("http://localhost:3000");
+  await reader.getByRole("button", { name: "게시물", exact: true }).click();
+  await reader
+    .locator(".post")
+    .first()
+    .getByRole("button", { name: "댓글 0개 모두 보기" })
+    .click();
+  await reader.getByPlaceholder("이름").fill("방문객");
+  await reader.getByPlaceholder("댓글 남기기").fill("게시글에 댓글");
+  await reader.getByRole("button", { name: "댓글 보내기" }).click();
+  await reader.getByText("게시글에 댓글", { exact: true }).waitFor();
+  assert.equal(
+    await reader.locator(".post,.behind,.source,.sheet,.shade").count(),
+    0,
+  );
+  await reader.close();
+  await back();
+  await page.locator(".gallery button").first().click();
+  await click("댓글 1개 모두 보기");
+  await wait("게시글에 댓글");
+  assert.equal(await page.locator(".source").count(), 0);
+  await click("답글 달기");
+  await wait("방문객 님에게 답글");
+  await page.getByPlaceholder("답글 남기기").fill("댓글에 답글");
+  await keyboard(page.locator(".inline-composer textarea"), "답글 보내기");
+  await click("답글 보내기");
+  await wait("댓글에 답글");
+  assert.equal(await page.locator(".sheet,.shade,.source").count(), 0);
+  assert.equal(await page.getByPlaceholder("댓글 남기기").inputValue(), "");
+  await page
+    .locator(".nested-replies")
+    .getByRole("button", { name: "답글 달기" })
+    .click();
+  await click("답글 취소");
+  await page.getByRole("status").waitFor({ state: "detached" });
   await snap(6);
   await back();
   await back();
@@ -524,6 +660,7 @@ try {
   await page.locator("textarea").fill("동해까지 힘내세요");
   await page.getByRole("switch").click();
   await click("저장");
+  await wait("저장했습니다");
   await page.setViewportSize({ width: 320, height: 680 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await back();

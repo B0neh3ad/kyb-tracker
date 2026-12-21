@@ -97,14 +97,8 @@ main,
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-}
-.scroll,
-.sheet {
   scroll-padding-block: 24px;
-  overscroll-behavior-y: contain;
 }
-.sheet:before,
-.sheet > *,
 .scroll > * {
   flex-shrink: 0;
 }
@@ -694,14 +688,17 @@ select {
 }
 .photos {
   display: flex;
-  overflow: auto;
+  align-items: center;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
 .photos img {
   flex: none;
   width: 100%;
-  aspect-ratio: 1.06;
+  height: auto;
   object-fit: cover;
   scroll-snap-align: start;
 }
@@ -732,23 +729,46 @@ select {
 .dots .on {
   background: var(--green);
 }
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
+.gallery,
+.gallery-row {
+  display: flex;
   gap: 2px;
+}
+.gallery {
+  flex-direction: column;
+}
+.gallery button {
+  min-width: 0;
+  flex: var(--photo-ratio, 1) 1 0px;
+  aspect-ratio: var(--photo-ratio, 1);
+}
+.gallery button > span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  overflow: hidden;
+}
+.gallery img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .gallery button,
 .pick {
   background: var(--light);
   position: relative;
-  aspect-ratio: 1;
   white-space: normal;
   overflow: hidden;
 }
-.gallery img,
 .pick img {
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: 90px;
+  min-width: 50.625px;
+  max-width: 160px;
   object-fit: cover;
 }
 .gallery b,
@@ -765,8 +785,11 @@ select {
   top: 10px;
   color: white;
 }
+label.pick {
+  width: 90px;
+}
 .pick {
-  width: 82px;
+  height: 90px;
   display: grid;
   place-items: center;
   border-radius: 12px;
@@ -786,55 +809,116 @@ select {
   margin: 9px 0;
 }
 .source img {
-  width: 35px;
+  flex: none;
+  width: auto;
+  min-width: 19.6875px;
+  max-width: 62.2222px;
   height: 35px;
   border-radius: 7px;
   object-fit: cover;
 }
-.compose {
-  color: #547568;
-  justify-content: flex-start;
-  background: var(--light);
-  border-radius: 30px;
-  margin: 12px 16px 16px;
-  padding: 7px 8px 7px 15px;
+.inline-composer {
+  flex: none;
+  border-top: 1px solid var(--line);
+  padding: 10px 14px;
+  background: white;
+}
+.compose,
+.guest-name,
+.reply-to {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.guest-name,
+.reply-to {
+  margin-bottom: 7px;
+}
+.guest-name input {
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 12px;
+  background: white;
+}
+.reply-to {
+  font-size: 13px;
+  padding-left: 10px;
+  justify-content: space-between;
+}
+.reply-to button {
+  width: 36px;
+  height: 32px;
   flex: none;
 }
-.compose span {
-  display: grid;
-  place-items: center;
-  width: 39px;
-  height: 39px;
-  margin-left: auto;
-  border-radius: 100%;
+.compose {
+  padding: 5px;
+  border-radius: 24px;
+  background: var(--light);
+}
+.compose .avatar {
+  margin-left: 5px;
+}
+.compose textarea,
+[data-keyboard] .compose textarea {
+  flex: 1;
+  min-height: 38px;
+  resize: none;
+  max-height: min(108px, 16dvh);
+  padding: 7px 2px 7px 0;
+  line-height: 24px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  border-radius: 0;
+}
+.compose textarea:first-child {
+  padding-left: 10px;
+}
+.compose:focus-within {
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.compose small {
+  white-space: nowrap;
+  font-size: 11px;
+}
+.send-message {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  align-self: flex-end;
+  border-radius: 50%;
   background: var(--green);
   color: white;
 }
-.shade {
-  position: fixed;
-  inset: 0;
-  background: #102e284f;
-  z-index: 20;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
+.thread-toggle {
+  font-size: 13px;
+  color: var(--green);
+  min-height: 36px;
 }
-.sheet {
-  width: min(100%, 460px);
-  max-height: 94dvh;
-  overflow: auto;
-  background: white;
-  border-radius: 28px 28px 0 0;
-  padding: 14px var(--gutter) max(24px, env(safe-area-inset-bottom));
+.thread-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
-.sheet:before {
-  content: "";
-  display: block;
-  width: 40px;
-  height: 4px;
-  background: var(--line);
-  margin: auto;
-  border-radius: 4px;
+.nested-replies .entry {
+  margin: 0;
+  padding: 10px 0;
+  border: 0;
+  gap: 8px;
+}
+[data-keyboard] main:has(.inline-composer) > nav,
+[data-keyboard] main:has(.inline-composer) > header {
+  display: none;
+}
+[data-keyboard] .inline-composer {
+  padding-block: 6px;
+}
+[data-keyboard] .compose textarea {
+  max-height: min(88px, calc(var(--viewport-height) * 0.24));
+}
+main:has(.inline-composer) .notice {
+  top: 14px;
+  bottom: auto;
+  font-size: 13px;
+  padding: 8px 16px;
 }
 .pinpop {
   bottom: 0;
@@ -970,17 +1054,12 @@ button.record-info:disabled {
   }
 }
 
-[data-keyboard] main,
-[data-keyboard] .shade {
+[data-keyboard] main {
   position: fixed;
   inset: var(--viewport-top) 0 auto;
   height: var(--viewport-height);
   margin-block: 0;
   padding-bottom: 0;
-}
-[data-keyboard] .sheet {
-  max-height: calc(var(--viewport-height) - 8px);
-  padding-bottom: 16px;
 }
 [data-keyboard] .comment-layer.manual {
   top: 4px;

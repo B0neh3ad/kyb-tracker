@@ -9,6 +9,7 @@ const sections = titles.map((s, i) => {
   return `<figure><figcaption>${String(i + 1).padStart(2, "0")}　${s}</figcaption><a href="${file}"><img loading="lazy" src="${file}" alt="${s}"></a></figure>`;
 });
 for (const [id, label] of [
+  ["portrait", "세로 사진"],
   ["forgot", "재설정 링크 요청"],
   ["reset", "새 비밀번호 설정"],
   ["profile-tab", "프로필 탭"],
