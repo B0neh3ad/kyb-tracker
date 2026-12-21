@@ -463,6 +463,16 @@ try {
   await page.getByText(/이전 지점과 연결됩니다/).waitFor();
   await click("테스트 위치 추가");
   assert.equal(await page.getByText("연결", { exact: true }).count(), 2);
+  await click("저장한 경로");
+  page.once("dialog", (d) => d.accept("두 시간 걷기"));
+  await page.getByRole("button", { name: /직접 입력 .*이름 변경/ }).click();
+  await click("두 시간 걷기 열기");
+  await click("새 경로");
+  assert.equal(
+    await page.getByRole("button", { name: /위치 삭제/ }).count(),
+    0,
+  );
+  await click("테스트 위치 추가");
   await back();
   await click("위치 기록 관리");
   await wait("공개");
@@ -498,6 +508,13 @@ try {
   await menu();
   assert.equal(await btn("걷기 기록 가져오기").count(), 0);
   await click("경로 테스트");
+  await click("저장한 경로");
+  await click("두 시간 걷기 열기");
+  assert.equal(await page.getByLabel("이전 지점과의 간격").inputValue(), "120");
+  assert.equal(
+    await page.getByRole("button", { name: /위치 삭제/ }).count(),
+    3,
+  );
   outgoing.length = 0;
   page.on("request", collect);
   await click("GPX 테스트");
@@ -509,6 +526,10 @@ try {
     1,
   );
   await snap("gpx-test");
+  await click("카카오맵에서 보기");
+  await page.locator(".preview").waitFor();
+  await snap("gpx-map");
+  await click("경로만 보기");
   const pick = page.locator("input[type=file]");
   const file = async (xml) =>
     pick.setInputFiles({
@@ -533,7 +554,39 @@ try {
   assert.deepEqual(outgoing, []);
   await click("직접 입력");
   await click("GPX 테스트");
-  assert.equal(await trace.count(), 0);
+  await page.getByText(/위치 4개/).waitFor();
+  await click("저장한 경로");
+  // The same track imported from a standalone GPX and an Apple ZIP is one test.
+  assert.equal(
+    await page.getByRole("button", { name: /GPX .*열기/ }).count(),
+    2,
+  );
+  page.once("dialog", (d) => d.accept("안드로이드 산책"));
+  await page
+    .getByRole("button", { name: /GPX .*이름 변경/ })
+    .first()
+    .click();
+  await snap("saved-routes");
+  const storage = await page.evaluate(() =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("kyb:route-test:"))
+      .map((k) => localStorage.getItem(k))
+      .join(""),
+  );
+  assert.doesNotMatch(storage, /PRIVATE_DATA|<trkpt|android.gpx|route_2026/);
+  await back();
+  await click("경로 테스트");
+  await click("저장한 경로");
+  await click("안드로이드 산책 열기");
+  await trace.waitFor();
+  await page.getByText(/위치 4개/).waitFor();
+  await click("저장한 경로");
+  page.once("dialog", (d) => d.accept());
+  await click("안드로이드 산책 삭제");
+  await back();
+  await click("경로 테스트");
+  await click("저장한 경로");
+  assert.equal(await btn("안드로이드 산책 열기").count(), 0);
   await db`update kyb.users set role='owner' where id=${saved.id}`;
   assert.deepEqual(errors, []);
   console.log("OK");

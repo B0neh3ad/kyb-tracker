@@ -4,7 +4,8 @@ import { FileUp, Footprints } from "lucide-react";
 import { api, Top, useApp, useData } from "./ui";
 import { stamp, trip } from "../lib/trip";
 import { parseRoute, routeFiles, type RouteFile } from "./gpx";
-import type { PathPoint } from "../lib/path";
+import { pathFrom, type Sample, type PathPoint } from "../lib/path";
+import { MapView } from "./map";
 
 // Draw locally before consent. No map tiles or geocoding requests.
 function Trace({ points }: { points: PathPoint[] }) {
@@ -43,13 +44,21 @@ function Trace({ points }: { points: PathPoint[] }) {
   );
 }
 
-export function WalkImport({ previewOnly = false }: { previewOnly?: boolean }) {
+export function WalkImport({
+  test,
+}: {
+  test?: { initial?: Sample[]; save: (points: PathPoint[]) => void };
+}) {
+  const previewOnly = !!test;
+  const [map, showMap] = useState(false);
   const { now, run, toast, home, go } = useApp();
   const sharing = useData(previewOnly ? "" : "sharing");
   const input = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<RouteFile[]>([]);
   const [index, setIndex] = useState("");
-  const [points, setPoints] = useState<PathPoint[]>([]);
+  const [points, setPoints] = useState<PathPoint[]>(() =>
+    pathFrom(test?.initial || []),
+  );
   const [agree, setAgree] = useState(false);
   const [error, setError] = useState("");
   const last = points.at(-1);
@@ -59,7 +68,10 @@ export function WalkImport({ previewOnly = false }: { previewOnly?: boolean }) {
     setAgree(false);
     try {
       const xml = await file.read();
-      setPoints(parseRoute(xml, now, previewOnly));
+      const route = parseRoute(xml, now, previewOnly);
+      showMap(false);
+      setPoints(route);
+      test?.save(route);
     } catch (e) {
       setError(
         e instanceof Error && /[가-힣]/.test(e.message)
@@ -101,8 +113,8 @@ export function WalkImport({ previewOnly = false }: { previewOnly?: boolean }) {
                 비공개 경로 테스트
               </h3>
               <p className="text-sm">
-                예제나 이전 운동 기록을 열어 보세요. 파일과 좌표는 전송되지
-                않으며 화면을 나가면 미리보기가 사라집니다.
+                선택한 경로의 시각과 약 100m 격자 위치만 이 브라우저에 자동
+                저장합니다. 파일은 업로드하지 않습니다.
               </p>
             </div>
             <button
@@ -217,17 +229,26 @@ export function WalkImport({ previewOnly = false }: { previewOnly?: boolean }) {
               <b>
                 {stamp(points[0].at)} ~ {stamp(last.at)}
               </b>
-              <Trace points={points} />
+              {test && map ? (
+                <MapView points={points} preview caption="테스트 전용" />
+              ) : (
+                <Trace points={points} />
+              )}
               <small>
                 추정 거리 {(last.meters / 1000).toFixed(2)} km　위치{" "}
                 {points.length}개
               </small>
             </div>
             {previewOnly ? (
-              <small>
-                연결된 구간만 합산한 거리입니다. 실제 트래커에는 반영되지
-                않습니다.
-              </small>
+              <>
+                <button className="soft" onClick={() => showMap(!map)}>
+                  {map ? "경로만 보기" : "카카오맵에서 보기"}
+                </button>
+                <small>
+                  연결된 구간만 합산한 거리입니다. 실제 트래커에는 반영되지
+                  않습니다.
+                </small>
+              </>
             ) : !trip(now).open ? (
               <p>위치 보고 기간이 아닙니다.</p>
             ) : !sharing.active ? (

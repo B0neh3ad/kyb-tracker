@@ -128,7 +128,7 @@ export function MapView({
               lng: e.latLng.getLng(),
             }),
           );
-        if (pickRef.current && points.length > 1) {
+        if (preview && points.length > 1) {
           const bounds = new m.LatLngBounds();
           points.forEach((v) => bounds.extend(pos(v)));
           map.setBounds(bounds, 75, 40, 28, 40);

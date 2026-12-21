@@ -6,6 +6,7 @@ import { distance, snap, stamp } from "../lib/trip";
 import { pathFrom, Sample, walkLimit } from "../lib/path";
 import { MapView } from "./map";
 import { WalkImport } from "./walk";
+import { useRouteTests, TestList, type RouteTest } from "./route-tests";
 
 function coordinate(p: Data) {
   return p.lat.toFixed(4) + ", " + p.lng.toFixed(4);
@@ -160,15 +161,55 @@ export function LocationHistory() {
   );
 }
 
-// Manual samples and GPX previews stay in memory.
 export function RouteDemo() {
   const { now, toast } = useApp();
-  const [mode, setMode] = useState("직접 입력");
-  const [samples, set] = useState<Sample[]>([]),
-    [minutes, interval] = useState(5);
-  const [lat, setLat] = useState("37.4600"),
-    [lng, setLng] = useState("126.9520");
-  const points = useMemo(() => pathFrom(samples), [samples]);
+  const { routes, save, persist, failed } = useRouteTests();
+  const [mode, setMode] = useState<string>(
+    () => routes[0]?.kind || "직접 입력",
+  );
+  const [manual, setManual] = useState(() =>
+    routes.find((r) => r.kind === "직접 입력"),
+  );
+  const [gpx, setGpx] = useState(() =>
+    routes.find((r) => r.kind === "GPX 테스트"),
+  );
+  const [minutes, interval] = useState(manual?.minutes || 5);
+  const [lat, setLat] = useState(
+      () => manual?.samples.at(-1)?.lat.toFixed(5) || "37.4600",
+    ),
+    [lng, setLng] = useState(
+      () => manual?.samples.at(-1)?.lng.toFixed(5) || "126.9520",
+    );
+  const samples = manual?.samples || [];
+  const points = useMemo(() => pathFrom(manual?.samples || []), [manual]);
+  function selectManual(item?: RouteTest) {
+    setManual(item);
+    setLat(item?.samples.at(-1)?.lat.toFixed(5) || "37.4600");
+    setLng(item?.samples.at(-1)?.lng.toFixed(5) || "126.9520");
+    interval(item?.minutes || 5);
+  }
+  function remove(route: RouteTest) {
+    if (
+      !confirm("‘" + route.name + "’ 테스트를 이 기기에서 삭제할까요?") ||
+      !persist(route, true)
+    )
+      return;
+    if (manual?.id === route.id) selectManual();
+    if (gpx?.id === route.id) setGpx(undefined);
+  }
+  function rename(route: RouteTest) {
+    const name = prompt("경로 이름을 입력하세요", route.name)?.trim();
+    if (!name || name === route.name) return;
+    if (name.length > 40) return toast("이름은 40자까지 입력할 수 있어요.");
+    const updated = { ...route, name };
+    if (!persist(updated)) return;
+    if (manual?.id === route.id) setManual(updated);
+    if (gpx?.id === route.id) setGpx(updated);
+  }
+  function update(next: Sample[]) {
+    if (!next.length && manual) return remove(manual);
+    setManual(save("직접 입력", next, manual, minutes));
+  }
   const previous = samples.at(-1);
   const candidate =
     +lat >= 33 && +lat <= 39 && +lng >= 124 && +lng <= 132
@@ -181,7 +222,7 @@ export function RouteDemo() {
     const at = samples.length
       ? Date.parse(samples.at(-1)!.at) + minutes * 60000
       : now;
-    set([
+    update([
       ...samples,
       {
         ...candidate,
@@ -196,13 +237,34 @@ export function RouteDemo() {
       <Top title="경로 테스트" />
       <div className="px-4 py-3">
         <Choice
-          options={["직접 입력", "GPX 테스트"]}
+          options={["직접 입력", "GPX 테스트", "저장한 경로"]}
           value={mode}
           set={setMode}
         />
       </div>
-      {mode === "GPX 테스트" ? (
-        <WalkImport previewOnly />
+      {failed && (
+        <small className="danger px-4 pb-2" role="alert">
+          변경 사항을 저장하지 못했습니다. 저장 공간을 확인해 주세요.
+        </small>
+      )}
+      {mode === "저장한 경로" ? (
+        <TestList
+          routes={routes}
+          rename={rename}
+          remove={remove}
+          open={(route) => {
+            if (route.kind === "직접 입력") selectManual(route);
+            else setGpx(route);
+            setMode(route.kind);
+          }}
+        />
+      ) : mode === "GPX 테스트" ? (
+        <WalkImport
+          test={{
+            initial: gpx?.samples,
+            save: (points) => setGpx(save("GPX 테스트", points)),
+          }}
+        />
       ) : (
         <div className="scroll">
           <MapView
@@ -215,10 +277,20 @@ export function RouteDemo() {
             }}
           />
           <div className="pad stack">
-            <small>
-              지도를 누르거나 좌표를 입력하세요. 테스트 지점은 공개되지 않으며
-              이 화면을 떠나면 사라집니다.
-            </small>
+            <div>
+              {manual && (
+                <div className="row justify-between mb-1">
+                  <b className="truncate">{manual.name}</b>
+                  <button className="chip" onClick={() => selectManual()}>
+                    <Plus size={15} />새 경로
+                  </button>
+                </div>
+              )}
+              <small>
+                지도를 누르거나 좌표를 입력하세요. 테스트 경로는 이 브라우저에만
+                자동 저장됩니다.
+              </small>
+            </div>
             <div className="row">
               <label>
                 위도
@@ -288,7 +360,7 @@ export function RouteDemo() {
                         ? "구간 분리"
                         : "연결"
                   }
-                  remove={() => set(samples.filter((s) => s.id !== p.id))}
+                  remove={() => update(samples.filter((s) => s.id !== p.id))}
                 />
               ))}
             </div>
