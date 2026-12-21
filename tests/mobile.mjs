@@ -93,7 +93,8 @@ async function keyboard(target, submit) {
   assert(await target.evaluate(fits), "keyboard covers input for " + submit);
   await target.evaluate((el) => {
     const panel = el.closest(".scroll");
-    if (panel) panel.scrollTop = panel.scrollHeight;
+    if (panel && !el.closest(".entry-reply"))
+      panel.scrollTop = panel.scrollHeight;
     visualViewport.dispatchEvent(new Event("scroll"));
   });
   await page.waitForTimeout(60);
@@ -142,21 +143,38 @@ try {
     "응원 한마디 보내기",
   );
   await click("응원 한마디 보내기");
-  await wait("힘내세요");
-  await page
-    .locator(".entry")
-    .first()
+  const firstCheer = page.locator(".cheer-entry").first();
+  await firstCheer.getByText("힘내세요", { exact: true }).waitFor();
+  await page.getByPlaceholder("응원 한마디 남기기").fill("작성 중인 응원");
+  const answerCheer = firstCheer
     .getByRole("button", { name: "댓글 달기" })
-    .click();
-  await page.getByPlaceholder("답글 남기기").fill("응원합니다");
+    .first();
+  await answerCheer.click();
+  const replyField = firstCheer.getByPlaceholder("답글 남기기");
+  assert.equal(await page.locator(".inline-composer").count(), 1);
+  assert(await replyField.evaluate((el) => document.activeElement === el));
+  assert.equal(await firstCheer.getByPlaceholder("이름").inputValue(), "손님");
+  await replyField.fill("응원합니다");
   await keyboard(page.locator(".inline-composer textarea"), "답글 보내기");
   await snap(9);
   await click("답글 취소");
   assert.equal(
     await page.getByPlaceholder("응원 한마디 남기기").inputValue(),
-    "응원합니다",
+    "작성 중인 응원",
   );
+  await answerCheer.click();
+  assert.equal(await replyField.inputValue(), "응원합니다");
+  await click("답글 취소");
   assert.equal(await page.locator(".shade, .sheet").count(), 0);
+  // The keyboard can scroll the chosen row into view and hide the header.
+  await page
+    .locator(".scroll")
+    .first()
+    .evaluate((el) => (el.scrollTop = 0));
+  await page.waitForFunction(
+    () =>
+      document.querySelector("main > header")?.getBoundingClientRect().top >= 0,
+  );
   await menu();
   await click("건의사항");
   await page.locator("textarea").fill("테스트입니다");
@@ -667,6 +685,8 @@ try {
   assert.equal(await page.locator(".source").count(), 0);
   await click("답글 달기");
   await wait("방문객 님에게 답글");
+  assert.equal(await page.locator(".entry .entry-reply").count(), 1);
+  assert.equal(await page.getByPlaceholder("댓글 남기기").count(), 0);
   await page.getByPlaceholder("답글 남기기").fill("댓글에 답글");
   await keyboard(page.locator(".inline-composer textarea"), "답글 보내기");
   await click("답글 보내기");
@@ -677,6 +697,21 @@ try {
     .locator(".nested-replies")
     .getByRole("button", { name: "답글 달기" })
     .click();
+  const nestedField = page.locator(".nested-replies .entry-reply textarea");
+  await nestedField.fill("두 번째 답글 초안");
+  await page
+    .locator(".entry")
+    .first()
+    .getByRole("button", { name: "답글 달기" })
+    .first()
+    .click();
+  assert.equal(await page.getByPlaceholder("답글 남기기").inputValue(), "");
+  assert.equal(await page.locator(".entry-reply").count(), 1);
+  await page
+    .locator(".nested-replies")
+    .getByRole("button", { name: "답글 달기" })
+    .click();
+  assert.equal(await nestedField.inputValue(), "두 번째 답글 초안");
   await click("답글 취소");
   await page.getByRole("status").waitFor({ state: "detached" });
   await snap(6);

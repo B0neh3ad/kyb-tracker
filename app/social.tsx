@@ -1,5 +1,11 @@
 "use client";
-import { useEffect, useState, useRef, type RefObject } from "react";
+import {
+  useEffect,
+  useState,
+  useRef,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import {
   Heart,
   MessageCircle,
@@ -123,22 +129,45 @@ function Photos({ item }: { item: Data }) {
     </div>
   );
 }
+type Discussion = {
+  active?: string;
+  select: Dispatch<SetStateAction<string | undefined>>;
+  name: string;
+  setName: (name: string) => void;
+};
+
+export function useDiscussion(): Discussion {
+  const [active, select] = useState<string>();
+  const [name, setName] = useState(() => localStorage.guest || "");
+  return { active, select, name, setName };
+}
+
 function Entry({
   item: i,
   reply,
   onChange,
 }: {
   item: Data;
-  reply?: (v: Data) => void;
+  reply?: Discussion;
   onChange: () => void;
 }) {
   const { go, run, admin, toast, home, page } = useApp(),
     [pin, set] = useState(false),
     [expanded, expand] = useState(false);
+  const draft = useState("");
+  const editing = reply?.active === i.id;
+  const select = reply?.select;
+  // Return the composer to the bottom if a filter or collapsed thread removes its target.
+  useEffect(() => {
+    if (!select) return;
+    return () => select((active) => (active === i.id ? undefined : active));
+  }, [select, i.id]);
   const post = i.kind === "post";
   const compact = page === "응원";
   const nested =
-    reply && (page === "댓글" || page === "응원") && i.kind !== "reply";
+    reply &&
+    (page === "댓글" || page === "응원" || page === "내 프로필") &&
+    i.kind !== "reply";
   const actionLabel =
     i.kind === "comment" || i.kind === "reply" ? "답글" : "댓글";
   const comments = () => go(post ? "댓글" : "응원 한마디", { id: i.id });
@@ -168,10 +197,11 @@ function Entry({
       {!compact && like}
       <button
         aria-label={compact ? actionLabel + " 달기" : undefined}
+        aria-expanded={reply ? editing : undefined}
         onClick={() => {
           if (!reply) return comments();
-          if (nested) expand(true);
-          reply(i);
+          if (nested && !editing) expand(true);
+          reply.select(editing ? undefined : i.id);
         }}
       >
         <MessageCircle />
@@ -300,6 +330,9 @@ function Entry({
             {actions}
           </>
         )}
+        {editing && reply && (
+          <Composer kind="reply" reply={i} discussion={reply} draft={draft} />
+        )}
         {pin && <Pin item={i} />}
         {nested && i.replies > 0 && (
           <div className="nested-replies">
@@ -324,7 +357,7 @@ export function Feed({
   mine?: boolean;
   popular?: boolean;
   grid?: boolean;
-  reply?: (v: Data) => void;
+  reply?: Discussion;
 }) {
   const { go, revision, now, toast } = useApp();
   const [items, set] = useState<Data[]>(),
@@ -429,18 +462,19 @@ function Composer({
   kind,
   id,
   reply,
-  clear,
-  field,
+  discussion,
+  draft,
 }: {
   kind: "cheer" | "comment" | "reply";
   id?: string;
   reply?: Data;
-  clear: () => void;
-  field: RefObject<HTMLTextAreaElement | null>;
+  discussion: Discussion;
+  draft: [string, (value: string) => void];
 }) {
   const { me, go, run, refresh, toast } = useApp();
-  const [name, setName] = useState(() => localStorage.guest || "");
-  const [body, text] = useState("");
+  const { name, setName, select } = discussion;
+  const [body, text] = draft;
+  const field = useRef<HTMLTextAreaElement>(null);
   const label =
     kind === "cheer" ? "응원 한마디" : kind === "comment" ? "댓글" : "답글";
   const ready = !!body.trim() && !!(me || name.trim());
@@ -449,10 +483,12 @@ function Composer({
     if (!input) return;
     input.style.height = "auto";
     input.style.height = input.scrollHeight + "px";
-  }, [body, field]);
+    if (reply && document.activeElement === input)
+      input.form?.scrollIntoView({ block: "nearest" });
+  }, [body, reply?.id]);
   return (
     <form
-      className="inline-composer"
+      className={reply ? "inline-composer entry-reply" : "inline-composer"}
       onSubmit={(e) => {
         e.preventDefault();
         if (!ready) return;
@@ -466,8 +502,9 @@ function Composer({
           });
           if (!me) localStorage.guest = name;
           text("");
-          clear();
           field.current?.blur();
+          if (reply)
+            select((current) => (current === reply.id ? undefined : current));
           await refresh();
           toast("등록했습니다");
         });
@@ -479,10 +516,7 @@ function Composer({
           <button
             type="button"
             aria-label="답글 취소"
-            onClick={() => {
-              clear();
-              field.current?.focus();
-            }}
+            onClick={() => select(undefined)}
           >
             <X size={17} />
           </button>
@@ -506,6 +540,7 @@ function Composer({
         {me && <Avatar u={me} size={32} />}
         <textarea
           ref={field}
+          autoFocus={!!reply}
           aria-label={label + " 남기기"}
           placeholder={label + " 남기기"}
           rows={1}
@@ -513,6 +548,10 @@ function Composer({
           value={body}
           onChange={(e) => text(e.target.value)}
           onKeyDown={(e) => {
+            if (reply && e.key === "Escape" && !e.nativeEvent.isComposing) {
+              select(undefined);
+              return;
+            }
             if (
               e.key === "Enter" &&
               !e.shiftKey &&
@@ -653,8 +692,8 @@ export function Social() {
   const { page, arg, go, admin, back } = useApp(),
     [filter, set] = useState("전체"),
     [popular, sort] = useState(false),
-    field = useRef<HTMLTextAreaElement>(null),
-    [reply, target] = useState<Data>();
+    draft = useState("");
+  const discussion = useDiscussion();
   const posts = page === "게시물",
     feed = page === "응원",
     comments = page === "댓글",
@@ -663,10 +702,6 @@ export function Social() {
   const parent = useData(detail || thread || comments ? "entry" : "", {
     id: arg.id,
   }).items?.[0];
-  const answer = (i: Data) => {
-    target(i);
-    field.current?.focus({ preventScroll: true });
-  };
   if (page === "새 게시물" || page === "후원글 쓰기")
     return <Writer thanks={page === "후원글 쓰기"} />;
   return (
@@ -723,7 +758,7 @@ export function Social() {
                     ? "comment"
                     : "cheer"
             }
-            reply={feed ? answer : undefined}
+            reply={feed ? discussion : undefined}
             grid={!!arg.grid}
             popular={popular}
           />
@@ -732,26 +767,25 @@ export function Social() {
             {parent && !comments && (
               <Entry
                 item={parent}
-                reply={thread ? answer : undefined}
+                reply={thread ? discussion : undefined}
                 onChange={back}
               />
             )}
             {!detail && (
               <>
                 {thread && <h3 className="pad">답글 {parent?.replies}</h3>}
-                <Feed kind="" id={arg.id} reply={answer} />
+                <Feed kind="" id={arg.id} reply={discussion} />
               </>
             )}
           </>
         )}
       </div>
-      {!posts && !detail && (
+      {!posts && !detail && !discussion.active && (
         <Composer
-          field={field}
           id={arg.id}
-          kind={thread || reply ? "reply" : feed ? "cheer" : "comment"}
-          reply={reply}
-          clear={() => target(undefined)}
+          kind={thread ? "reply" : feed ? "cheer" : "comment"}
+          discussion={discussion}
+          draft={draft}
         />
       )}
     </div>

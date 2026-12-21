@@ -39,7 +39,7 @@ import {
   Data,
 } from "./ui";
 import { colors } from "../lib/trip";
-import { Feed } from "./social";
+import { Feed, useDiscussion } from "./social";
 import { Mine } from "./support";
 export async function verifyKey(extra = false) {
   const { register, options } = await api("passkey", { extra });
@@ -436,6 +436,7 @@ function Member() {
   const { me, admin, owner, go, home, run, refresh, page, arg, donations } =
     useApp();
   const [tab, set] = useState(arg.tab || "응원");
+  const discussion = useDiscussion();
   const data = useData(page === "내 프로필" && me && donations ? "mine" : "");
   const inbox = useData(admin && page === "메뉴" ? "inbox" : "");
   const unread = inbox.items?.filter((i: Data) => !i.checked).length;
@@ -506,7 +507,12 @@ function Member() {
             ))}
           </div>
           {["응원", "댓글"].includes(tab) ? (
-            <Feed key={tab} kind={tab === "댓글" ? "comment" : "cheer"} mine />
+            <Feed
+              key={tab}
+              kind={tab === "댓글" ? "comment" : "cheer"}
+              mine
+              reply={discussion}
+            />
           ) : (
             <Mine data={data} rank={tab === "내 순위"} />
           )}

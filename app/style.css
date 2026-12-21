@@ -938,6 +938,25 @@ label.pick {
   padding: 10px 14px;
   background: white;
 }
+.inline-composer.entry-reply {
+  padding: 2px 0 8px;
+  border: 0;
+  scroll-margin-block: 8px;
+}
+.entry-reply .reply-to {
+  padding-left: 4px;
+  margin-bottom: 3px;
+  color: var(--green);
+}
+.entry-reply .guest-name input {
+  min-width: 0;
+}
+.entry-reply .compose textarea {
+  padding-left: 10px;
+}
+.entry-reply .compose .avatar {
+  display: none;
+}
 .compose,
 .guest-name,
 .reply-to {

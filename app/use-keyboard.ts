@@ -26,7 +26,11 @@ export function useKeyboard() {
         const panel = field.closest<HTMLElement>(".scroll");
         if (panel) {
           const bounds = panel.getBoundingClientRect();
-          const rect = field.getBoundingClientRect();
+          const form = field.closest(".entry-reply");
+          const rect =
+            form && form.clientHeight + 48 <= bounds.height
+              ? form.getBoundingClientRect()
+              : field.getBoundingClientRect();
           const bottom = rect.bottom - bounds.bottom + 16;
           const top = rect.top - bounds.top - 32;
           if (top < 0) panel.scrollTop += top;
