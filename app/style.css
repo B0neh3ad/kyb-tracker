@@ -1004,3 +1004,27 @@ button.record-info:disabled {
   min-height: 88px;
   max-height: calc(var(--viewport-height) * 0.45);
 }
+
+.tracker-all {
+  top: 128px;
+}
+.map:has(.bridge-note) .locate {
+  bottom: 236px;
+}
+.preview-all {
+  top: 68px;
+}
+.preview-latest {
+  top: 120px;
+}
+.gpx-view .preview {
+  height: clamp(280px, 42dvh, 420px);
+}
+.gpx-view .pad {
+  padding-top: 14px;
+  gap: 14px;
+}
+.gpx-view .test-file-help {
+  color: var(--green);
+  font-size: 14px;
+}

@@ -13,11 +13,15 @@ for (const [id, label] of [
   ["reset", "새 비밀번호 설정"],
   ["profile-tab", "프로필 탭"],
   ["walk", "걷기 기록 가져오기"],
+  ["walk-published", "등록 직후 공개 지도"],
+  ["gpx-review", "GPX 등록 전 확인"],
   ["history", "위치 기록 관리"],
   ["timeline", "시간별 보기"],
   ["demo", "관리자 경로 테스트"],
   ["gpx-test", "비공개 GPX 테스트"],
   ["gpx-map", "GPX 지도 확인"],
+  ["joined-gpx", "GPX 최신 위치"],
+  ["joined-all", "GPX 전체 경로"],
   ["saved-routes", "저장한 테스트 경로"],
 ]) {
   const file = "screen-" + id + ".png";

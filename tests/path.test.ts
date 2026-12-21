@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { walkLimit, pathFrom, positionAt, linkMeters } from "../lib/path";
+import {
+  joinWalks,
+  walkLimit,
+  pathFrom,
+  positionAt,
+  linkMeters,
+} from "../lib/path";
 const point = (seconds: number, lat: number, segment = 1) => ({
   id: String(seconds),
   lat,
@@ -57,4 +63,37 @@ test("Long gaps use the same speed check, keeping explicit sharing boundaries", 
   assert.equal(walkLimit(7200000), 18150);
   assert.equal(linkMeters(a, a), null);
   assert.equal(linkMeters(a, point(-60, 37.005)), null);
+});
+
+test("GPX previews order workouts by time, bridge viable gaps and keep track breaks", () => {
+  const first = [point(0, 37), point(60, 37.001)];
+  const second = [
+    point(1200, 37.02),
+    point(1260, 37.021),
+    point(1320, 37.022, 2),
+  ];
+  const result = joinWalks([second, first]);
+  assert.deepEqual(
+    result.points.map((p) => p.lat),
+    [37, 37.001, 37.02, 37.021, 37.022],
+  );
+  assert.equal(result.bridges, 1);
+  assert.equal(result.points[2].bridge, true);
+  assert.equal(result.points[4].meters, result.points[3].meters);
+  assert.notEqual(result.points[4].segment, result.points[3].segment);
+  assert.equal(result.points.at(-1)?.at, second[2].at);
+  const impossible = joinWalks([first, [point(120, 37.2), point(180, 37.201)]]);
+  assert.equal(impossible.separated, 1);
+  assert.equal(impossible.bridges, 0);
+  assert.equal(impossible.points.at(-1)?.meters, 222);
+});
+test("Overlapping GPX recordings never double-count time or reorder the latest point", () => {
+  const one = [point(0, 37), point(60, 37.001), point(120, 37.002)];
+  const two = [point(60, 37.001), point(120, 37.002), point(180, 37.003)];
+  const result = joinWalks([two, one, one]);
+  assert.equal(result.overlap, true);
+  assert.equal(result.points.length, 4);
+  assert.equal(result.points.at(-1)?.meters, 333);
+  assert.equal(result.points.at(-1)?.at, two[2].at);
+  assert.equal(joinWalks([]).points.length, 0);
 });

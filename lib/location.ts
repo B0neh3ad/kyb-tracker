@@ -1,18 +1,52 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { Context, one, rows, check, audit } from "./db";
+import { Context, one, rows, check, audit, type Tx } from "./db";
 import { pathFrom, linkMeters, type Sample } from "./path";
 import { snap, distance, trip, day } from "./trip";
 // Only suppress repeated reports within the same grid cell. This never splits a route.
 const sameCellCooldown = 15 * 60_000;
 export const visible = sql`not hidden and visible<=now()`;
 export const latest = sql`(select id from kyb.points where ${visible} order by at desc limit 1)`;
+// Never expose the owner's ID, consent or sharing state on public tracks.
+async function recordedPath(tx: Tx, records: Record<string, any>[]) {
+  const candidates = new Set<number>();
+  const samples: Sample[] = records.map(
+    ({ id, lat, lng, segment, at, uid, sharing_version }, i) => {
+      const prev = records[i - 1];
+      if (
+        prev &&
+        prev.uid === uid &&
+        segment < 0 &&
+        prev.segment < 0 &&
+        sharing_version != null &&
+        sharing_version === prev.sharing_version &&
+        Math.floor(-segment / block) !== Math.floor(-prev.segment / block)
+      )
+        candidates.add(i);
+      return { id, lat, lng, segment, at };
+    },
+  );
+  // Two workouts may have been recorded across a stop and uploaded together later.
+  if (candidates.size) {
+    const stops = await rows(
+      tx,
+      sql`select at from kyb.audit where action in ('stop','hide','resume') and at between ${samples[0].at} and ${samples.at(-1)!.at}`,
+    );
+    for (const i of candidates)
+      if (
+        stops.some(({ at }) => samples[i - 1].at <= at && at <= samples[i].at)
+      )
+        candidates.delete(i);
+  }
+  return pathFrom(samples, candidates);
+}
+
 async function recalculate({ tx }: Context) {
   const retained = await rows(
     tx,
-    sql`select id,at,lat,lng,segment,meters from kyb.points where not hidden order by at`,
+    sql`select id,at,lat,lng,segment,meters,uid,sharing_version from kyb.points where not hidden order by at`,
   );
-  const changes = pathFrom(retained as Sample[]).flatMap((p, i) =>
+  const changes = (await recordedPath(tx, retained)).flatMap((p, i) =>
     p.meters === retained[i].meters ? [] : [{ id: p.id, meters: p.meters }],
   );
   if (changes.length)
@@ -82,8 +116,8 @@ async function importWalk(c: Context, b: any, now: number) {
   );
   const offset = n * block;
   check(offset < 2147481600);
-  await tx.execute(sql`insert into kyb.points(id,uid,consent,segment,observed,at,visible,lat,lng,meters)
-    select f.id,${c.me!.id},1,-(${offset}::int)-f.segment,f.at,f.at,${new Date(now).toISOString()}::timestamptz+interval '10 minutes',f.lat,f.lng,0
+  await tx.execute(sql`insert into kyb.points(id,uid,consent,sharing_version,segment,observed,at,visible,lat,lng,meters)
+    select f.id,${c.me!.id},2,${b.version},-(${offset}::int)-f.segment,f.at,f.at,${new Date(now).toISOString()}::timestamptz,f.lat,f.lng,0
     from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as f(id uuid,at timestamptz,lat float8,lng float8,segment int)
     where not exists(select 1 from kyb.points where not hidden and at=f.at)`);
   const inserted = await one(
@@ -109,13 +143,13 @@ export async function location(c: Context, a: string, b: any) {
     if (!p) return { points: [], version: "" };
     const version = p.id + ":" + p.n;
     if (version === b.version) return { unchanged: true };
-    const samples = (await rows(
+    const samples = await rows(
       tx,
-      sql`select id,lat,lng,segment,at from kyb.points where ${visible} and at<=${p.at} order by at`,
-    )) as Sample[];
+      sql`select id,lat,lng,segment,at,uid,sharing_version from kyb.points where ${visible} and at<=${p.at} order by at`,
+    );
     if (samples.at(-1)?.id !== p.id || samples.length !== Number(p.n))
       return { points: [], version: "" };
-    return { version, points: pathFrom(samples) };
+    return { version, points: await recordedPath(tx, samples) };
   }
   check(owner);
   if (a === "locationHistory") {
@@ -176,11 +210,17 @@ export async function location(c: Context, a: string, b: any) {
     );
     return audit(c, a);
   }
+  if (b.consent === true)
+    check(
+      false,
+      "공개 방식이 변경됐습니다. 새로고침 후 즉시 공개에 동의해 주세요.",
+      403,
+    );
   check(
     (a === "report" || a === "importWalk") &&
       state.active &&
       state.version === b.version &&
-      b.consent === true &&
+      b.consent === "immediate" &&
       process.env.STOP_REPORTS !== "1",
     "공유 상태와 동의를 확인하세요",
   );
@@ -239,7 +279,7 @@ export async function location(c: Context, a: string, b: any) {
     ? linkMeters(last as Sample, { id, ...g, at, segment: state.version })
     : null;
   await tx.execute(
-    sql`insert into kyb.points(id,uid,consent,segment,observed,at,visible,lat,lng,meters) values(${id},${c.me!.id},1,${state.version},${new Date(observed).toISOString()},${at},${at}::timestamptz+interval '10 minutes',${g.lat},${g.lng},${(last?.meters || 0) + (step ?? 0)})`,
+    sql`insert into kyb.points(id,uid,consent,sharing_version,segment,observed,at,visible,lat,lng,meters) values(${id},${c.me!.id},2,${state.version},${state.version},${new Date(observed).toISOString()},${at},${at}::timestamptz,${g.lat},${g.lng},${(last?.meters || 0) + (step ?? 0)})`,
   );
   await audit(c, a, id);
   return { at };

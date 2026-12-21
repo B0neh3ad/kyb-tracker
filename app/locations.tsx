@@ -6,7 +6,12 @@ import { distance, snap, stamp } from "../lib/trip";
 import { pathFrom, Sample, walkLimit } from "../lib/path";
 import { MapView } from "./map";
 import { WalkImport } from "./walk";
-import { useRouteTests, TestList, type RouteTest } from "./route-tests";
+import {
+  isExample,
+  useRouteTests,
+  TestList,
+  type RouteTest,
+} from "./route-tests";
 
 function coordinate(p: Data) {
   return p.lat.toFixed(4) + ", " + p.lng.toFixed(4);
@@ -170,9 +175,23 @@ export function RouteDemo() {
   const [manual, setManual] = useState(() =>
     routes.find((r) => r.kind === "직접 입력"),
   );
-  const [gpx, setGpx] = useState(() =>
-    routes.find((r) => r.kind === "GPX 테스트"),
-  );
+  const [gpx, setGpx] = useState<RouteTest[]>(() => {
+    const walks = routes.filter((r) => r.kind === "GPX 테스트");
+    const personal = walks.filter((r) => !isExample(r));
+    return personal.length ? personal : walks;
+  });
+  function addGpx(incoming: Sample[][], example: boolean) {
+    const all = new Map(
+      routes
+        .filter((r) => r.kind === "GPX 테스트" && !isExample(r))
+        .map((r) => [r.id, r]),
+    );
+    const saved = incoming.map((points) =>
+      save("GPX 테스트", points, undefined, undefined, example),
+    );
+    for (const item of saved) if (!isExample(item)) all.set(item.id, item);
+    setGpx(saved.every(isExample) ? saved : [...all.values()]);
+  }
   const [minutes, interval] = useState(manual?.minutes || 5);
   const [lat, setLat] = useState(
       () => manual?.samples.at(-1)?.lat.toFixed(5) || "37.4600",
@@ -195,7 +214,7 @@ export function RouteDemo() {
     )
       return;
     if (manual?.id === route.id) selectManual();
-    if (gpx?.id === route.id) setGpx(undefined);
+    setGpx((old) => old.filter((r) => r.id !== route.id));
   }
   function rename(route: RouteTest) {
     const name = prompt("경로 이름을 입력하세요", route.name)?.trim();
@@ -204,7 +223,7 @@ export function RouteDemo() {
     const updated = { ...route, name };
     if (!persist(updated)) return;
     if (manual?.id === route.id) setManual(updated);
-    if (gpx?.id === route.id) setGpx(updated);
+    setGpx((old) => old.map((r) => (r.id === route.id ? updated : r)));
   }
   function update(next: Sample[]) {
     if (!next.length && manual) return remove(manual);
@@ -250,19 +269,25 @@ export function RouteDemo() {
       {mode === "저장한 경로" ? (
         <TestList
           routes={routes}
+          join={(walks) => {
+            setGpx(walks);
+            setMode("GPX 테스트");
+          }}
           rename={rename}
           remove={remove}
           open={(route) => {
             if (route.kind === "직접 입력") selectManual(route);
-            else setGpx(route);
+            else setGpx([route]);
             setMode(route.kind);
           }}
         />
       ) : mode === "GPX 테스트" ? (
         <WalkImport
           test={{
-            initial: gpx?.samples,
-            save: (points) => setGpx(save("GPX 테스트", points)),
+            walks: gpx,
+            save: addGpx,
+            failed,
+            list: () => setMode("저장한 경로"),
           }}
         />
       ) : (

@@ -291,14 +291,26 @@ try {
   await routes.selectOption({ label: "other.gpx" });
   await page.locator("main").getByRole("alert").waitFor();
   await routes.selectOption({ label: "route_2026-12-21.gpx" });
-  await btn("걷기 기록 등록").waitFor();
+  await btn("경로 등록").waitFor();
+  await wait("등록 전 확인");
+  if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY)
+    await page.locator(".preview .marker").waitFor();
   await snap("walk");
-  assert(await btn("걷기 기록 등록").isDisabled());
+  assert(await btn("경로 등록").isDisabled());
   assert(!outgoing.join("").includes("importWalk"));
   await page.getByRole("checkbox").check();
-  await click("걷기 기록 등록");
+  await click("경로 등록");
+  await btn("시간별 보기").waitFor();
+  await snap("walk-published");
+  if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY) {
+    await click("전체 경로");
+    await click("김용범 위치");
+  }
+  await menu();
+  await click("위치 기록 관리");
   const del = page.getByRole("button", { name: /걷기 기록 삭제/ });
   await del.waitFor();
+  await wait("공개");
   page.off("request", collect);
   assert.doesNotMatch(
     outgoing.join(""),
@@ -311,7 +323,6 @@ try {
   await del.click();
   await del.waitFor({ state: "detached" });
   await back();
-  await menu();
   await click("현재 위치 보고");
   await cdp.send("Browser.setPermission", {
     permission: { name: "geolocation" },
@@ -333,7 +344,6 @@ try {
   await page.getByRole("checkbox").check();
   await click("위치 보고");
   await wait("트래커");
-  await db`update kyb.points set at=at-interval '11 min',visible=visible-interval '11 min' where not hidden and visible>now()`;
   await click("응원");
   await click("응원 한마디 남기기");
   await page.locator("textarea").fill("당시 위치 확인");
@@ -518,18 +528,31 @@ try {
   outgoing.length = 0;
   page.on("request", collect);
   await click("GPX 테스트");
+  const savedGPXs = () =>
+    page.evaluate(
+      () =>
+        Object.keys(localStorage).filter(
+          (k) =>
+            k.startsWith("kyb:route-test:") &&
+            JSON.parse(localStorage.getItem(k)).kind === "GPX 테스트",
+        ).length,
+    );
   await click("예제 GPX 열기");
+  await wait("등록 전 확인");
+  assert.equal(await savedGPXs(), 0);
+  await click("취소");
+  assert.equal(await savedGPXs(), 0);
+  await click("예제 GPX 열기");
+  await click("경로 등록");
+  await wait("등록한 경로");
+  assert.equal(await savedGPXs(), 1);
   await page.getByText(/위치 6개/).waitFor();
-  const trace = page.getByRole("img", { name: "선택한 경로 미리보기" });
-  assert.equal(
-    ((await trace.locator("path").getAttribute("d")).match(/M/g) || []).length,
-    1,
-  );
+  const preview = page.locator(".gpx-view .preview");
+  await preview.waitFor();
   await snap("gpx-test");
-  await click("카카오맵에서 보기");
-  await page.locator(".preview").waitFor();
+  await click("전체 경로");
   await snap("gpx-map");
-  await click("경로만 보기");
+  await click("최신 위치");
   const pick = page.locator("input[type=file]");
   const file = async (xml) =>
     pick.setInputFiles({
@@ -540,6 +563,8 @@ try {
   await file(gpx.replace(/<time>.*?<\/time>/g, ""));
   await page.locator("main").getByRole("alert").waitFor();
   await file(gpx.replace(/Z<\/time>/g, "+0000</time>"));
+  await click("경로 등록");
+  await wait("등록한 경로");
   await page.getByText(/위치 4개/).waitFor();
   await pick.setInputFiles({
     name: "workout.zip",
@@ -547,8 +572,10 @@ try {
     buffer: zipBytes,
   });
   await page.locator("select").selectOption({ label: "route_2026-12-21.gpx" });
-  await trace.waitFor();
-  assert.equal(await btn("걷기 기록 등록").count(), 0);
+  await click("경로 등록");
+  await wait("등록한 경로");
+  await preview.waitFor();
+  assert.equal(await btn("경로 등록").count(), 0);
   assert.equal(await page.getByRole("checkbox").count(), 0);
   page.off("request", collect);
   assert.deepEqual(outgoing, []);
@@ -578,7 +605,7 @@ try {
   await click("경로 테스트");
   await click("저장한 경로");
   await click("안드로이드 산책 열기");
-  await trace.waitFor();
+  await preview.waitFor();
   await page.getByText(/위치 4개/).waitFor();
   await click("저장한 경로");
   page.once("dialog", (d) => d.accept());
@@ -587,6 +614,66 @@ try {
   await click("경로 테스트");
   await click("저장한 경로");
   assert.equal(await btn("안드로이드 산책 열기").count(), 0);
+  await click("GPX 테스트");
+  // Import two files in reverse order, covering a gap of about 25 minutes.
+  const workout = (ago, lat) => ({
+    name: "test-" + ago + ".gpx",
+    mimeType: "application/gpx+xml",
+    buffer: Buffer.from(
+      "<gpx><trk><trkseg>" +
+        [0, 1, 2]
+          .map(
+            (i) =>
+              '<trkpt lat="' +
+              (lat + i * 0.001) +
+              '" lon="126.9521"><time>' +
+              new Date(Date.now() - (ago - i) * 60000).toISOString() +
+              "</time></trkpt>",
+          )
+          .join("") +
+        "</trkseg></trk></gpx>",
+    ),
+  });
+  await page.evaluate(() => {
+    const maps = window.kakao?.maps;
+    if (!maps?.Map) return;
+    maps.Map = new Proxy(maps.Map, {
+      construct(target, args) {
+        window.testMap = new target(...args);
+        return window.testMap;
+      },
+    });
+  });
+  await pick.setInputFiles([workout(10, 37.48), workout(37, 37.46)]);
+  await wait("등록 전 확인");
+  await snap("gpx-review");
+  assert.equal(await savedGPXs(), 1);
+  if (await page.evaluate(() => window.testMap?.getLevel()))
+    assert(await page.evaluate(() => window.testMap.getLevel() > 4));
+  await click("경로 등록");
+  await wait("GPX 2개 이어 보기");
+  assert.equal(await savedGPXs(), 3);
+  await page.getByText(/주황색 점선/).waitFor();
+  await wait("위치 6개");
+  const zoom = () => page.evaluate(() => window.testMap?.getLevel());
+  const center = () =>
+    page.evaluate(() => window.testMap?.getCenter().getLat());
+  await snap("joined-gpx");
+  if (await zoom()) {
+    assert.equal(await zoom(), 4);
+    assert(Math.abs((await center()) - 37.482) < 0.0006);
+    await click("전체 경로");
+    await page.waitForFunction(() => window.testMap.getLevel() > 4);
+    await snap("joined-all");
+    await click("최신 위치");
+    await page.waitForFunction(() => window.testMap.getLevel() === 4);
+    assert(Math.abs((await center()) - 37.482) < 0.0006);
+    console.log("Kakao map zoom and latest GPX center verified");
+  }
+  await click("저장한 경로");
+  assert.equal(await page.getByRole("checkbox", { checked: true }).count(), 2);
+  await click("GPX 2개 이어 보기");
+  await page.getByText(/주황색 점선/).waitFor();
   await db`update kyb.users set role='owner' where id=${saved.id}`;
   assert.deepEqual(errors, []);
   console.log("OK");

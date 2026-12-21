@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Layers,
+  Maximize2,
   Clock3,
   ChevronLeft,
   LocateFixed,
@@ -81,12 +82,14 @@ export function MapView({
   points,
   past = false,
   preview = false,
+  fitRoute = false,
   caption = "공유 전 미리보기",
   pick,
 }: {
   points: Data[];
   past?: boolean;
   preview?: boolean;
+  fitRoute?: boolean;
   caption?: string;
   pick?: (p: Geo) => void;
 }) {
@@ -99,15 +102,25 @@ export function MapView({
   const timeline = !preview && !past && points.length > 1;
   const browsing = timeline && time !== null;
   const selected = browsing ? positionAt(points as PathPoint[], time) : null;
+  const [retry, reload] = useState(0);
   const [failed, fail] = useState(false),
     [place, set] = useState(""),
     [sky, toggle] = useState(false);
   const { home, now } = useApp();
   const p = points.at(-1),
     ended = trip(now).ended;
+  function fitAll() {
+    const v = view.current;
+    if (!v || points.length < 2) return;
+    const bounds = new v.m.LatLngBounds();
+    points.forEach((p) => bounds.extend(new v.m.LatLng(p.lat, p.lng)));
+    const card = el.current?.parentElement?.querySelector(".mapcard");
+    v.map.setBounds(bounds, 75, 65, 28 + (card?.clientHeight || 0), 34);
+  }
   useEffect(() => {
     let live = true;
     set("");
+    fail(false);
     cursor.current = null;
     seek(null);
     toggle(false);
@@ -119,8 +132,12 @@ export function MapView({
         if (!live) return;
         const pos = (v: any) => new m.LatLng(v.lat, v.lng);
         const center = p ? pos(p) : new m.LatLng(37.46, 126.952);
-        const map = new m.Map(node, { center, level: p ? 5 : 9 });
+        const map = new m.Map(node, {
+          center,
+          level: p ? (preview ? 4 : 5) : 9,
+        });
         view.current = { map, center, m };
+        if (fitRoute) fitAll();
         if (pickRef.current)
           m.event.addListener(map, "click", (e: any) =>
             pickRef.current?.({
@@ -128,37 +145,42 @@ export function MapView({
               lng: e.latLng.getLng(),
             }),
           );
-        if (preview && points.length > 1) {
-          const bounds = new m.LatLngBounds();
-          points.forEach((v) => bounds.extend(pos(v)));
-          map.setBounds(bounds, 75, 40, 28, 40);
-        }
-        const lines = new Map<number, any[]>();
-        points.forEach((v) => {
-          if (!lines.has(v.segment)) lines.set(v.segment, []);
-          lines.get(v.segment)!.push(pos(v));
-        });
-        lines.forEach((path) => {
+        function draw(path: any[], bridge = false) {
           if (path.length === 1 && points.length > 1)
             new m.CustomOverlay({
               map,
               position: path[0],
               content: '<span class="isolated"></span>',
             });
-          if (path.length > 1)
-            for (const [weight, color] of [
-              [11, "#fff"],
-              [7, "#117a51"],
-            ] as const)
-              new m.Polyline({
-                map,
-                path,
-                strokeWeight: weight,
-                strokeColor: color,
-                strokeOpacity: 1,
-                strokeStyle: "solid",
-              });
-        });
+          if (path.length < 2) return;
+          const paints = bridge
+            ? ([[5, "#c2621c"]] as const)
+            : ([
+                [11, "#fff"],
+                [7, "#117a51"],
+              ] as const);
+          for (const [weight, color] of paints)
+            new m.Polyline({
+              map,
+              path,
+              strokeWeight: weight,
+              strokeColor: color,
+              strokeOpacity: 1,
+              strokeStyle: bridge ? "shortdash" : "solid",
+            });
+        }
+        let line: any[] = [];
+        for (let i = 0; i < points.length; i++) {
+          const point = points[i],
+            position = pos(point);
+          if (i && (point.bridge || point.segment !== points[i - 1].segment)) {
+            draw(line);
+            if (point.bridge) draw([line.at(-1), position], true);
+            line = [];
+          }
+          line.push(position);
+        }
+        draw(line);
         if (p) {
           const marker = document.createElement("div");
           marker.className = past ? "marker past" : "marker";
@@ -191,7 +213,7 @@ export function MapView({
       live = false;
       node.replaceChildren();
     };
-  }, [p, past]);
+  }, [p, past, fitRoute, retry]);
   function move(t: number | null) {
     cursor.current = t;
     seek(t);
@@ -225,7 +247,16 @@ export function MapView({
       {failed && (
         <div className="fallback">
           <Turtle size={55} />
-          카카오맵 준비 중
+          지도를 불러오지 못했어요.
+          <button
+            className="chip pointer-events-auto"
+            onClick={() => {
+              loading = undefined;
+              reload((n) => n + 1);
+            }}
+          >
+            지도 다시 불러오기
+          </button>
           {(browsing ? selected : p) && (
             <small>
               {(browsing ? selected! : p!).lat.toFixed(4)},{" "}
@@ -260,13 +291,27 @@ export function MapView({
           >
             <Layers />
           </button>
-          {!preview && !browsing && (
+          {points.length > 1 && !browsing && (
             <button
-              className="round locate"
-              aria-label="김용범 위치"
-              onClick={center}
+              className={preview ? "round preview-all" : "round tracker-all"}
+              aria-label="전체 경로"
+              onClick={fitAll}
             >
-              <LocateFixed />
+              <Maximize2 size={19} />
+            </button>
+          )}
+          {!browsing && (!preview || points.length > 1) && (
+            <button
+              className={preview ? "round preview-latest" : "round locate"}
+              aria-label={preview ? "최신 위치" : "김용범 위치"}
+              onClick={() => {
+                const v = view.current;
+                if (!v) return;
+                v.map.setLevel(p ? (preview ? 4 : 5) : 9);
+                v.map.setCenter(v.center);
+              }}
+            >
+              <LocateFixed size={20} />
             </button>
           )}
         </>
@@ -379,6 +424,11 @@ export function MapView({
               )
             )}
           </div>
+          {points.some((p) => p.bridge) && (
+            <small className="bridge-note">
+              주황색 점선은 운동 기록 사이의 추정 경로입니다.
+            </small>
+          )}
           <div className="row justify-between border-t pt-3 mt-4">
             <b className="row text-lg" title="추정 거리">
               <Footprints />
@@ -499,8 +549,8 @@ export function Report() {
                     checked={yes}
                     onChange={(e) => consent(e.target.checked)}
                   />
-                  이 위치는 10분 뒤부터 링크를 아는 누구나 볼 수 있고 여정이
-                  끝난 뒤에도 공개됩니다. 이에 동의합니다.
+                  이 위치는 보고 즉시 링크를 아는 누구나 볼 수 있고 여정이 끝난
+                  뒤에도 공개됩니다. 이에 동의합니다.
                 </label>
                 <button
                   disabled={!point || !yes}
@@ -509,22 +559,18 @@ export function Report() {
                     run(async () => {
                       await api("report", {
                         ...point,
-                        consent: yes,
+                        consent: yes ? "immediate" : false,
                         version: state.version,
                       });
                       home("트래커");
-                      toast("접수했습니다. 10분 뒤 공개됩니다");
+                      toast("위치를 공개했습니다");
                     })
                   }
                 >
                   <MapPin />
                   위치 보고
                 </button>
-                <button
-                  onClick={() =>
-                    action("stop", "공유를 중단하고 대기 중인 위치를 취소")
-                  }
-                >
+                <button onClick={() => action("stop", "새 위치 공유를 중단")}>
                   <EyeOff /> 위치 공유 중단
                 </button>
               </>
@@ -550,7 +596,7 @@ export function Report() {
             긴급 숨김
           </button>
           <small>
-            중단하면 대기 중인 보고가 취소됩니다. 긴급 숨김은 이전 위치도 모두
+            공유를 중단해도 공개된 위치는 남습니다. 긴급 숨김은 이전 위치도 모두
             숨깁니다. 이미 저장된 정보는 회수할 수 없습니다.
           </small>
         </div>
