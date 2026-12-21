@@ -7,7 +7,7 @@ import {
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
 import { z } from "zod";
-import { one, rows, digest, random, check, Context, Tx } from "./db";
+import { one, rows, digest, random, seal, check, Context, Tx } from "./db";
 import { colors } from "./trip";
 export const normalize = (s: string) =>
   z
@@ -16,6 +16,20 @@ export const normalize = (s: string) =>
     .min(1)
     .max(32)
     .parse(s.normalize("NFKC").replace(/\s+/g, " ").toLowerCase());
+export const address = z
+  .string()
+  .trim()
+  .max(254)
+  .email()
+  .transform((s) => s.toLowerCase());
+// Longer than any legacy login. The unique login constraint also protects concurrent signup.
+export const emailKey = (email: string) => digest("login:" + email);
+export const sessionSeconds = 14 * 86400;
+export function loginKey(action: string, b: any) {
+  return action === "legacy"
+    ? normalize(z.string().parse(b.name))
+    : emailKey(address.parse(b.email));
+}
 export function alias(s: string, owner = false) {
   const name = z
     .string()
@@ -34,58 +48,51 @@ export function alias(s: string, owner = false) {
 export async function session(tx: Tx, token: string) {
   return one(
     tx,
-    sql`select u.id,nickname,role,avatar,bio,color,named,verified,challenge from kyb.users u join kyb.sessions s on u.id=s.uid where token=${token} and expires>now()`,
+    sql`select u.id,email_ciphertext,nickname,role,avatar,bio,color,named,verified,challenge from kyb.users u join kyb.sessions s on u.id=s.uid where token=${token} and expires>now()`,
   );
 }
+export function encodePassword(value: unknown, confirm: unknown) {
+  const pw = z.string().min(1).parse(value);
+  check(pw === confirm, "비밀번호 확인이 일치하지 않습니다", 400);
+  return hash(pw, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+}
 export async function authenticate(tx: Tx, a: string, b: any, token: string) {
-  const name = normalize(z.string().parse(b.name)),
-    pw = z.string().min(15).max(128).parse(b.password);
-  const signup = a === "signup",
-    reset = a === "recover";
+  const key = loginKey(a, b);
+  const pw = z.string().min(1).parse(b.password);
   let user = await one(
     tx,
-    sql`select * from kyb.users where login=${name} for update`,
+    sql`select id,password,role from kyb.users where login=${key} and (email_ciphertext is null)=${a === "legacy"} for update`,
   );
-  const code = random();
-  if (signup || reset) {
-    check(pw === b.confirm, "비밀번호 확인이 일치하지 않습니다", 400);
-    const encoded = await hash(pw, {
-      memoryCost: 19456,
-      timeCost: 2,
-      parallelism: 1,
-    });
-    if (signup) {
-      check(!user, "이미 사용 중인 이름입니다", 409);
-      user = await one(
-        tx,
-        sql`insert into kyb.users(login,password,recovery,nickname) values(${name},${encoded},${digest(code)},${"거북이 " + random().slice(0, 5)}) returning id,role`,
-      );
-    } else {
-      check(
-        user && user.recovery === digest(z.string().parse(b.code).trim()),
-        "이름과 복구 코드를 확인하세요",
-        401,
-      );
-      await tx.execute(
-        sql`update kyb.users set password=${encoded},recovery=${digest(code)} where id=${user.id}`,
-      );
-      await tx.execute(sql`delete from kyb.sessions where uid=${user.id}`);
-    }
+  if (a === "signup") {
+    check(!user, "이미 가입한 이메일입니다", 409);
+    const email = address.parse(b.email);
+    const nickname = alias(b.nickname);
+    const encoded = await encodePassword(pw, b.confirm);
+    user = await one(
+      tx,
+      sql`insert into kyb.users(login,password,email_ciphertext,nickname) values(${key},${encoded},${seal(email)},${nickname}) returning id,role`,
+    );
   } else {
     const ok = user
       ? await verify(user.password, pw)
       : await hash(pw, { memoryCost: 19456, timeCost: 2, parallelism: 1 }).then(
           () => false,
         );
-    check(ok, "이름과 비밀번호를 확인하세요", 401);
+    check(
+      ok,
+      a === "legacy"
+        ? "기존 이름과 비밀번호를 확인하세요"
+        : "이메일과 비밀번호를 확인하세요",
+      401,
+    );
   }
   await tx.execute(sql`delete from kyb.sessions where token=${token}`);
   const raw = random(),
     member = user.role === "member";
   await tx.execute(
-    sql`insert into kyb.sessions(token,uid,expires,verified) values(${digest(raw)},${user.id},now()+${member ? "14 days" : "12 hours"}::interval,case when ${member} then now() end)`,
+    sql`insert into kyb.sessions(token,uid,expires,verified) values(${digest(raw)},${user.id},now()+${sessionSeconds}*interval '1 second',case when ${member} then now() end)`,
   );
-  return { raw, code: signup || reset ? code : undefined };
+  return raw;
 }
 export async function passkey({ me, tx, origin, token }: Context, b: any) {
   check(me && me.role !== "member");

@@ -194,7 +194,15 @@ export function Switch({
     </button>
   );
 }
-export function Password({ label, name }: { label: string; name: string }) {
+export function Password({
+  label,
+  name,
+  fresh = false,
+}: {
+  label: string;
+  name: string;
+  fresh?: boolean;
+}) {
   const [show, set] = useState(false);
   return (
     <label>
@@ -204,11 +212,7 @@ export function Password({ label, name }: { label: string; name: string }) {
           required
           name={name}
           type={show ? "text" : "password"}
-          minLength={15}
-          maxLength={128}
-          autoComplete={
-            name === "password" ? "current-password" : "new-password"
-          }
+          autoComplete={fresh ? "new-password" : "current-password"}
         />
         <button
           type="button"

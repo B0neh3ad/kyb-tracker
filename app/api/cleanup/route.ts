@@ -5,6 +5,9 @@ export async function GET(req: Request) {
   if (!key || req.headers.get("authorization") !== "Bearer " + key)
     return new Response(null, { status: 403 });
   await db().transaction(async (tx) => {
+    await tx.execute(
+      sql`update kyb.users set reset_digest=null,reset_expires=null where reset_expires<=now()`,
+    );
     await tx.execute(sql`delete from kyb.sessions where expires<now()`);
     await tx.execute(sql`delete from kyb.limits where expires<now()`);
     await tx.execute(

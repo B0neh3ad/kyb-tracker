@@ -1,3 +1,4 @@
+import { readLink } from "./inbox.mjs";
 import { chromium } from "@playwright/test";
 import postgres from "postgres";
 import assert from "node:assert/strict";
@@ -62,8 +63,9 @@ const snap = async (n) => {
   await page.screenshot({ path: ".local/screen-" + n + ".png" });
   console.log("screen", n);
 };
-const password = crypto.randomUUID(),
-  name = password.slice(0, 12);
+const name = crypto.randomUUID().slice(0, 12),
+  email = name + "@example.test",
+  password = "7";
 const back = () => click("뒤로");
 async function menu() {
   await click("메뉴");
@@ -91,16 +93,38 @@ try {
   await click("로그인");
   await snap(13);
   await click("회원가입");
-  await input("name", name);
-  await input("password", password);
-  await input("confirm", password);
+  await input("nickname", name);
+  await input("email", email);
+  await input("password", "1");
+  await input("confirm", "1");
   await snap(14);
   await click("가입하기");
-  await click("보관했습니다");
+  await wait("트래커");
   await menu();
   await snap(16);
+  // Simulate a member who joined before email registration.
+  const stored = await ctx.storageState();
+  const restored = await browser.newContext({ storageState: stored });
+  const saved = (
+    await (await restored.request.get("http://localhost:3000/api")).json()
+  ).me;
+  assert.equal(saved.email, email);
+  assert.equal(saved.nickname, name);
+  await restored.close();
+  await db`update kyb.users set email_ciphertext=null,login=${name} where id=${saved.id}`;
+  await page.reload();
+  await menu();
+  await click("로그인 이메일 등록");
+  await input("email", email);
+  await input("password", "1");
+  await click("저장");
+  await btn("내 프로필").waitFor();
   await click("설정");
   await snap(17);
+  await page.getByText("로그인 이메일", { exact: true }).click();
+  await input("password", "1");
+  await click("저장");
+  await wait("움직임 줄이기");
   await back();
   await click("내 프로필");
   await snap(19);
@@ -115,17 +139,35 @@ try {
   await snap(22);
   await back();
   await click("로그아웃");
+  await menu();
+  await click("로그인");
+  await click("비밀번호 재설정");
+  await input("email", email);
+  await snap("forgot");
+  await click("재설정 링크 받기");
+  await wait("메일함을 확인해 주세요");
+  const link = await readLink(email);
+  await page.goto("about:blank");
+  await page.goto(link);
+  await wait("새 비밀번호 설정");
+  assert.equal(new URL(page.url()).hash, "");
+  await input("password", password);
+  await input("confirm", password);
+  await snap("reset");
+  await click("비밀번호 변경");
+  await wait("비밀번호 재설정");
+  await click("비회원으로 계속");
   assert.equal(await page.evaluate(() => window.calls), 0);
   await db.begin(async (s) => {
     await s`delete from kyb.sessions where uid in(select id from kyb.users where role='owner')`;
     await s`update kyb.users set role='member' where role='owner'`;
-    await s`update kyb.users set role='owner',nickname='김용범' where login=${name}`;
+    await s`update kyb.users set role='owner',nickname='김용범' where id=${saved.id}`;
     await s`update kyb.sharing set active=true,version=version+1`;
     await s`update kyb.points set hidden=true`;
   });
   await menu();
   await click("로그인");
-  await input("name", name);
+  await input("email", email);
   await input("password", password);
   await click("로그인");
   await click("패스키로 계속");

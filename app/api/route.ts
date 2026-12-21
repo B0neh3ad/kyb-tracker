@@ -1,10 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   db,
   one,
   random,
+  open,
   digest,
   check,
   Problem,
@@ -16,8 +17,12 @@ import {
   authenticate,
   passkey,
   profile,
-  normalize,
+  address,
+  loginKey,
+  sessionSeconds,
 } from "../../lib/auth";
+import { requestLink, resetPassword, updateEmail } from "../../lib/reset";
+import { requireSender } from "../../lib/mail";
 import { location } from "../../lib/location";
 import { content } from "../../lib/content";
 import { donation } from "../../lib/donation";
@@ -50,6 +55,7 @@ export async function GET(req: NextRequest) {
     const me = u?.verified
       ? {
           id: u.id,
+          email: open(u.email_ciphertext),
           role: u.role,
           nickname: u.nickname,
           bio: u.bio,
@@ -107,42 +113,60 @@ export async function POST(req: NextRequest) {
       ? { a: "upload", avatar: req.nextUrl.searchParams.has("avatar"), raw }
       : JSON.parse(Buffer.from(raw).toString());
     const a = z.string().parse(b.a);
-    const auth = ["login", "signup", "recover"].includes(a);
-    const group = auth
-      ? "auth"
-      : a === "suggest"
-        ? "suggest"
-        : a === "like"
-          ? "like"
-          : ["write", "upload", "request", "view"].includes(a)
-            ? a
-            : "";
+    const auth = ["login", "signup", "legacy"].includes(a);
+    const group =
+      a === "forgot"
+        ? "mail"
+        : auth || a === "email" || a === "reset"
+          ? "auth"
+          : a === "suggest"
+            ? "suggest"
+            : a === "like"
+              ? "like"
+              : ["write", "upload", "request", "view"].includes(a)
+                ? a
+                : "";
     if (group) {
       const ip =
         req.headers.get("x-vercel-forwarded-for") ||
         req.headers.get("x-real-ip") ||
         "local";
       const n =
-        group === "suggest"
-          ? 3
-          : group === "write"
-            ? 5
-            : group === "auth"
-              ? 12
-              : 30;
+        group === "mail"
+          ? 5
+          : group === "suggest"
+            ? 3
+            : group === "write"
+              ? 5
+              : group === "auth"
+                ? 12
+                : 30;
       const ttl = group === "suggest" ? 3600 : 60;
-      if (auth)
-        await limit("name:" + normalize(z.string().parse(b.name)), 8, 60);
+      if (auth) await limit("login:" + loginKey(a, b), 8, 60);
       await limit(group + ":visitor:" + visitor, n, ttl);
       await limit(group + ":ip:" + ip, local() ? 1000 : n * 4, ttl);
+    }
+    if (a === "forgot") {
+      requireSender();
+      const email = address.parse(b.email);
+      await limit("reset:" + email, 3, 900);
+      await limit("reset-target:" + email, 6, 3600);
+      after(async () => {
+        try {
+          await requestLink(email);
+        } catch {
+          console.error("Password reset email delivery failed");
+        }
+      });
+      return reply({});
     }
     let cookie: string | undefined;
     const result = await db().transaction(async (tx) => {
       if (auth) {
-        const { raw, code } = await authenticate(tx, a, b, token);
-        cookie = raw;
-        return { code };
+        cookie = await authenticate(tx, a, b, token);
+        return;
       }
+      if (a === "reset") return resetPassword(tx, b);
       if (a === "logout") {
         cookie = "";
         await tx.execute(sql`delete from kyb.sessions where token=${token}`);
@@ -162,6 +186,10 @@ export async function POST(req: NextRequest) {
         actor: me?.id || digest(visitor),
       };
       if (a === "passkey") return passkey({ ...c, me: u }, b);
+      if (a === "email") {
+        check(me);
+        return updateEmail(tx, me.id, b);
+      }
       if (a === "profile") return profile(c, b);
       if (["track", "sharing", "stop", "resume", "hide", "report"].includes(a))
         return location(c, a, b);
@@ -177,7 +205,7 @@ export async function POST(req: NextRequest) {
     if (cookie !== undefined)
       r.cookies.set(key("session"), cookie, {
         ...options,
-        maxAge: cookie ? 86400 * 14 : 0,
+        maxAge: cookie ? sessionSeconds : 0,
       });
     return r;
   } catch (e: any) {

@@ -1,3 +1,4 @@
+import { readLink } from "./inbox.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "@playwright/test";
@@ -35,7 +36,7 @@ async function client() {
     return res;
   };
   assert.equal((await ctx.post("/api", { data: { a: "hide" } })).status(), 403);
-  return { send, state };
+  return { send, state, ctx };
 }
 test("auth, privacy, timeline, discussion, ledger", async (t) => {
   t.after(() => sql.end());
@@ -48,18 +49,77 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     member = await client(),
     owner = await client(),
     admin = await client();
-  const pw = uuid();
+  const pw = "1";
   async function signup(c: typeof member, role: string) {
     const name = uuid().slice(0, 18),
-      body = { name, password: pw, confirm: pw };
-    const { code } = await c.send("signup", body);
+      body = {
+        nickname: name,
+        email: name + "@example.test",
+        password: pw,
+        confirm: pw,
+      };
+    const result = await c.send("signup", body);
+    assert.deepEqual(result, {});
     const { me } = await c.state();
     assert.equal(me.role, "member");
+    assert.equal(me.nickname, name);
+    const session = (await c.ctx.storageState()).cookies.find(
+      (i) => i.name === "session",
+    )!;
+    assert(
+      session.httpOnly && session.expires - Date.now() / 1000 > 14 * 86400 - 60,
+    );
+    const [timing] =
+      await sql`select extract(epoch from (expires-now())) ttl from kyb.sessions where uid=${me.id}`;
+    assert(+timing.ttl > 14 * 86400 - 60);
     if (role === "member") {
+      await c.send(
+        "signup",
+        { ...body, email: body.email.toUpperCase(), nickname: "누군가" },
+        409,
+      );
       await c.send("logout");
-      await c.send("login", { name: name.toUpperCase(), password: pw });
-      await c.send("recover", { ...body, code });
-      await c.send("recover", { ...body, code }, 401);
+      await c.send("login", { email: body.email.toUpperCase(), password: pw });
+      assert.equal(me.email, body.email);
+      const second = await client();
+      await second.send("login", { email: body.email, password: pw });
+      const address = { email: body.email };
+      assert.deepEqual(
+        await guest.send("forgot", { email: name + "other@example.test" }),
+        {},
+      );
+      assert.deepEqual(await guest.send("forgot", address), {});
+      const first = await readLink(body.email);
+      await guest.send("forgot", address);
+      const next = await readLink(body.email, first);
+      const update = (link: string) => ({
+        token: link.split("=")[1],
+        password: "가".repeat(160),
+        confirm: "가".repeat(160),
+      });
+      await guest.send("reset", update(first), 400);
+      await guest.send("reset", { ...update(next), confirm: "X" }, 400);
+      await guest.send("reset", update(next));
+      await guest.send("reset", update(next), 400);
+      assert.equal((await c.state()).me, null);
+      assert.equal((await second.state()).me, null);
+      await c.send("login", { email: body.email, password: pw }, 401);
+      await c.send("login", {
+        email: body.email,
+        password: update(next).password,
+      });
+      const email = "new" + body.email;
+      await c.send("email", { email, password: "no" }, 401);
+      await c.send("email", { email, password: update(next).password });
+      assert.equal((await c.state()).me.email, email);
+      await guest.send("forgot", { email });
+      const expiring = await readLink(email);
+      await sql`update kyb.users set reset_expires=now()-interval '1 second' where id=${me.id}`;
+      await guest.send("reset", update(expiring), 400);
+      const [record] =
+        await sql`select email_ciphertext,reset_digest from kyb.users where id=${me.id}`;
+      assert.notEqual(record.email_ciphertext, email);
+      assert.notEqual(record.reset_digest, update(expiring).token);
     } else {
       await sql.begin(async (s) => {
         if (role === "owner") {
@@ -69,13 +129,56 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
         await s`delete from kyb.sessions where uid=${me.id}`;
         await s`update kyb.users set role=${role} where id=${me.id}`;
       });
-      await c.send("login", { name, password: pw });
-      await sql`update kyb.sessions set verified=now() where uid=${me.id}`;
+      await c.send("login", { email: body.email, password: pw });
+      const [session] =
+        await sql`update kyb.sessions set verified=now() where uid=${me.id} returning extract(epoch from expires-now()) ttl`;
+      assert(+session.ttl > 14 * 86400 - 60);
     }
   }
   await signup(member, "member");
+  const old = await client();
+  const registered = (await member.state()).me;
+  const legacyName = "old-" + uuid().slice(0, 15);
+  await sql`update kyb.users set login=${legacyName},email_ciphertext=null where id=${registered.id}`;
+  await old.send("legacy", { name: legacyName, password: "가".repeat(160) });
+  await old.send("email", {
+    email: registered.email,
+    password: "가".repeat(160),
+  });
+  await old.send(
+    "legacy",
+    { name: legacyName, password: "가".repeat(160) },
+    401,
+  );
+  await old.send("login", {
+    email: registered.email,
+    password: "가".repeat(160),
+  });
   await signup(owner, "owner");
   await signup(admin, "admin");
+  const data = (await admin.state()).me;
+  const oldPost = await admin.send("write", {
+    kind: "post",
+    body: "기록",
+    photos: [],
+  });
+  const oldComment = await admin.send("write", {
+    kind: "comment",
+    body: "댓글",
+    id: oldPost.id,
+  });
+  const oldCheer = await admin.send("write", { kind: "cheer", body: "응원" });
+  const oldReply = await admin.send("write", {
+    kind: "reply",
+    id: oldCheer.id,
+    body: "답글",
+  });
+  await admin.send("profile", { ...data, nickname: "동해 가자" });
+  for (const item of [oldPost, oldComment, oldCheer, oldReply]) {
+    const entry = (await guest.send("entry", item)).items[0];
+    assert.equal(entry.nickname, "동해 가자");
+    assert(!JSON.stringify(entry).includes(data.email));
+  }
   for (const c of [member, guest, admin]) await c.send("report", {}, 403);
   for (const c of [member, guest]) {
     for (const a of ["inbox", "read", "resolve", "stats", "account", "approve"])

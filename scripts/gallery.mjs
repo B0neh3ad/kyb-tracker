@@ -8,6 +8,15 @@ const sections = titles.map((s, i) => {
   if (!existsSync(".local/" + file)) throw Error(file);
   return `<figure><figcaption>${String(i + 1).padStart(2, "0")}　${s}</figcaption><a href="${file}"><img loading="lazy" src="${file}" alt="${s}"></a></figure>`;
 });
+for (const [id, label] of [
+  ["forgot", "재설정 링크 요청"],
+  ["reset", "새 비밀번호 설정"],
+]) {
+  const file = "screen-" + id + ".png";
+  sections.push(
+    `<figure><figcaption>${label}</figcaption><a href="${file}"><img loading="lazy" src="${file}" alt="${label}"></a></figure>`,
+  );
+}
 writeFileSync(
   ".local/screens.html",
   `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>김용범 트래커 화면 검증</title><style>body{margin:4vw;background:#e9eee9;font:16px system-ui;color:#133d34}main{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}figure{margin:0}figcaption{font-weight:bold;margin:12px 0}img{width:100%;border-radius:22px;box-shadow:0 4px 12px #133d3415}</style><h1>김용범 트래커</h1><p>모바일 Chromium 390 × 844　테스트 데이터와 가상 위치를 사용했습니다.</p><main>${sections.join("")}</main></html>`,

@@ -47,37 +47,88 @@ export async function verifyKey(extra = false) {
     : await startAuthentication({ optionsJSON: options });
   await api("passkey", { response, extra });
 }
+function EmailInput({ value = "" }: { value?: string }) {
+  return (
+    <label>
+      이메일
+      <input
+        type="email"
+        name="email"
+        required
+        maxLength={254}
+        autoComplete="email"
+        defaultValue={value}
+      />
+    </label>
+  );
+}
+function ChangeEmail() {
+  const { me, run, refresh, back, toast } = useApp();
+  return (
+    <>
+      <Top title="로그인 이메일" />
+      <form
+        className="stack pad scroll"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const data = Object.fromEntries(new FormData(e.currentTarget));
+          run(async () => {
+            await api("email", data);
+            await refresh();
+            back();
+            toast("이메일을 저장했습니다");
+          });
+        }}
+      >
+        <EmailInput value={me?.email} />
+        <small>
+          이 주소로 로그인하고 비밀번호 재설정 메일을 받습니다. 이메일을 바꾸면
+          이전 재설정 링크는 만료됩니다.
+        </small>
+        <Password name="password" label="현재 비밀번호" />
+        <button className="primary mt-auto">저장</button>
+      </form>
+    </>
+  );
+}
 function Login() {
-  const { page, run, go, home, refresh, toast } = useApp();
+  const { page, arg, run, go, home, refresh, toast } = useApp();
   const signup = page === "회원가입",
-    recover = page === "비밀번호 재설정",
+    legacy = page === "기존 회원 이메일 등록",
+    forgot = page === "비밀번호 재설정",
+    reset = page === "새 비밀번호 설정",
     login = page === "로그인";
-  const [code, set] = useState("");
+  const [sent, setSent] = useState(false);
   const done = async () => {
     const s = await refresh();
-    home(s.challenge ? "패스키" : "트래커");
+    home(
+      s.challenge ? "패스키" : s.me && !s.me.email ? "이메일 설정" : "트래커",
+    );
   };
-  if (code)
+  if (sent)
     return (
-      <div className="stack pad">
-        <h2>복구 코드를 보관하세요</h2>한 번만 보여 드려요. 비밀번호와 코드를
-        모두 잃으면 계정을 복구하기 어렵습니다.
-        <code className="box break-all">{code}</code>
-        <button
-          className="soft"
-          onClick={() =>
-            run(async () => {
-              await navigator.clipboard.writeText(code);
-              toast("복사했습니다");
-            })
-          }
-        >
-          코드 복사
-        </button>
-        <button className="primary" onClick={() => run(done)}>
-          보관했습니다
-        </button>
-      </div>
+      <>
+        <Top title="비밀번호 재설정" />
+        <div className="stack pad scroll">
+          <div className="empty">
+            <Turtle size={68} />
+            <h2>메일함을 확인해 주세요</h2>
+          </div>
+          <p>
+            가입한 이메일이면 해당 주소로 링크를 보내 드립니다. 15분 안에 가장
+            최근에 받은 링크를 열어 주세요.
+          </p>
+          <small>
+            메일이 오지 않으면 스팸함과 입력한 주소를 확인해 주세요.
+          </small>
+          <button className="soft" onClick={() => setSent(false)}>
+            다시 요청하기
+          </button>
+          <button className="primary mt-auto" onClick={() => home("로그인")}>
+            로그인으로 돌아가기
+          </button>
+        </div>
+      </>
     );
   if (page === "패스키")
     return (
@@ -116,12 +167,20 @@ function Login() {
           e.preventDefault();
           const data = Object.fromEntries(new FormData(e.currentTarget));
           run(async () => {
-            const res = await api(
-              login ? "login" : signup ? "signup" : "recover",
-              data,
-            );
-            if (res.code) set(res.code);
-            else await done();
+            if (forgot) {
+              await api("forgot", data);
+              setSent(true);
+              return;
+            }
+            if (reset) {
+              await api("reset", { ...data, token: arg.token });
+              await refresh();
+              home("로그인");
+              toast("비밀번호를 변경했습니다. 다시 로그인해 주세요.");
+              return;
+            }
+            await api(legacy ? "legacy" : login ? "login" : "signup", data);
+            await done();
           });
         }}
       >
@@ -131,29 +190,73 @@ function Login() {
             <h2>김용범 트래커</h2>
           </div>
         )}
-        <label>
-          이름
-          <input name="name" required maxLength={32} autoComplete="username" />
-        </label>
+        {forgot && <p>가입한 이메일로 비밀번호 재설정 링크를 보내 드립니다.</p>}
+        {legacy && (
+          <>
+            <p>
+              이메일을 등록하지 않은 기존 회원만 가입 당시 이름과 비밀번호를
+              입력해 주세요.
+            </p>
+            <label>
+              기존 이름
+              <input
+                name="name"
+                required
+                maxLength={32}
+                autoComplete="username"
+              />
+            </label>
+          </>
+        )}
+        {!reset && !legacy && <EmailInput />}
         {signup && (
-          <small>
-            로그인에 쓰는 이름입니다. 같은 이름이 있으면 숫자를 붙여 주세요.
-          </small>
+          <>
+            <label>
+              닉네임
+              <input
+                name="nickname"
+                autoComplete="nickname"
+                maxLength={20}
+                required
+              />
+            </label>
+            <small>
+              프로필에서 언제든 바꿀 수 있어요. 이전 게시물과 댓글에도 새
+              닉네임이 표시됩니다.
+            </small>
+          </>
         )}
-        {recover && (
-          <label>
-            복구 코드
-            <input required name="code" />
-          </label>
+        {!forgot && (
+          <Password
+            name="password"
+            label={reset ? "새 비밀번호" : "비밀번호"}
+            fresh={signup || reset}
+          />
         )}
-        <Password
-          name="password"
-          label={login ? "비밀번호" : "비밀번호 (15~128자)"}
-        />
-        {!login && <Password name="confirm" label="비밀번호 확인" />}
+        {(signup || reset) && (
+          <Password
+            name="confirm"
+            label={reset ? "새 비밀번호 확인" : "비밀번호 확인"}
+            fresh
+          />
+        )}
+        {login && <small>이 기기에서 14일간 로그인 상태가 유지됩니다.</small>}
         <button className={"primary " + (!login ? "mt-auto" : "")}>
-          {signup ? "가입하기" : page}
+          {legacy
+            ? "기존 계정 확인"
+            : signup
+              ? "가입하기"
+              : forgot
+                ? "재설정 링크 받기"
+                : reset
+                  ? "비밀번호 변경"
+                  : page}
         </button>
+        {reset && (
+          <button type="button" onClick={() => home("비밀번호 재설정")}>
+            링크 다시 받기
+          </button>
+        )}
         {login && (
           <>
             <button type="button" onClick={() => go("회원가입")}>
@@ -165,6 +268,13 @@ function Login() {
               onClick={() => go("비밀번호 재설정")}
             >
               비밀번호 재설정
+            </button>
+            <button
+              className="text-xs"
+              type="button"
+              onClick={() => go("기존 회원 이메일 등록")}
+            >
+              기존 회원 이메일 등록
             </button>
             <button
               className="mt-auto text-xs"
@@ -232,6 +342,7 @@ function Edit() {
             onChange={(e) => set({ ...u, nickname: e.target.value })}
           />
         </label>
+        <small>수정한 닉네임은 이전 게시물, 댓글과 답글에도 표시됩니다.</small>
         <label>
           한 줄 소개
           <input
@@ -272,7 +383,7 @@ function Edit() {
   );
 }
 function SettingsPage() {
-  const { admin, run, toast, me } = useApp();
+  const { admin, run, toast, me, go } = useApp();
   const [reduced, set] = useState(localStorage.reduce === "1");
   return (
     <>
@@ -287,6 +398,16 @@ function SettingsPage() {
             document.documentElement.classList.toggle("reduce", v);
           }}
         />
+        {me && (
+          <Line onClick={() => go("이메일 설정")}>
+            <div className="text-left min-w-0">
+              <b>로그인 이메일</b>
+              <small className="truncate">
+                {me.email || "이메일 등록하기"}
+              </small>
+            </div>
+          </Line>
+        )}
         {admin && (
           <button
             className="soft"
@@ -310,9 +431,10 @@ function SettingsPage() {
         <details>
           <summary>개인정보와 위치 공개 안내</summary>
           <p>
-            이름은 로그인에 사용하고 게시물에는 닉네임과 사진이 표시됩니다.
-            비회원 글에는 직접 입력한 이름이 표시됩니다. 방문 통계와 남용 방지를
-            위해 무작위 쿠키를 사용합니다. 접속 기록은 14일간 보관합니다.
+            이메일은 로그인과 비밀번호 재설정에만 사용하며 공개하지 않습니다.
+            게시물에는 닉네임과 사진이 표시됩니다. 비회원 글에는 직접 입력한
+            이름이 표시됩니다. 방문 통계와 남용 방지를 위해 무작위 쿠키를
+            사용합니다. 접속 기록은 14일간 보관합니다.
           </p>
           <p>
             김용범 본인이 동의한 위치만 약 100m 단위로 조정해 10분 뒤
@@ -425,6 +547,11 @@ function Member() {
               {person}
               <ChevronRight />
             </button>
+            {!me.email && (
+              <button className="soft mb-3" onClick={() => go("이메일 설정")}>
+                로그인 이메일 등록
+              </button>
+            )}
             {owner && (
               <button
                 className="primary mb-3"
@@ -508,6 +635,7 @@ function Member() {
 }
 export function Account() {
   const { page, me } = useApp();
+  if (page === "이메일 설정" && me) return <ChangeEmail />;
   if (page === "설정") return <SettingsPage />;
   if (page === "프로필 편집" && me) return <Edit />;
   if (page === "메뉴" || page === "내 프로필") return <Member />;

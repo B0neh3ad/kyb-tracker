@@ -78,8 +78,14 @@ export default function Page() {
   useEffect(() => {
     if (!once.current) {
       once.current = true;
+      const token = new URLSearchParams(location.hash.slice(1)).get("reset");
+      if (token) history.replaceState(history.state, "", location.pathname);
       refresh()
         .then((s) => {
+          if (token) {
+            home("새 비밀번호 설정", { token });
+            return;
+          }
           if (s.challenge) go("패스키");
           else {
             const id = new URLSearchParams(location.search).get("post");

@@ -41,6 +41,20 @@ if (
       ";commit",
   );
 }
+if (
+  !(
+    await c.query(
+      "select 1 from information_schema.columns where table_schema='kyb' and table_name='users' and column_name='email_ciphertext'",
+    )
+  ).rowCount
+) {
+  await c.query(
+    fs.readFileSync(
+      "supabase/migrations/20261221064137_email_reset.sql",
+      "utf8",
+    ),
+  );
+}
 await c.end();
 console.log("Local PostgreSQL ready");
 for (const s of ["SIGINT", "SIGTERM"])
