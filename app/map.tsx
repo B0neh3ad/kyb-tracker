@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Layers,
+  Clock3,
+  ChevronLeft,
   LocateFixed,
   Footprints,
   Heart,
@@ -12,7 +14,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { api, Data, Top, Turtle, useApp } from "./ui";
-import { snap, stamp, trip } from "../lib/trip";
+import { positionAt, type PathPoint } from "../lib/path";
+import { snap, stamp, trip, type Geo } from "../lib/trip";
 let loading: Promise<any> | undefined;
 function sdk() {
   const key = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
@@ -52,7 +55,7 @@ export function useTrack(pin?: string) {
         if (!live || seq !== i) return;
         fail(false);
         if (!data.unchanged) {
-          version = data.points.at(-1)?.id;
+          version = data.version;
           set(data.points);
         }
       } catch {
@@ -78,13 +81,24 @@ export function MapView({
   points,
   past = false,
   preview = false,
+  caption = "공유 전 미리보기",
+  pick,
 }: {
   points: Data[];
   past?: boolean;
   preview?: boolean;
+  caption?: string;
+  pick?: (p: Geo) => void;
 }) {
   const el = useRef<HTMLDivElement>(null),
     view = useRef<any>(null);
+  const pickRef = useRef(pick);
+  pickRef.current = pick;
+  const [time, seek] = useState<number | null>(null);
+  const cursor = useRef<number | null>(null);
+  const timeline = !preview && !past && points.length > 1;
+  const browsing = timeline && time !== null;
+  const selected = browsing ? positionAt(points as PathPoint[], time) : null;
   const [failed, fail] = useState(false),
     [place, set] = useState(""),
     [sky, toggle] = useState(false);
@@ -94,6 +108,9 @@ export function MapView({
   useEffect(() => {
     let live = true;
     set("");
+    cursor.current = null;
+    seek(null);
+    toggle(false);
     const node = el.current!;
     node.replaceChildren();
     view.current = null;
@@ -104,12 +121,30 @@ export function MapView({
         const center = p ? pos(p) : new m.LatLng(37.46, 126.952);
         const map = new m.Map(node, { center, level: p ? 5 : 9 });
         view.current = { map, center, m };
+        if (pickRef.current)
+          m.event.addListener(map, "click", (e: any) =>
+            pickRef.current?.({
+              lat: e.latLng.getLat(),
+              lng: e.latLng.getLng(),
+            }),
+          );
+        if (pickRef.current && points.length > 1) {
+          const bounds = new m.LatLngBounds();
+          points.forEach((v) => bounds.extend(pos(v)));
+          map.setBounds(bounds, 75, 40, 28, 40);
+        }
         const lines = new Map<number, any[]>();
         points.forEach((v) => {
           if (!lines.has(v.segment)) lines.set(v.segment, []);
           lines.get(v.segment)!.push(pos(v));
         });
         lines.forEach((path) => {
+          if (path.length === 1 && points.length > 1)
+            new m.CustomOverlay({
+              map,
+              position: path[0],
+              content: '<span class="isolated"></span>',
+            });
           if (path.length > 1)
             for (const [weight, color] of [
               [11, "#fff"],
@@ -130,12 +165,14 @@ export function MapView({
           marker.innerHTML = past
             ? "<strong>댓글 당시</strong><i></i>"
             : '<img src="/turtle.svg" width="58" alt="김용범"/><i></i>';
-          new m.CustomOverlay({
+          view.current.marker = marker;
+          view.current.overlay = new m.CustomOverlay({
             map,
             position: center,
             content: marker,
             yAnchor: 0.86,
           });
+          if (cursor.current !== null) move(cursor.current);
           if (!preview)
             new m.services.Geocoder().coord2RegionCode(
               p.lng,
@@ -155,6 +192,30 @@ export function MapView({
       node.replaceChildren();
     };
   }, [p, past]);
+  function move(t: number | null) {
+    cursor.current = t;
+    seek(t);
+    const v = view.current;
+    if (!v?.overlay) return;
+    const sample = t === null ? p : positionAt(points as PathPoint[], t);
+    if (!sample) {
+      v.overlay.setMap(null);
+      return;
+    }
+    const position = new v.m.LatLng(sample.lat, sample.lng);
+    v.marker.classList.toggle("estimated", !!sample.estimated);
+    v.overlay.setPosition(position);
+    v.overlay.setMap(v.map);
+    v.map.setCenter(position);
+  }
+  function step(direction: number) {
+    const times = points.map((v) => Date.parse(v.at));
+    const t =
+      direction < 0
+        ? times.reverse().find((x) => x < time!)
+        : times.find((x) => x > time!);
+    if (t !== undefined) move(t);
+  }
   function center() {
     view.current?.map.panTo(view.current.center);
   }
@@ -165,15 +226,16 @@ export function MapView({
         <div className="fallback">
           <Turtle size={55} />
           카카오맵 준비 중
-          {p && (
+          {(browsing ? selected : p) && (
             <small>
-              {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
+              {(browsing ? selected! : p!).lat.toFixed(4)},{" "}
+              {(browsing ? selected! : p!).lng.toFixed(4)}
             </small>
           )}
         </div>
       )}
       {preview ? (
-        <b className="route">공유 전 미리보기</b>
+        <b className="route">{caption}</b>
       ) : (
         !past && (
           <b className="route">
@@ -198,7 +260,7 @@ export function MapView({
           >
             <Layers />
           </button>
-          {!preview && (
+          {!preview && !browsing && (
             <button
               className="round locate"
               aria-label="김용범 위치"
@@ -209,7 +271,69 @@ export function MapView({
           )}
         </>
       )}
-      {!preview && (
+      {timeline && !browsing && (
+        <button
+          className="round time-button"
+          aria-label="시간별 보기"
+          onClick={() => move(Date.parse(p!.at))}
+        >
+          <Clock3 />
+        </button>
+      )}
+      {browsing && (
+        <section className="mapcard">
+          <div className="row justify-between">
+            <h3>{stamp(time)}</h3>
+            <button onClick={() => move(null)}>
+              최근 위치로 <X size={16} />
+            </button>
+          </div>
+          <div className="row">
+            <button
+              aria-label="이전 보고"
+              disabled={time <= Date.parse(points[0].at)}
+              onClick={() => step(-1)}
+            >
+              <ChevronLeft />
+            </button>
+            <input
+              className="timeline-range"
+              aria-label="보고 사이 시각"
+              type="range"
+              min={Date.parse(points[0].at)}
+              max={Date.parse(p!.at)}
+              step="any"
+              value={time}
+              onChange={(e) => move(Math.round(+e.target.value))}
+            />
+            <button
+              aria-label="다음 보고"
+              disabled={time >= Date.parse(p!.at)}
+              onClick={() => step(1)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
+          {selected ? (
+            <>
+              <strong>
+                {selected.estimated ? "추정 위치" : "보고 위치"}　
+                {(selected.meters / 1000).toFixed(2)} km
+              </strong>
+              <small>
+                연결된 두 지점 사이를 일정한 속도로 걸었다고 가정한 추정
+                경로입니다.
+              </small>
+            </>
+          ) : (
+            <small>
+              보고 간격이나 거리가 크거나 공유가 중단된 구간은 위치를 추정하지
+              않습니다.
+            </small>
+          )}
+        </section>
+      )}
+      {!preview && !browsing && (
         <section className="mapcard">
           <div className="row justify-between">
             <div>
@@ -258,6 +382,7 @@ export function MapView({
           <div className="row justify-between border-t pt-3 mt-4">
             <b className="row text-lg" title="추정 거리">
               <Footprints />
+              <small>추정</small>
               {p ? (p.meters / 1000).toFixed(1) : "—"} km
             </b>
             <button

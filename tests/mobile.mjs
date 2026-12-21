@@ -301,6 +301,52 @@ try {
     await click(t);
     await snap("small-" + t);
   }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await menu();
+  await click("경로 테스트");
+  await click("테스트 위치 추가");
+  await page.getByLabel("위도").fill("37.48");
+  await click("테스트 위치 추가");
+  await wait("구간 분리");
+  await page.getByLabel("위도").fill("37.464");
+  await click("테스트 위치 추가");
+  await snap("demo");
+  await page
+    .getByRole("button", { name: /위치 삭제/ })
+    .nth(1)
+    .click();
+  await wait("연결");
+  await back();
+  await click("위치 기록 관리");
+  await wait("공개");
+  assert.equal(
+    await page.getByRole("button", { name: /위치 삭제/ }).count(),
+    1,
+  );
+  await snap("history");
+  await back();
+  await back();
+  await db`insert into kyb.points(id,uid,consent,segment,observed,at,visible,lat,lng,meters)
+   select gen_random_uuid(),uid,consent,segment,observed-interval '5 minutes',at-interval '5 minutes',visible-interval '5 minutes',lat+0.003,lng,0 from kyb.points where not hidden`;
+  await page.reload();
+  await click("시간별 보기");
+  await page.getByRole("slider").press("Home");
+  await page.getByRole("slider").press("ArrowRight");
+  await page.getByText(/추정 위치/).waitFor();
+  await snap("timeline");
+  await click("최근 위치로");
+  await menu();
+  await click("위치 기록 관리");
+  page.once("dialog", (d) => d.accept());
+  await page
+    .getByRole("button", { name: /위치 삭제/ })
+    .first()
+    .click();
+  await wait("위치를 삭제하고 경로를 갱신했습니다");
+  assert.equal(
+    await page.getByRole("button", { name: /위치 삭제/ }).count(),
+    1,
+  );
   assert.deepEqual(errors, []);
   console.log("OK");
 } catch (e) {

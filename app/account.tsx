@@ -563,6 +563,8 @@ function Member() {
             )}
             {admin ? (
               <>
+                {owner && line("위치 기록 관리", <MapPin />)}
+                {line("경로 테스트", <MapPin />)}
                 {line("새 게시물", <ImagePlus />)}
                 {donations && line("후원 관리", <HandHeart />)}
                 {line("방문 통계", <ChartNoAxesColumn />)}

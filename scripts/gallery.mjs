@@ -11,6 +11,9 @@ const sections = titles.map((s, i) => {
 for (const [id, label] of [
   ["forgot", "재설정 링크 요청"],
   ["reset", "새 비밀번호 설정"],
+  ["history", "위치 기록 관리"],
+  ["timeline", "시간별 보기"],
+  ["demo", "관리자 경로 테스트"],
 ]) {
   const file = "screen-" + id + ".png";
   sections.push(

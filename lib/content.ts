@@ -68,6 +68,8 @@ export async function content(c: Context, a: string, b: any) {
     );
     return;
   }
+  // Serialize pin selection with owner deletion to avoid dangling references.
+  await tx.execute(sql`select id from kyb.sharing for share`);
   const kind = z
     .enum(["cheer", "post", "comment", "thanks", "reply"])
     .parse(b.kind);

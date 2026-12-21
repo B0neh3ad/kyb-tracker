@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { App, Data, api, session, Turtle } from "./ui";
 import { trip, tabs } from "../lib/trip";
+import { LocationHistory, RouteDemo } from "./locations";
 import { Tracker, Report } from "./map";
 import { Account } from "./account";
 import { Social } from "./social";
@@ -190,6 +191,10 @@ export default function Page() {
                 <Tracker />
               ) : page === "내 위치 보고" && owner ? (
                 <Report />
+              ) : page === "위치 기록 관리" && owner ? (
+                <LocationHistory />
+              ) : page === "경로 테스트" && admin ? (
+                <RouteDemo />
               ) : [
                   "게시물",
                   "응원",

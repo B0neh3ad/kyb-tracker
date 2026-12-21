@@ -780,3 +780,44 @@ textarea {
 .comment-layer .scroll {
   min-height: 0;
 }
+.time-button {
+  top: 72px;
+}
+input.timeline-range[type="range"] {
+  accent-color: var(--green);
+  padding: 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.marker.estimated i {
+  background: #e87925;
+  box-shadow: 0 0 0 12px #e8792538;
+}
+.isolated {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 3px #305c50;
+}
+button.record-info {
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+  gap: 6px;
+}
+button.record-info:disabled {
+  opacity: 1;
+}
+@media (max-width: 360px) {
+  .mapcard .text-lg {
+    font-size: 15px;
+    gap: 4px;
+  }
+  .record-info svg {
+    display: none;
+  }
+}

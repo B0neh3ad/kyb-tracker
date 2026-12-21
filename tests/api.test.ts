@@ -203,6 +203,16 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await owner.send("report", p, 403);
   await owner.send("report", { ...p, consent: true });
   assert.equal((await guest.send("track")).points.length, 0);
+  const pending = (await owner.send("locationHistory")).items[0];
+  assert.equal(pending.id, p.id);
+  for (const c of [guest, member, admin]) {
+    await c.send("locationHistory", {}, 403);
+    await c.send("deletePoint", { id: p.id }, 403);
+  }
+  await owner.send("deletePoint", { id: p.id });
+  await owner.send("report", { ...p, consent: true }, 409);
+  p.id = uuid();
+  await owner.send("report", { ...p, consent: true });
   await owner.send("stop");
   await sql`update kyb.points set at=at-interval '11 minutes',visible=visible-interval '11 minutes' where id=${p.id}`;
   assert.equal((await guest.send("track")).points.length, 0);
@@ -213,7 +223,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     version: (await owner.send("sharing")).version,
     consent: true,
   });
-  await sql`update kyb.points set at=at-interval '11 minutes',visible=visible-interval '11 minutes' where id=${p.id}`;
+  await sql`update kyb.points set at=at-interval '14 minutes',visible=visible-interval '14 minutes' where id=${p.id}`;
   assert.equal((await guest.send("track")).points[0].lat, snap(p).lat);
   const post = await admin.send("write", {
     kind: "post",
@@ -230,7 +240,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await guest.send("like", { id: comment.id, on: true });
   const item = async () => (await guest.send("entry", comment)).items[0];
   assert.equal((await item()).point, p.id);
-  await sql`update kyb.points set observed=observed-interval '11 minutes' where id=${p.id}`;
+  await sql`update kyb.points set observed=observed-interval '14 minutes' where id=${p.id}`;
   const second = {
     ...p,
     id: uuid(),
@@ -260,8 +270,48 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert.equal(later[1].meters, later[2].meters);
   assert.equal((await item()).likes, 1);
   assert.equal((await item()).replies, 1);
-  await owner.send("hide");
+  const snapshot = await guest.send("track");
+  assert((await guest.send("track", { version: snapshot.version })).unchanged);
+  const pinned = await guest.send("track", { pin: third.id });
+  await owner.send("deletePoint", { id: second.id });
+  await owner.send("deletePoint", { id: second.id }, 404);
+  const refreshed = await guest.send("track", { version: snapshot.version });
+  assert.deepEqual(
+    refreshed.points.map((i: any) => i.id),
+    [p.id, third.id],
+  );
+  assert.equal(refreshed.points[1].meters, 0);
+  assert.equal(
+    (await guest.send("track", { pin: third.id, version: pinned.version }))
+      .points.length,
+    2,
+  );
+  assert.equal((await item()).point, p.id);
+  await owner.send("deletePoint", { id: p.id });
   assert.equal((await item()).point, null);
+  assert.equal((await item()).body, "hi");
+  assert.equal((await guest.send("track", { pin: p.id })).points.length, 0);
+  assert.equal(
+    (await sql`select meters from kyb.points where id=${third.id}`)[0].meters,
+    0,
+  );
+  assert.equal(
+    (await sql`select id from kyb.points where id=${p.id}`).length,
+    0,
+  );
+  const hiddenComment = await guest.send("write", {
+    kind: "cheer",
+    name: "산책",
+    body: "기록",
+  });
+  assert.equal(
+    (await guest.send("entry", hiddenComment)).items[0].point,
+    third.id,
+  );
+  await owner.send("hide");
+  assert.equal((await guest.send("entry", hiddenComment)).items[0].point, null);
+  await owner.send("deletePoint", { id: third.id });
+  assert.equal((await guest.send("track")).points.length, 0);
   await guest.send("feed", { kind: "all" });
   await guest.send("feed", { id: post.id });
   const account = (

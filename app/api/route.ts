@@ -191,7 +191,18 @@ export async function POST(req: NextRequest) {
         return updateEmail(tx, me.id, b);
       }
       if (a === "profile") return profile(c, b);
-      if (["track", "sharing", "stop", "resume", "hide", "report"].includes(a))
+      if (
+        [
+          "track",
+          "sharing",
+          "locationHistory",
+          "deletePoint",
+          "stop",
+          "resume",
+          "hide",
+          "report",
+        ].includes(a)
+      )
         return location(c, a, b);
       if (a === "upload") return upload(c, b);
       if (["feed", "entry", "write", "like", "remove"].includes(a))
