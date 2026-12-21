@@ -116,6 +116,13 @@ async function menu() {
 try {
   await page.goto("http://localhost:3000");
   await wait("트래커");
+  await wait("공개 위치 없음");
+  assert.equal(await page.locator(".mapcard").count(), 0);
+  assert.equal(await btn("김용범 위치").count(), 0);
+  assert.doesNotMatch(
+    await page.locator("main").innerText(),
+    /첫 위치|기다리고/,
+  );
   await snap(1);
   assert.equal(await btn("프로필").count(), 0);
   await click("응원");

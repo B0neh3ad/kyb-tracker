@@ -894,15 +894,6 @@ select {
   width: 58px;
   max-width: none;
 }
-.pastlabel:before {
-  content: "";
-  display: inline-block;
-  background: #ff7626;
-  width: 8px;
-  height: 8px;
-  margin-right: 5px;
-  border-radius: 50%;
-}
 .notice {
   pointer-events: none;
 }
@@ -1080,9 +1071,6 @@ button.record-info:disabled {
   align-items: flex-start;
   text-align: left;
   gap: 2px;
-}
-.journey-location:disabled {
-  opacity: 1;
 }
 .journey-location b,
 .journey-location small {

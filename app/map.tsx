@@ -38,17 +38,17 @@ function sdk() {
   }));
 }
 export function useTrack(pin?: string) {
-  const [points, set] = useState<Data[]>([]),
+  const [points, set] = useState<Data[]>(),
     [error, fail] = useState(false);
   useEffect(() => {
     let live = true,
       version = "",
       seq = 0;
-    set([]);
+    set(undefined);
     const sync = async () => {
       const i = ++seq;
       if (document.hidden) {
-        set([]);
+        set(undefined);
         version = "";
         return;
       }
@@ -64,7 +64,7 @@ export function useTrack(pin?: string) {
         if (live && seq === i) {
           version = "";
           fail(true);
-          set([]);
+          set(undefined);
         }
       }
     };
@@ -77,11 +77,12 @@ export function useTrack(pin?: string) {
       document.removeEventListener("visibilitychange", sync);
     };
   }, [pin]);
-  return { points, error };
+  return { points: points ?? [], empty: points?.length === 0, error };
 }
 export function MapView({
   points,
   past = false,
+  empty = false,
   preview = false,
   fitRoute = false,
   caption = "공유 전 미리보기",
@@ -89,6 +90,7 @@ export function MapView({
 }: {
   points: Data[];
   past?: boolean;
+  empty?: boolean;
   preview?: boolean;
   fitRoute?: boolean;
   caption?: string;
@@ -301,10 +303,22 @@ export function MapView({
       {!wide &&
         (preview ? (
           <b className="route">{caption}</b>
+        ) : past && !p ? (
+          <button className="route" onClick={() => home("트래커")}>
+            <ChevronLeft size={16} /> 현재 위치로
+          </button>
         ) : (
           !past && (
             <b className="route">
-              <Flag size={14} /> 서울대 → 동해
+              {empty ? (
+                <>
+                  <MapPin size={14} /> 공개 위치 없음
+                </>
+              ) : (
+                <>
+                  <Flag size={14} /> 서울대 → 동해
+                </>
+              )}
             </b>
           )
         ))}
@@ -337,14 +351,14 @@ export function MapView({
               <Maximize2 size={19} />
             </button>
           )}
-          {!browsing && (!preview || points.length > 1) && (
+          {p && !browsing && (!preview || points.length > 1) && (
             <button
               className={preview ? "round preview-latest" : "round locate"}
               aria-label={preview ? "최신 위치" : "김용범 위치"}
               onClick={() => {
                 const v = view.current;
                 if (!v) return;
-                v.map.setLevel(p ? (preview ? 4 : 5) : 9);
+                v.map.setLevel(preview ? 4 : 5);
                 v.map.setCenter(v.center);
               }}
             >
@@ -415,12 +429,11 @@ export function MapView({
           )}
         </section>
       )}
-      {!preview && !browsing && !wide && (
+      {p && !preview && !browsing && !wide && (
         <section className="mapcard journey-summary">
           <button
             className="journey-location"
-            disabled={!p}
-            aria-label={p ? "위치 확대" : undefined}
+            aria-label="위치 확대"
             onClick={() => {
               center();
               view.current?.map.setLevel(3);
@@ -428,23 +441,12 @@ export function MapView({
           >
             <b>
               <span className={past ? "past-dot" : ""} />
-              {p
-                ? place ||
-                  (past ? "당시 위치" : ended ? "마지막 위치" : "최근 위치")
-                : past
-                  ? "공개된 위치가 없어요"
-                  : ended
-                    ? "여정 종료"
-                    : "첫 위치를 기다리고 있어요"}
+              {place ||
+                (past ? "당시 위치" : ended ? "마지막 위치" : "최근 위치")}
             </b>
             <small>
-              {p
-                ? (past ? "댓글 당시 " : "") +
-                  stamp(p.at) +
-                  " · 약 " +
-                  (p.meters / 1000).toFixed(1) +
-                  " km"
-                : "서울대 → 동해"}
+              {past && "댓글 당시 "}
+              {stamp(p.at)} · 약 {(p.meters / 1000).toFixed(1)} km
             </small>
           </button>
           <button
@@ -470,10 +472,10 @@ export function MapView({
 }
 export function Tracker() {
   const { arg } = useApp(),
-    { points, error } = useTrack(arg.pin);
+    { points, empty, error } = useTrack(arg.pin);
   return (
     <>
-      <MapView points={points} past={!!arg.pin} />
+      <MapView points={points} past={!!arg.pin} empty={empty} />
       {error && <small className="notice">위치를 불러오지 못했습니다</small>}
     </>
   );
