@@ -625,6 +625,40 @@ try {
     await reader.locator(".post,.behind,.source,.sheet,.shade").count(),
     0,
   );
+  await reader.getByRole("button", { name: "뒤로", exact: true }).click();
+  await reader.getByRole("button", { name: "응원", exact: true }).click();
+  const cheer = reader.locator(".cheer-entry").first();
+  const source = cheer.getByRole("button", {
+    name: "원본 게시글 보기 여정 기록",
+  });
+  await source.waitFor();
+  await source.locator("img").evaluate((el) => el.decode());
+  assert(
+    await source.evaluate((el) => {
+      const time = el.previousElementSibling;
+      return (
+        time.tagName === "SMALL" &&
+        time.getBoundingClientRect().right < el.getBoundingClientRect().left &&
+        el.getBoundingClientRect().right <= innerWidth
+      );
+    }),
+  );
+  const bubble = await cheer
+    .getByRole("button", { name: "답글 달기" })
+    .boundingBox();
+  const like = cheer.getByRole("button", { name: "좋아요" });
+  const heart = await like.boundingBox();
+  assert(bubble.x > 180 && bubble.x < heart.x && bubble.y === heart.y);
+  assert((await cheer.boundingBox()).height < 90);
+  await like.click();
+  await cheer.locator('[aria-pressed="true"]').waitFor();
+  await reader.screenshot({ path: ".local/screen-compact-cheer.png" });
+  await source.click();
+  await reader
+    .locator(".post-body p")
+    .filter({ hasText: "여정 기록" })
+    .first()
+    .waitFor();
   await reader.close();
   await back();
   await page.locator(".gallery button").first().click();

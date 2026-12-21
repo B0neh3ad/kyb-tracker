@@ -136,6 +136,7 @@ function Entry({
     [pin, set] = useState(false),
     [expanded, expand] = useState(false);
   const post = i.kind === "post";
+  const compact = page === "응원";
   const nested =
     reply && (page === "댓글" || page === "응원") && i.kind !== "reply";
   const actionLabel =
@@ -147,22 +148,26 @@ function Entry({
       onChange();
     }
   }
+  const like = (
+    <button
+      aria-label="좋아요"
+      aria-pressed={i.liked}
+      onClick={() =>
+        run(async () => {
+          await api("like", { id: i.id, on: !i.liked });
+          onChange();
+        })
+      }
+    >
+      <Heart fill={i.liked ? "#ff834d" : "none"} />
+      {i.likes}
+    </button>
+  );
   const actions = (
     <div className="row actions">
+      {!compact && like}
       <button
-        aria-label="좋아요"
-        aria-pressed={i.liked}
-        onClick={() =>
-          run(async () => {
-            await api("like", { id: i.id, on: !i.liked });
-            onChange();
-          })
-        }
-      >
-        <Heart fill={i.liked ? "#ff834d" : "none"} />
-        {i.likes}
-      </button>
-      <button
+        aria-label={compact ? actionLabel + " 달기" : undefined}
         onClick={() => {
           if (!reply) return comments();
           if (nested) expand(true);
@@ -170,10 +175,12 @@ function Entry({
         }}
       >
         <MessageCircle />
-        {post
-          ? i.replies
-          : actionLabel + " " + (reply ? "달기" : i.replies || "달기")}
+        {!compact &&
+          (post
+            ? i.replies
+            : actionLabel + " " + (reply ? "달기" : i.replies || "달기"))}
       </button>
+      {compact && like}
       {!post && i.point && (
         <button aria-label="당시 위치" onClick={() => set(!pin)}>
           <MapPin />
@@ -199,10 +206,27 @@ function Entry({
       )}
     </div>
   );
+  const source = i.kind === "comment" &&
+    page !== "댓글" &&
+    page !== "응원 한마디" && (
+      <button
+        className="source"
+        aria-label={"원본 게시글 보기 " + i.excerpt}
+        onClick={() => {
+          mark(i.parent);
+          go("글 보기", { id: i.parent });
+        }}
+      >
+        {i.thumb && <img src={"/media/" + i.thumb + "?thumb"} alt="" />}
+        <span className="truncate">{i.excerpt}</span>
+        <ChevronRight size={15} />
+      </button>
+    );
   const head = (
     <div className="row">
       <Name u={i} />
       <small className="shrink-0">{stamp(i.at, !post)}</small>
+      {compact && source}
       {(admin || i.mine) && (
         <button
           aria-label="글 숨김"
@@ -242,37 +266,44 @@ function Entry({
         </div>
       </article>
     );
+  const toggle = nested && i.replies > 0 && (
+    <button
+      className="thread-toggle"
+      aria-expanded={expanded}
+      onClick={() => expand(!expanded)}
+    >
+      <ChevronDown size={15} />
+      {actionLabel} {i.replies}개 {expanded ? "접기" : "보기"}
+    </button>
+  );
+  const body = (
+    <p>
+      {i.recipient && <strong>@{i.recipient} </strong>}
+      {i.body}
+    </p>
+  );
   return (
-    <article className="entry">
-      <Avatar u={i} size={i.kind === "reply" ? 29 : 38} />
+    <article className={compact ? "entry cheer-entry" : "entry"}>
+      <Avatar u={i} size={i.kind === "reply" ? 29 : compact ? 32 : 38} />
       <div className="grow min-w-0">
         {head}
-        <p>
-          {i.recipient && <strong>@{i.recipient} </strong>}
-          {i.body}
-        </p>
-        {i.kind === "comment" && page !== "댓글" && page !== "응원 한마디" && (
-          <button
-            className="source"
-            onClick={() => go("글 보기", { id: i.parent })}
-          >
-            {i.thumb && <img src={"/media/" + i.thumb + "?thumb"} alt="" />}
-            <span className="truncate">{i.excerpt}</span>
-            <ChevronRight size={15} />
-          </button>
+        {compact ? (
+          <div className="cheer-content">
+            {body}
+            {toggle}
+            {actions}
+          </div>
+        ) : (
+          <>
+            {body}
+            {source}
+            {actions}
+          </>
         )}
-        {actions}
         {pin && <Pin item={i} />}
         {nested && i.replies > 0 && (
           <div className="nested-replies">
-            <button
-              className="thread-toggle"
-              aria-expanded={expanded}
-              onClick={() => expand(!expanded)}
-            >
-              <ChevronDown size={15} />
-              {actionLabel} {i.replies}개 {expanded ? "접기" : "보기"}
-            </button>
+            {!compact && toggle}
             {expanded && <Feed kind="" id={i.id} reply={reply} />}
           </div>
         )}
