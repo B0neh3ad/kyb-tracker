@@ -263,6 +263,7 @@ export default function Page() {
                   "후원 내역 추가",
                   "계좌와 후원 내역",
                   "내 후원 내역",
+                  "비회원 후원 내역",
                 ].includes(page) ? (
                 <Support />
               ) : [

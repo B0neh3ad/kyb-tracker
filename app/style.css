@@ -346,6 +346,29 @@ textarea {
 .box.green {
   background: #e3f4e9;
 }
+.account-copy {
+  width: 100%;
+  justify-content: space-between;
+  font-size: clamp(16px, 5vw, 20px);
+  font-weight: 720;
+  min-height: 38px;
+}
+.account-copy span {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.donation-add {
+  position: absolute;
+  bottom: 16px;
+  right: var(--gutter);
+  width: 54px;
+  aspect-ratio: 1;
+  border-radius: 17px;
+  background: var(--ink);
+  color: white;
+  box-shadow: 0 4px 14px #143d3233;
+  z-index: 4;
+}
 .peach,
 .box.peach {
   background: #fff0e1;

@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
           ? 5
           : group === "suggest"
             ? 3
-            : group === "write"
+            : group === "write" || group === "request"
               ? 5
               : group === "auth"
                 ? 12

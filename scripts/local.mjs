@@ -69,6 +69,20 @@ if (
     ),
   );
 }
+if (
+  !(
+    await c.query(
+      "select 1 from pg_constraint where conrelid='kyb.requests'::regclass and conname='requests_actor'",
+    )
+  ).rowCount
+) {
+  await c.query(
+    fs.readFileSync(
+      "supabase/migrations/20261221101554_guest_donations.sql",
+      "utf8",
+    ),
+  );
+}
 await c.end();
 console.log("Local PostgreSQL ready");
 for (const s of ["SIGINT", "SIGTERM"])

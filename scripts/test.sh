@@ -12,4 +12,5 @@ sleep 2
 kill -0 "$pid"
 node_modules/.bin/tsx --test tests/*.test.ts
 node tests/mobile.mjs
+node tests/guest-donation.mjs
 node scripts/gallery.mjs

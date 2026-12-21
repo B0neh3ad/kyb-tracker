@@ -405,9 +405,9 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await guest.send("feed", { id: post.id });
   const account = (
     await admin.send("account", {
-      bank: "테스트",
-      holder: "운영",
-      number: "12345678",
+      bank: "신한은행",
+      holder: "테스트",
+      number: "123-456-789012",
       consent: true,
     })
   ).id;
@@ -464,6 +464,69 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await guest.send("like", { id: thanks.id, on: true }, 403);
   await admin.send("void", { id: link, reason: "취소" });
   assert.equal(+(await member.send("mine")).total, 0);
+  const other = await client();
+  const guestId = uuid();
+  const guestBody = {
+    ...base,
+    guest: true,
+    id: guestId,
+    mode: "named",
+    guest_name: "여행자" + uuid().slice(0, 6),
+  };
+  await guest.send("mine", {}, 403);
+  await guest.send("reviews", {}, 403);
+  await guest.send("request", { ...guestBody, consent: false }, 403);
+  await guest.send("request", { ...guestBody, guest_name: "관리자" }, 400);
+  await guest.send("request", guestBody);
+  const guestItems = async () => (await guest.send("guestRequests")).items;
+  assert.equal((await guestItems())[0].status, "pending");
+  assert(!JSON.stringify(await guestItems()).includes("secret-"));
+  assert.equal((await other.send("guestRequests")).items.length, 0);
+  const cancel = { id: guestId, version: 1, guest: true };
+  await other.send("cancel", cancel, 403);
+  await member.send("cancel", { ...cancel, guest: false }, 403);
+  await other.send("request", { ...guestBody, version: 1 }, 403);
+  await guest.send("approve", { ...cancel, confirmed: true, ref: uuid() }, 403);
+  const review = (await admin.send("reviews")).items.find(
+    (r: any) => r.id === guestId,
+  );
+  assert.equal(review.uid, null);
+  assert.equal(review.sender, base.sender);
+  assert.equal(review.guest_name, guestBody.guest_name);
+  assert(!("guest" in review));
+  await admin.send("revise", { id: guestId, version: 1, reason: "확인" });
+  assert.equal((await guestItems())[0].reason, "확인");
+  await guest.send("request", { ...guestBody, version: 2 });
+  const approval = { id: guestId, version: 3, confirmed: true, ref: uuid() };
+  await admin.send("approve", approval);
+  await admin.send("approve", approval, 409);
+  assert.equal((await guestItems())[0].status, "approved");
+  await other.send("request", { ...guestBody, id: uuid(), amount: 5000 });
+  const [secondGuest] = (await other.send("guestRequests")).items;
+  await admin.send("approve", {
+    ...approval,
+    id: secondGuest.id,
+    version: 1,
+    ref: uuid(),
+  });
+  const ranks = await other.send("support");
+  assert.deepEqual(
+    ranks.items
+      .filter((r: any) => r.nickname === guestBody.guest_name)
+      .map((r: any) => +r.total),
+    [70000, 5000],
+  );
+  assert(!JSON.stringify(ranks).includes("secret-"));
+  for (const row of (await admin.send("ledger")).items)
+    if ([guestId, secondGuest.id].includes(row.request))
+      await admin.send("void", { id: row.id, reason: "테스트 취소" });
+  assert.equal((await guestItems()).length, 0);
+  const anonymous = { ...guestBody, id: uuid(), mode: "anonymous" };
+  await other.send("request", anonymous);
+  assert.equal((await other.send("guestRequests")).items[0].guest_name, null);
+  await other.send("cancel", { ...cancel, id: anonymous.id });
+  assert.equal((await other.send("guestRequests")).items.length, 0);
+  await other.ctx.dispose();
   const [stale] =
     await sql`insert into kyb.suggestions(category,body,checked) values('기타','expired',now()-interval '31 days') returning id`;
   const clientApi = await request.newContext({ baseURL });

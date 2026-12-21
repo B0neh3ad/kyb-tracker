@@ -113,6 +113,6 @@ export async function audit(
   target: string | null = null,
 ) {
   await tx.execute(
-    sql`insert into kyb.audit(uid,action,target) values(${me?.id},${action},${target})`,
+    sql`insert into kyb.audit(uid,action,target) values(${me?.id ?? null},${action},${target})`,
   );
 }

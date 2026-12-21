@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { Context, one, rows, check, audit, open, seal } from "./db";
+import { Context, one, rows, check, audit, open, seal, digest } from "./db";
 import { alias } from "./auth";
 const field = z.string().trim().min(1).max(40);
 const amount = z.int().positive().max(999999999);
@@ -18,6 +18,17 @@ export async function donation(c: Context, a: string, b: any) {
       items: await rows(
         tx,
         sql`select rank,total,case when mode='named' then coalesce(nickname,donor) else '익명' end nickname,coalesce(uid=${uid},false) mine from kyb.ranking left join kyb.users on uid=id order by rank`,
+      ),
+    };
+  }
+  const guest = uid ? null : digest("donation:" + c.actor);
+  const ownRequest = uid ? sql`uid=${uid}` : sql`guest=${guest}`;
+  if (a === "guestRequests") {
+    check(guest);
+    return {
+      items: await rows(
+        tx,
+        sql`select id,amount,mode,guest_name,at,status,reason,version,account from kyb.requests where ${ownRequest} and status!='cancelled' order by at desc`,
       ),
     };
   }
@@ -47,18 +58,23 @@ export async function donation(c: Context, a: string, b: any) {
     const items = await rows(
       tx,
       a === "reviews"
-        ? sql`select r.*,u.nickname,u.avatar,u.color from kyb.requests r join kyb.users u on r.uid=u.id where status!='cancelled' order by r.updated desc`
+        ? sql`select r.id,r.uid,r.account,r.sender,r.amount,r.mode,r.guest_name,r.status,r.reason,r.at,r.version,u.nickname,u.avatar,u.color from kyb.requests r left join kyb.users u on r.uid=u.id where status!='cancelled' order by r.updated desc`
         : sql`select d.*,u.nickname from kyb.deposits d left join kyb.users u on d.uid=u.id where cancelled is null order by d.at desc`,
     );
     return { items: items.map((i) => ({ ...i, sender: open(i.sender) })) };
   }
-  check(me);
-  if (!["request", "cancel"].includes(a)) check(admin);
+  if (a === "request" || a === "cancel") {
+    check(
+      (b.guest === true) === !me,
+      "로그인 상태가 변경됐어요. 새로고침해 주세요.",
+      409,
+    );
+  } else check(admin && me);
   check(process.env.STOP_DONATIONS !== "1", "후원 처리가 일시 중단됐습니다");
   await tx.execute(sql`select pg_advisory_xact_lock(20261221)`);
   if (a === "account") {
     check(
-      b.consent === true && Date.now() - Date.parse(me.verified) < 300000,
+      me && b.consent === true && Date.now() - Date.parse(me.verified) < 300000,
       "관리자 재인증이 필요합니다",
     );
     const n = z
@@ -78,11 +94,13 @@ export async function donation(c: Context, a: string, b: any) {
     const v = amount.parse(b.amount),
       m = mode.parse(b.mode),
       sender = seal(field.parse(b.sender));
+    const guestName =
+      guest && m === "named" ? alias(field.parse(b.guest_name)) : null;
     if (b.version) {
       check(
         await one(
           tx,
-          sql`update kyb.requests set sender=${sender},mode=${m},amount=${v},status='pending',reason=null,updated=now(),version=version+1 where id=${id} and uid=${uid} and status in ('pending','revise') and version=${b.version} returning id`,
+          sql`update kyb.requests set sender=${sender},guest_name=${guestName},mode=${m},amount=${v},status='pending',reason=null,updated=now(),version=version+1 where id=${id} and ${ownRequest} and status in ('pending','revise') and version=${b.version} returning id`,
         ),
       );
     } else {
@@ -93,7 +111,7 @@ export async function donation(c: Context, a: string, b: any) {
         ),
       );
       await tx.execute(
-        sql`insert into kyb.requests(id,uid,account,sender,amount,mode) values(${id},${uid},${b.account},${sender},${v},${m})`,
+        sql`insert into kyb.requests(id,uid,guest,guest_name,account,sender,amount,mode) values(${id},${uid},${guest},${guestName},${b.account},${sender},${v},${m})`,
       );
     }
     return audit(c, a, id);
@@ -102,7 +120,7 @@ export async function donation(c: Context, a: string, b: any) {
     check(
       await one(
         tx,
-        sql`update kyb.requests set status=${a === "cancel" ? "cancelled" : "revise"},reason=${a === "cancel" ? null : field.parse(b.reason)},version=version+1,updated=now() where id=${id} and version=${b.version} and (${a === "cancel"} and uid=${uid} and status in ('pending','revise') or ${a === "revise"} and status='pending') returning id`,
+        sql`update kyb.requests set status=${a === "cancel" ? "cancelled" : "revise"},reason=${a === "cancel" ? null : field.parse(b.reason)},version=version+1,updated=now() where id=${id} and version=${b.version} and (${a === "cancel"} and ${ownRequest} and status in ('pending','revise') or ${a === "revise"} and status='pending') returning id`,
       ),
     );
     return audit(c, a, id);
@@ -137,12 +155,12 @@ export async function donation(c: Context, a: string, b: any) {
         check(
           await one(
             tx,
-            sql`update kyb.deposits set request=${id},uid=${r.uid},mode=${r.mode},donor=null where id=${z.uuid().parse(b.link)} and request is null and cancelled is null and account=${r.account} and amount=${r.amount} returning id`,
+            sql`update kyb.deposits set request=${id},uid=${r.uid},mode=${r.mode},donor=${r.guest_name} where id=${z.uuid().parse(b.link)} and request is null and cancelled is null and account=${r.account} and amount=${r.amount} returning id`,
           ),
         );
       } else {
         await tx.execute(
-          sql`insert into kyb.deposits(id,request,account,uid,sender,amount,mode,ref) values(gen_random_uuid(),${id},${r.account},${r.uid},${r.sender},${r.amount},${r.mode},${field.parse(b.ref)})`,
+          sql`insert into kyb.deposits(id,request,account,uid,donor,sender,amount,mode,ref) values(gen_random_uuid(),${id},${r.account},${r.uid},${r.guest_name},${r.sender},${r.amount},${r.mode},${field.parse(b.ref)})`,
         );
       }
       await tx.execute(
