@@ -35,7 +35,15 @@ await cdp.send("WebAuthn.addVirtualAuthenticator", {
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.name));
 page.on("response", (r) => {
-  if (r.url().endsWith("/api") && !r.ok()) console.log("API", r.status());
+  if (r.url().endsWith("/api") && !r.ok()) {
+    const req = r.request();
+    const action =
+      req.headers()["content-type"] === "application/json"
+        ? req.postDataJSON()?.a
+        : req.method();
+    console.log("API", action, r.status());
+    errors.push(action + " " + r.status());
+  }
 });
 page.setDefaultTimeout(8500);
 await page.addInitScript(() => {
@@ -268,21 +276,20 @@ try {
     "apple_health_export/workout-routes/other.gpx",
     new TextReader("<gpx/>"),
   );
+  const zipBytes = Buffer.from(await zip.close());
   const outgoing = [];
   const collect = (r) => {
     if (r.method() === "POST") outgoing.push(r.postData() || "");
   };
   page.on("request", collect);
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "export.zip",
-      mimeType: "application/zip",
-      buffer: Buffer.from(await zip.close()),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "export.zip",
+    mimeType: "application/zip",
+    buffer: zipBytes,
+  });
   const routes = page.locator("select");
   await routes.selectOption({ label: "other.gpx" });
-  await page.getByRole("alert").waitFor();
+  await page.locator("main").getByRole("alert").waitFor();
   await routes.selectOption({ label: "route_2026-12-21.gpx" });
   await btn("걷기 기록 등록").waitFor();
   await snap("walk");
@@ -451,6 +458,11 @@ try {
     .nth(1)
     .click();
   await wait("연결");
+  await page.getByLabel("이전 지점과의 간격").selectOption("120");
+  await page.getByLabel("위도").fill("37.54");
+  await page.getByText(/이전 지점과 연결됩니다/).waitFor();
+  await click("테스트 위치 추가");
+  assert.equal(await page.getByText("연결", { exact: true }).count(), 2);
   await back();
   await click("위치 기록 관리");
   await wait("공개");
@@ -459,8 +471,6 @@ try {
     1,
   );
   await snap("history");
-  await back();
-  await back();
   await db`insert into kyb.points(id,uid,consent,segment,observed,at,visible,lat,lng,meters)
    select gen_random_uuid(),uid,consent,segment,observed-interval '5 minutes',at-interval '5 minutes',visible-interval '5 minutes',lat+0.003,lng,0 from kyb.points where not hidden`;
   await page.reload();
@@ -482,6 +492,49 @@ try {
     await page.getByRole("button", { name: /위치 삭제/ }).count(),
     1,
   );
+  // Exercise the real admin UI without owner privileges.
+  await db`update kyb.users set role='admin' where id=${saved.id}`;
+  await page.reload();
+  await menu();
+  assert.equal(await btn("걷기 기록 가져오기").count(), 0);
+  await click("경로 테스트");
+  outgoing.length = 0;
+  page.on("request", collect);
+  await click("GPX 테스트");
+  await click("예제 GPX 열기");
+  await page.getByText(/위치 6개/).waitFor();
+  const trace = page.getByRole("img", { name: "선택한 경로 미리보기" });
+  assert.equal(
+    ((await trace.locator("path").getAttribute("d")).match(/M/g) || []).length,
+    1,
+  );
+  await snap("gpx-test");
+  const pick = page.locator("input[type=file]");
+  const file = async (xml) =>
+    pick.setInputFiles({
+      name: "android.gpx",
+      mimeType: "application/octet-stream",
+      buffer: Buffer.from(xml),
+    });
+  await file(gpx.replace(/<time>.*?<\/time>/g, ""));
+  await page.locator("main").getByRole("alert").waitFor();
+  await file(gpx.replace(/Z<\/time>/g, "+0000</time>"));
+  await page.getByText(/위치 4개/).waitFor();
+  await pick.setInputFiles({
+    name: "workout.zip",
+    mimeType: "application/zip",
+    buffer: zipBytes,
+  });
+  await page.locator("select").selectOption({ label: "route_2026-12-21.gpx" });
+  await trace.waitFor();
+  assert.equal(await btn("걷기 기록 등록").count(), 0);
+  assert.equal(await page.getByRole("checkbox").count(), 0);
+  page.off("request", collect);
+  assert.deepEqual(outgoing, []);
+  await click("직접 입력");
+  await click("GPX 테스트");
+  assert.equal(await trace.count(), 0);
+  await db`update kyb.users set role='owner' where id=${saved.id}`;
   assert.deepEqual(errors, []);
   console.log("OK");
 } catch (e) {

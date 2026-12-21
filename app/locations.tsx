@@ -1,10 +1,11 @@
 "use client";
 import { useState, useEffect, useMemo } from "react";
 import { Trash2, MapPin, Plus } from "lucide-react";
-import { api, Data, Top, useApp } from "./ui";
-import { snap, stamp } from "../lib/trip";
-import { pathFrom, Sample } from "../lib/path";
+import { api, Choice, Data, Top, useApp } from "./ui";
+import { distance, snap, stamp } from "../lib/trip";
+import { pathFrom, Sample, walkLimit } from "../lib/path";
 import { MapView } from "./map";
+import { WalkImport } from "./walk";
 
 function coordinate(p: Data) {
   return p.lat.toFixed(4) + ", " + p.lng.toFixed(4);
@@ -159,29 +160,31 @@ export function LocationHistory() {
   );
 }
 
-// No location API, storage or tracker requests. Only manual test points in this screen.
+// Manual samples and GPX previews stay in memory.
 export function RouteDemo() {
   const { now, toast } = useApp();
+  const [mode, setMode] = useState("직접 입력");
   const [samples, set] = useState<Sample[]>([]),
     [minutes, interval] = useState(5);
   const [lat, setLat] = useState("37.4600"),
     [lng, setLng] = useState("126.9520");
   const points = useMemo(() => pathFrom(samples), [samples]);
+  const previous = samples.at(-1);
+  const candidate =
+    +lat >= 33 && +lat <= 39 && +lng >= 124 && +lng <= 132
+      ? snap({ lat: +lat, lng: +lng })
+      : null;
+  const meters = previous && candidate ? distance(previous, candidate) : null;
+  const limit = walkLimit(minutes * 60000);
   function add() {
-    if (!(
-      Number(lat) >= 33 &&
-      Number(lat) <= 39 &&
-      Number(lng) >= 124 &&
-      Number(lng) <= 132
-    ))
-      return toast("국내 좌표를 입력하세요");
+    if (!candidate) return toast("국내 좌표를 입력하세요");
     const at = samples.length
       ? Date.parse(samples.at(-1)!.at) + minutes * 60000
       : now;
     set([
       ...samples,
       {
-        ...snap({ lat: +lat, lng: +lng }),
+        ...candidate,
         id: crypto.randomUUID(),
         at: new Date(at).toISOString(),
         segment: 0,
@@ -191,77 +194,107 @@ export function RouteDemo() {
   return (
     <>
       <Top title="경로 테스트" />
-      <div className="scroll">
-        <MapView
-          points={points}
-          preview
-          caption="테스트 전용"
-          pick={(p) => {
-            setLat(p.lat.toFixed(5));
-            setLng(p.lng.toFixed(5));
-          }}
+      <div className="px-4 py-3">
+        <Choice
+          options={["직접 입력", "GPX 테스트"]}
+          value={mode}
+          set={setMode}
         />
-        <div className="pad stack">
-          <small>
-            지도를 누르거나 좌표를 입력하세요. 테스트 지점은 공개되지 않으며 이
-            화면을 떠나면 사라집니다.
-          </small>
-          <div className="row">
+      </div>
+      {mode === "GPX 테스트" ? (
+        <WalkImport previewOnly />
+      ) : (
+        <div className="scroll">
+          <MapView
+            points={points}
+            preview
+            caption="테스트 전용"
+            pick={(p) => {
+              setLat(p.lat.toFixed(5));
+              setLng(p.lng.toFixed(5));
+            }}
+          />
+          <div className="pad stack">
+            <small>
+              지도를 누르거나 좌표를 입력하세요. 테스트 지점은 공개되지 않으며
+              이 화면을 떠나면 사라집니다.
+            </small>
+            <div className="row">
+              <label>
+                위도
+                <input
+                  inputMode="decimal"
+                  value={lat}
+                  onChange={(e) => setLat(e.target.value)}
+                />
+              </label>
+              <label>
+                경도
+                <input
+                  inputMode="decimal"
+                  value={lng}
+                  onChange={(e) => setLng(e.target.value)}
+                />
+              </label>
+            </div>
             <label>
-              위도
-              <input
-                inputMode="decimal"
-                value={lat}
-                onChange={(e) => setLat(e.target.value)}
-              />
+              이전 지점과의 간격
+              <select
+                value={minutes}
+                onChange={(e) => interval(Number(e.target.value))}
+              >
+                {[1, 3, 5, 10, 15, 20, 30, 60, 90, 120, 180, 240].map((v) => (
+                  <option key={v} value={v}>
+                    {v}분
+                  </option>
+                ))}
+              </select>
             </label>
-            <label>
-              경도
-              <input
-                inputMode="decimal"
-                value={lng}
-                onChange={(e) => setLng(e.target.value)}
-              />
-            </label>
-          </div>
-          <label>
-            이전 지점과의 간격
-            <select
-              value={minutes}
-              onChange={(e) => interval(Number(e.target.value))}
-            >
-              {[1, 3, 5, 10, 15, 20, 30, 60].map((v) => (
-                <option key={v} value={v}>
-                  {v}분
-                </option>
+            {meters !== null && (
+              <small
+                aria-live="polite"
+                className={meters > limit ? "danger" : ""}
+              >
+                {meters === 0 ? (
+                  "같은 격자 안이라 새 선이 보이지 않아요."
+                ) : (
+                  <>
+                    직선거리 {(meters / 1000).toFixed(2)} km / {minutes}분 기준{" "}
+                    {(limit / 1000).toFixed(2)} km까지 연결
+                    <br />
+                    {meters > limit
+                      ? "도보 속도를 초과해 구간이 분리됩니다."
+                      : "이전 지점과 연결됩니다."}
+                  </>
+                )}
+              </small>
+            )}
+            <button className="primary" onClick={add}>
+              <Plus />
+              테스트 위치 추가
+            </button>
+            <div>
+              <h3>
+                추정 거리 {((points.at(-1)?.meters || 0) / 1000).toFixed(2)} km
+              </h3>
+              {points.map((p, i) => (
+                <RecordRow
+                  key={p.id}
+                  item={p}
+                  description={
+                    i === 0
+                      ? "시작"
+                      : points[i - 1].segment !== p.segment
+                        ? "구간 분리"
+                        : "연결"
+                  }
+                  remove={() => set(samples.filter((s) => s.id !== p.id))}
+                />
               ))}
-            </select>
-          </label>
-          <button className="primary" onClick={add}>
-            <Plus />
-            테스트 위치 추가
-          </button>
-          <div>
-            <h3>
-              추정 거리 {((points.at(-1)?.meters || 0) / 1000).toFixed(2)} km
-            </h3>
-            {points.map((p, i) => (
-              <RecordRow
-                key={p.id}
-                item={p}
-                description={
-                  i === 0
-                    ? "시작"
-                    : points[i - 1].segment !== p.segment
-                      ? "구간 분리"
-                      : "연결"
-                }
-                remove={() => set(samples.filter((s) => s.id !== p.id))}
-              />
-            ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </>
   );
 }

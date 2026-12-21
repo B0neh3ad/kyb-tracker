@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { Context, one, rows, check, audit } from "./db";
-import { pathFrom, linkMeters, maxGap, type Sample } from "./path";
+import { pathFrom, linkMeters, type Sample } from "./path";
 import { snap, distance, trip, day } from "./trip";
+// Only suppress repeated reports within the same grid cell. This never splits a route.
+const sameCellCooldown = 15 * 60_000;
 export const visible = sql`not hidden and visible<=now()`;
 export const latest = sql`(select id from kyb.points where ${visible} order by at desc limit 1)`;
 async function recalculate({ tx }: Context) {
@@ -227,15 +229,11 @@ export async function location(c: Context, a: string, b: any) {
       observed > +new Date(last.observed) &&
         gap >= 60000 &&
         d < gap * 0.01 + 200 &&
-        (d > 0 || gap > maxGap || state.version !== last.segment),
+        (d > 0 || gap > sameCellCooldown || state.version !== last.segment),
       "최근 보고와 중복되거나 이동 범위를 벗어났습니다",
       400,
     );
 
-  if (last && gap > maxGap && last.segment === state.version) {
-    state.version++;
-    await tx.execute(sql`update kyb.sharing set version=version+1`);
-  }
   const at = new Date(now).toISOString();
   const step = last
     ? linkMeters(last as Sample, { id, ...g, at, segment: state.version })

@@ -40,12 +40,12 @@ export async function routeFiles(file: File): Promise<RouteFile[]> {
   }
   if (!routes.length)
     throw Error(
-      "GPX 경로가 없어요. 피트니스 앱에서 운동에 지도가 있는지 확인해 주세요.",
+      "GPX 경로가 없어요. 운동 기록에 GPS 지도가 있는지 확인해 주세요.",
     );
   return routes.sort((a, b) => b.name.localeCompare(a.name));
 }
 
-export function parseRoute(xml: string, now: number) {
+export function parseRoute(xml: string, now: number, previewOnly = false) {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml))
     throw Error("지원하지 않는 XML 형식이에요.");
   const doc = new DOMParser().parseFromString(xml, "application/xml");
@@ -57,6 +57,10 @@ export function parseRoute(xml: string, now: number) {
   const samples: Sample[] = [];
   let last = -Infinity;
   const segments = doc.getElementsByTagNameNS("*", "trkseg");
+  if (!segments.length)
+    throw Error(
+      "GPS 경로가 없는 파일이에요. 실제 운동의 트랙을 선택해 주세요.",
+    );
   for (let segment = 0; segment < segments.length; segment++) {
     const nodes = segments[segment].getElementsByTagNameNS("*", "trkpt");
     for (let i = 0; i < nodes.length; i++) {
@@ -66,9 +70,9 @@ export function parseRoute(xml: string, now: number) {
       const time =
         point.getElementsByTagNameNS("*", "time")[0]?.textContent?.trim() || "";
       const t = Date.parse(time);
-      if (!Number.isFinite(t) || !/(Z|[+-]\d\d:\d\d)$/i.test(time) || t < last)
+      if (!Number.isFinite(t) || !/(Z|[+-]\d\d:?\d\d)$/i.test(time) || t < last)
         throw Error("시각이 없거나 순서가 맞지 않는 경로예요.");
-      if (!trip(t).open || t > now)
+      if (!previewOnly && (!trip(t).open || t > now))
         throw Error(
           "12월 21일부터 30일까지 여정 중에 끝난 운동을 선택해 주세요.",
         );

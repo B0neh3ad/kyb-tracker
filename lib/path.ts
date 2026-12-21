@@ -2,13 +2,15 @@ import { distance, Geo } from "./trip";
 
 export type Sample = Geo & { id: string; at: string; segment: number };
 export type PathPoint = Sample & { meters: number };
-export const maxGap = 15 * 60_000;
 // 9 km/h plus the combined rounding error of two 100 m grid cells.
+export function walkLimit(gapMs: number) {
+  return (gapMs / 1000) * 2.5 + 150;
+}
 export function linkMeters(a: Sample, b: Sample) {
   const gap = Date.parse(b.at) - Date.parse(a.at);
-  if (a.segment !== b.segment || !(gap > 0 && gap <= maxGap)) return null;
+  if (a.segment !== b.segment || !(gap > 0)) return null;
   const d = distance(a, b);
-  return d <= (gap / 1000) * 2.5 + 150 ? d : null;
+  return d <= walkLimit(gap) ? d : null;
 }
 
 // Keep DB segment IDs as hard sharing boundaries. Derived breaks can disappear

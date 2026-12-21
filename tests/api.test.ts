@@ -298,7 +298,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert(route[1].meters > 0);
   assert.equal((await item()).point, p.id);
   assert.equal((await guest.send("track", { pin: p.id })).points.length, 1);
-  await sql`update kyb.points set at=at-interval '7 minutes',visible=visible-interval '7 minutes',observed=observed-interval '7 minutes' where not hidden`;
+  await sql`update kyb.points set at=at-interval '2 hours',visible=visible-interval '2 hours',observed=observed-interval '2 hours' where not hidden`;
   const third = {
     ...second,
     id: uuid(),
@@ -308,8 +308,13 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await owner.send("report", third);
   await sql`update kyb.points set at=at-interval '11 minutes',visible=visible-interval '11 minutes' where id=${third.id}`;
   const later = (await guest.send("track")).points;
-  assert.notEqual(later[1].segment, later[2].segment);
-  assert.equal(later[1].meters, later[2].meters);
+  assert.equal(later[1].segment, later[2].segment);
+  assert(later[2].meters > later[1].meters);
+  assert.equal((await owner.send("sharing")).version, second.version);
+  assert.equal(
+    (await sql`select meters from kyb.points where id=${third.id}`)[0].meters,
+    later[2].meters,
+  );
   assert.equal((await item()).likes, 1);
   assert.equal((await item()).replies, 1);
   const snapshot = await guest.send("track");
@@ -322,7 +327,8 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     refreshed.points.map((i: any) => i.id),
     [p.id, third.id],
   );
-  assert.equal(refreshed.points[1].meters, 0);
+  assert.equal(refreshed.points[1].segment, refreshed.points[0].segment);
+  assert.equal(refreshed.points[1].meters, distance(snap(p), snap(third)));
   assert.equal(
     (await guest.send("track", { pin: third.id, version: pinned.version }))
       .points.length,

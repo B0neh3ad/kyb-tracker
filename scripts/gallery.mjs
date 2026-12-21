@@ -16,6 +16,7 @@ for (const [id, label] of [
   ["history", "위치 기록 관리"],
   ["timeline", "시간별 보기"],
   ["demo", "관리자 경로 테스트"],
+  ["gpx-test", "비공개 GPX 테스트"],
 ]) {
   const file = "screen-" + id + ".png";
   sections.push(

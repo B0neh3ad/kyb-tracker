@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { maxGap, pathFrom, positionAt, linkMeters } from "../lib/path";
+import { walkLimit, pathFrom, positionAt, linkMeters } from "../lib/path";
 const point = (seconds: number, lat: number, segment = 1) => ({
   id: String(seconds),
   lat,
@@ -39,6 +39,22 @@ test("An isolated report adds no distance. Removing it reconnects feasible endpo
   assert.equal(clean[1].meters, 667);
   assert(positionAt(clean, 300000)?.estimated);
   assert.equal(linkMeters(a, point(600, 37.006, 2)), null);
-  assert.equal(linkMeters(a, point(maxGap / 1000, 37.006)), 667);
-  assert.equal(linkMeters(a, point(maxGap / 1000 + 1, 37.006)), null);
+});
+
+test("Long gaps use the same speed check, keeping explicit sharing boundaries", () => {
+  const a = point(0, 37);
+  for (const seconds of [901, 1200, 1800, 3600, 7200, 14400]) {
+    const meters = Math.floor(walkLimit(seconds * 1000));
+    const atLimit = point(seconds, 37 + meters / 111200);
+    const tooFast = point(seconds, 37 + (meters + 1) / 111200);
+    assert.equal(linkMeters(a, atLimit), meters);
+    assert.equal(linkMeters(a, tooFast), null);
+    assert.equal(linkMeters(a, { ...atLimit, segment: 2 }), null);
+    assert(positionAt(pathFrom([a, atLimit]), seconds * 500)?.estimated);
+    assert.equal(positionAt(pathFrom([a, tooFast]), seconds * 500), null);
+  }
+  assert.equal(walkLimit(3600000), 9150);
+  assert.equal(walkLimit(7200000), 18150);
+  assert.equal(linkMeters(a, a), null);
+  assert.equal(linkMeters(a, point(-60, 37.005)), null);
 });
