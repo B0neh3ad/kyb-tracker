@@ -116,7 +116,7 @@ async function menu() {
 }
 try {
   await page.goto("http://localhost:3000");
-  await wait("트래커");
+  await btn("트래커").waitFor();
   await wait("공개 위치 없음");
   assert.equal(await page.locator(".mapcard").count(), 0);
   assert.equal(await btn("김용범 위치").count(), 0);
@@ -185,7 +185,7 @@ try {
   await snap(14);
   await keyboard(page.locator('input[name="confirm"]'), "가입하기");
   await click("가입하기");
-  await wait("트래커");
+  await btn("트래커").waitFor();
   await menu();
   await snap(16);
   assert.doesNotMatch(
@@ -194,10 +194,35 @@ try {
   );
   await back();
   await click("프로필");
-  assert.equal(await page.locator("nav button").last().innerText(), "프로필");
+  const bar = page.locator("nav");
+  assert.equal((await bar.innerText()).trim(), "");
+  assert.equal((await bar.boundingBox()).height, 48);
+  assert.deepEqual(
+    await bar
+      .locator("button")
+      .evaluateAll((buttons) =>
+        buttons.map((b) => b.getAttribute("aria-label")),
+      ),
+    ["트래커", "게시물", "후원", "응원", "프로필"],
+  );
+  for (const [idx, icon] of [
+    "map",
+    "images",
+    "banknote",
+    "message-circle",
+    "circle-user-round",
+  ].entries())
+    assert.equal(
+      await bar
+        .locator("button")
+        .nth(idx)
+        .locator(".lucide-" + icon)
+        .count(),
+      1,
+    );
   assert.equal(await btn("프로필").getAttribute("aria-current"), "page");
   await snap("profile-tab");
-  await page.locator("nav").getByText("트래커").click();
+  await click("트래커");
   await menu();
   // Simulate a member who joined before email registration.
   const stored = await ctx.storageState();
@@ -233,6 +258,10 @@ try {
   await snap(20);
   await click("후원");
   await snap(21);
+  await click("후원 등록");
+  await page.locator('input[name="sender"]').waitFor();
+  assert(await btn("후원 등록").isEnabled());
+  await back();
   await click("내 순위");
   await snap(22);
   await back();
@@ -436,7 +465,7 @@ try {
   await snap(32);
   await page.getByRole("checkbox").check();
   await click("위치 보고");
-  await wait("트래커");
+  await btn("트래커").waitFor();
   await click("응원");
   await page.getByPlaceholder("응원 한마디 남기기").click();
   await page.locator("textarea").fill("당시 위치 확인");
@@ -549,6 +578,23 @@ try {
     "Original and capped photo ratios verified in preview and carousel",
   );
   await snap(2);
+  // Horizontal photo scrolling never hides the header.
+  assert.equal(await page.locator("main[data-header-hidden]").count(), 0);
+  const panel = page.locator("main > .screen .scroll").first();
+  await panel.evaluate((el) => (el.scrollTop = 220));
+  await page.waitForFunction(
+    () =>
+      document.querySelector("main>header").getBoundingClientRect().bottom <= 0,
+  );
+  assert.equal((await bar.boundingBox()).height, 48);
+  await snap("posts-scroll");
+  await panel.evaluate((el) => (el.scrollTop -= 28));
+  await page.waitForFunction(
+    () =>
+      document.querySelector("main>header").getBoundingClientRect().top >= 0,
+  );
+  assert((await panel.evaluate((el) => el.scrollTop)) > 60);
+  await panel.evaluate((el) => (el.scrollTop = 0));
   await click("격자");
   await page
     .locator(".gallery img")

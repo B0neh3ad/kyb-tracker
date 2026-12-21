@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, type UIEvent } from "react";
 import {
   Menu,
   CircleUserRound,
   Map,
   Images,
-  HandHeart,
-  MessageCircleHeart,
+  Banknote,
+  MessageCircle,
   Grid3x3,
   Rows2,
 } from "lucide-react";
@@ -20,7 +20,7 @@ import { Account } from "./account";
 import { Social } from "./social";
 import { Support } from "./support";
 import { Operations } from "./operations";
-const icons = [Map, Images, HandHeart, MessageCircleHeart, CircleUserRound];
+const icons = [Map, Images, Banknote, MessageCircle, CircleUserRound];
 const first = { page: tabs[0], arg: {} as Data };
 export default function Page() {
   useKeyboard();
@@ -39,15 +39,41 @@ export default function Page() {
     me = state.me,
     owner = me?.role === "owner",
     admin = owner || me?.role === "admin";
+  const [headerHidden, hideHeader] = useState(false);
+  const scroll = useRef<{ panel: HTMLElement; y: number } | null>(null);
+  function resetHeader() {
+    scroll.current = null;
+    hideHeader(false);
+  }
+  function onScroll(event: UIEvent<HTMLDivElement>) {
+    const panel = event.target;
+    if (
+      !(panel instanceof HTMLElement) ||
+      !panel.classList.contains("scroll") ||
+      page === "트래커"
+    )
+      return;
+    const y = Math.max(
+      0,
+      Math.min(panel.scrollTop, panel.scrollHeight - panel.clientHeight),
+    );
+    const last = scroll.current?.panel === panel ? scroll.current.y : 0;
+    if (y > 0 && Math.abs(y - last) < 6) return;
+    scroll.current = { panel, y };
+    hideHeader(y >= 60 && y > last);
+  }
   const home = (page: string, arg = {}) => {
+    resetHeader();
     notify("");
     nav([{ page, arg }]);
   };
   const go = (page: string, arg = {}) => {
+    resetHeader();
     notify("");
     nav((s) => [...s, { page, arg }]);
   };
   const back = () => {
+    resetHeader();
     notify("");
     nav((s) => (s.length > 1 ? s.slice(0, -1) : [first]));
     bump((v) => v + 1);
@@ -140,6 +166,10 @@ export default function Page() {
     >
       <main
         aria-busy={busy}
+        data-header-hidden={headerHidden || undefined}
+        onFocusCapture={(event) => {
+          if (event.target.closest("header")) hideHeader(false);
+        }}
         className={page === "트래커" ? "tracker-screen" : undefined}
       >
         {!state.csrf ? (
@@ -198,6 +228,7 @@ export default function Page() {
             )}
             <div
               className="screen"
+              onScrollCapture={onScroll}
               key={page + stack.length + (arg.id || "") + (arg.pin || "")}
             >
               {page === "트래커" ? (
@@ -249,15 +280,15 @@ export default function Page() {
                   return (
                     (i !== 2 || state.donations) && (
                       <button
+                        aria-label={t === "내 프로필" ? "프로필" : t}
                         aria-current={page === t ? "page" : undefined}
                         className={page === t ? "current" : ""}
                         key={t}
                         onClick={() => home(t)}
                       >
                         <span>
-                          <Icon size={22} />
+                          <Icon size={23} aria-hidden="true" />
                         </span>
-                        {t === "내 프로필" ? "프로필" : t}
                       </button>
                     )
                   );

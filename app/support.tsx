@@ -50,7 +50,7 @@ function Badge({ item }: { item: Data }) {
   );
 }
 function Dashboard() {
-  const { go, me, toast, run, arg } = useApp();
+  const { go, me, toast, run, arg, admin } = useApp();
   const data = useData("support"),
     a = data.account;
   const [section, set] = useState(arg.section || "순위");
@@ -93,13 +93,35 @@ function Dashboard() {
                 </div>
                 <Turtle size={72} />
               </div>
+              <small className="mb-3">
+                계좌로 직접 이체한 뒤 보낸 이름과 금액을 등록해 주세요. 관리자가
+                입금을 확인하면 후원 내역에 반영됩니다.
+              </small>
               <button className="primary" onClick={register}>
                 <Plus />
                 후원 등록하기
               </button>
             </div>
           ) : (
-            <div className="box">후원 계좌를 준비하고 있어요</div>
+            data.items && (
+              <div className="box">
+                <h3>후원 계좌를 준비하고 있어요</h3>
+                <p className="text-sm">
+                  {admin
+                    ? "입금 계좌를 등록하면 회원이 직접 이체하고 입금 확인을 요청할 수 있어요."
+                    : "입금 계좌가 공개되면 이곳에서 계좌를 복사하고 후원을 등록할 수 있어요."}
+                </p>
+                {admin && (
+                  <button
+                    className="primary mt-3"
+                    onClick={() => go("계좌와 후원 내역")}
+                  >
+                    <Plus size={17} />
+                    입금 계좌 등록
+                  </button>
+                )}
+              </div>
+            )
           ))}
         <div className="row justify-between">
           {section === "순위" && (
