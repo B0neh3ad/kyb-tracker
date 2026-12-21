@@ -1,0 +1,158 @@
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import { Context, one, rows, check, audit, open, seal } from "./db";
+import { alias } from "./auth";
+const field = z.string().trim().min(1).max(40);
+const amount = z.int().positive().max(999999999);
+const mode = z.enum(["named", "anonymous", "private"]);
+export async function donation(c: Context, a: string, b: any) {
+  const { me, admin, tx } = c;
+  const uid = me?.id || null;
+  if (a === "support") {
+    const account = await one(
+      tx,
+      sql`select * from kyb.accounts order by at desc limit 1`,
+    );
+    return {
+      account: account && { ...account, number: open(account.number) },
+      items: await rows(
+        tx,
+        sql`select rank,total,case when mode='named' then coalesce(nickname,donor) else '익명' end nickname,coalesce(uid=${uid},false) mine from kyb.ranking left join kyb.users on uid=id order by rank`,
+      ),
+    };
+  }
+  if (a === "mine") {
+    check(me);
+    return {
+      items: await rows(
+        tx,
+        sql`select r.id,r.amount,r.mode,r.at,r.status,r.reason,r.version,r.account,d.id deposit,e.body,e.published from kyb.requests r left join kyb.deposits d on d.request=r.id and d.cancelled is null left join kyb.entries e on e.deposit=d.id and not e.hidden where r.uid=${uid} and r.status!='cancelled' order by r.at desc`,
+      ),
+      ranks: await rows(
+        tx,
+        sql`select mode,rank,total from kyb.ranking where uid=${uid} order by rank`,
+      ),
+      history: await rows(
+        tx,
+        sql`select mode,rank,amount,at from kyb.history where uid=${uid} order by at desc`,
+      ),
+      ...(await one(
+        tx,
+        sql`select (select sum(amount) from kyb.deposits where uid=${uid} and cancelled is null) total,(select count(*) from kyb.entries where uid=${uid} and kind='comment' and not hidden) comments`,
+      )),
+    };
+  }
+  if (a === "reviews" || a === "ledger") {
+    check(admin);
+    const items = await rows(
+      tx,
+      a === "reviews"
+        ? sql`select r.*,u.nickname,u.avatar,u.color from kyb.requests r join kyb.users u on r.uid=u.id where status!='cancelled' order by r.updated desc`
+        : sql`select d.*,u.nickname from kyb.deposits d left join kyb.users u on d.uid=u.id where cancelled is null order by d.at desc`,
+    );
+    return { items: items.map((i) => ({ ...i, sender: open(i.sender) })) };
+  }
+  check(me);
+  if (!["request", "cancel"].includes(a)) check(admin);
+  check(process.env.STOP_DONATIONS !== "1", "후원 처리가 일시 중단됐습니다");
+  await tx.execute(sql`select pg_advisory_xact_lock(20261221)`);
+  if (a === "account") {
+    check(
+      b.consent === true && Date.now() - Date.parse(me.verified) < 300000,
+      "관리자 재인증이 필요합니다",
+    );
+    const n = z
+      .string()
+      .regex(/^[0-9-]{6,30}$/)
+      .parse(b.number);
+    const account = await one(
+      tx,
+      sql`insert into kyb.accounts(bank,holder,number) values(${field.parse(b.bank)},${field.parse(b.holder)},${seal(n)}) returning id`,
+    );
+    await audit(c, a, account.id);
+    return account;
+  }
+  const id = z.uuid().parse(b.id);
+  if (a === "request") {
+    check(b.consent === true);
+    const v = amount.parse(b.amount),
+      m = mode.parse(b.mode),
+      sender = seal(field.parse(b.sender));
+    if (b.version) {
+      check(
+        await one(
+          tx,
+          sql`update kyb.requests set sender=${sender},mode=${m},amount=${v},status='pending',reason=null,updated=now(),version=version+1 where id=${id} and uid=${uid} and status in ('pending','revise') and version=${b.version} returning id`,
+        ),
+      );
+    } else {
+      check(
+        await one(
+          tx,
+          sql`select id from kyb.accounts where id=${z.uuid().parse(b.account)}`,
+        ),
+      );
+      await tx.execute(
+        sql`insert into kyb.requests(id,uid,account,sender,amount,mode) values(${id},${uid},${b.account},${sender},${v},${m})`,
+      );
+    }
+    return audit(c, a, id);
+  }
+  if (a === "cancel" || a === "revise") {
+    check(
+      await one(
+        tx,
+        sql`update kyb.requests set status=${a === "cancel" ? "cancelled" : "revise"},reason=${a === "cancel" ? null : field.parse(b.reason)},version=version+1,updated=now() where id=${id} and version=${b.version} and (${a === "cancel"} and uid=${uid} and status in ('pending','revise') or ${a === "revise"} and status='pending') returning id`,
+      ),
+    );
+    return audit(c, a, id);
+  }
+  if (a === "void") {
+    const old = await one(
+      tx,
+      sql`update kyb.deposits set cancelled=${field.parse(b.reason)} where id=${id} and cancelled is null returning request`,
+    );
+    check(old);
+    await tx.execute(
+      sql`update kyb.requests set status='cancelled',version=version+1,updated=now() where id=${old.request}`,
+    );
+    await tx.execute(
+      sql`update kyb.entries set hidden=true where deposit=${id}`,
+    );
+  } else {
+    check(b.confirmed === true);
+    if (a === "manual") {
+      check(b.consent === true);
+      await tx.execute(
+        sql`insert into kyb.deposits(id,account,donor,sender,amount,mode,ref) values(${id},${z.uuid().parse(b.account)},${alias(b.donor)},${seal(field.parse(b.sender))},${amount.parse(b.amount)},${mode.parse(b.mode)},${field.parse(b.ref)})`,
+      );
+    } else {
+      check(a === "approve");
+      const r = await one(
+        tx,
+        sql`select * from kyb.requests where id=${id} and status='pending' and version=${b.version} for update`,
+      );
+      check(r, "이미 처리되었거나 변경된 신청입니다", 409);
+      if (b.link) {
+        check(
+          await one(
+            tx,
+            sql`update kyb.deposits set request=${id},uid=${r.uid},mode=${r.mode},donor=null where id=${z.uuid().parse(b.link)} and request is null and cancelled is null and account=${r.account} and amount=${r.amount} returning id`,
+          ),
+        );
+      } else {
+        await tx.execute(
+          sql`insert into kyb.deposits(id,request,account,uid,sender,amount,mode,ref) values(gen_random_uuid(),${id},${r.account},${r.uid},${r.sender},${r.amount},${r.mode},${field.parse(b.ref)})`,
+        );
+      }
+      await tx.execute(
+        sql`update kyb.requests set status='approved',updated=now(),version=version+1 where id=${id}`,
+      );
+    }
+  }
+  await tx.execute(sql`with previous as (select distinct on(uid,mode) * from kyb.history order by uid,mode,at desc)
+ insert into kyb.history(uid,mode,amount,rank,at)
+ select coalesce(n.uid,h.uid),coalesce(n.mode,h.mode),coalesce(n.total,0),n.rank,clock_timestamp() from (select * from kyb.ranking where uid is not null) n full join previous h using(uid,mode)
+ where (coalesce(n.total,0),n.rank) is distinct from (h.amount,h.rank)`);
+  await audit(c, a, id);
+}

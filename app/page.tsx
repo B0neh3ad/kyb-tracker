@@ -1,0 +1,251 @@
+"use client";
+import { useEffect, useState, useRef } from "react";
+import {
+  Menu,
+  Map,
+  Images,
+  HandHeart,
+  MessageCircleHeart,
+  Grid3x3,
+  Rows2,
+} from "lucide-react";
+import { App, Data, api, session, Turtle } from "./ui";
+import { trip, tabs } from "../lib/trip";
+import { Tracker, Report } from "./map";
+import { Account } from "./account";
+import { Social } from "./social";
+import { Support } from "./support";
+import { Operations } from "./operations";
+const icons = [Map, Images, HandHeart, MessageCircleHeart];
+const first = { page: tabs[0], arg: {} as Data };
+export default function Page() {
+  const [stack, nav] = useState([first]),
+    [state, set] = useState<Data>({}),
+    [error, err] = useState(""),
+    [message, notify] = useState(""),
+    [busy, wait] = useState(false),
+    [revision, bump] = useState(0),
+    [now, time] = useState(0);
+  const lock = useRef(false),
+    timer = useRef<any>(null),
+    delta = useRef(0);
+  const { page, arg } = stack.at(-1)!,
+    main = tabs.includes(page),
+    me = state.me,
+    owner = me?.role === "owner",
+    admin = owner || me?.role === "admin";
+  const home = (page: string, arg = {}) => {
+    notify("");
+    nav([{ page, arg }]);
+  };
+  const go = (page: string, arg = {}) => {
+    notify("");
+    nav((s) => [...s, { page, arg }]);
+  };
+  const back = () => {
+    notify("");
+    nav((s) => (s.length > 1 ? s.slice(0, -1) : [first]));
+    bump((v) => v + 1);
+  };
+  function toast(s: string) {
+    notify(s);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => notify(""), 2200);
+  }
+  async function refresh() {
+    const next = await session();
+    set(next);
+    delta.current = next.now - Date.now();
+    time(next.now);
+    err("");
+    bump((v) => v + 1);
+    return next;
+  }
+  async function run(fn: () => Promise<any>) {
+    if (lock.current) return;
+    lock.current = true;
+    wait(true);
+    try {
+      await fn();
+    } catch (e: any) {
+      toast(e.message || "잠시 후 다시 시도해 주세요");
+    } finally {
+      lock.current = false;
+      wait(false);
+    }
+  }
+  const once = useRef(false);
+  useEffect(() => {
+    if (!once.current) {
+      once.current = true;
+      refresh()
+        .then((s) => {
+          if (s.challenge) go("패스키");
+          else {
+            const id = new URLSearchParams(location.search).get("post");
+            if (id) go("글 보기", { id });
+          }
+        })
+        .catch((e) => err(e.message));
+    }
+    const tick = () => time(Date.now() + delta.current);
+    const timer = setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    document.documentElement.classList.toggle(
+      "reduce",
+      localStorage.reduce === "1",
+    );
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, []);
+  useEffect(() => {
+    if (main && state.csrf)
+      api("view", {
+        tab: page,
+        mobile: matchMedia("(max-width: 760px)").matches,
+      }).catch(() => {});
+  }, [page, state.csrf]);
+  const journey = trip(now);
+  return (
+    <App.Provider
+      value={{
+        me,
+        owner,
+        admin,
+        home,
+        go,
+        back,
+        run,
+        toast,
+        refresh,
+        donations: state.donations,
+        now,
+        revision,
+        page,
+        arg,
+      }}
+    >
+      <main aria-busy={busy}>
+        {!state.csrf ? (
+          <div className="empty grow">
+            <Turtle size={64} />
+            <h3>김용범 트래커</h3>
+            {error && (
+              <>
+                <small>{error}</small>
+                <button className="soft" onClick={() => location.reload()}>
+                  다시 시도
+                </button>
+              </>
+            )}
+          </div>
+        ) : (
+          <>
+            {main && (
+              <header>
+                <button className="brand" onClick={() => home(tabs[0])}>
+                  <Turtle size={29} />
+                  김용범 트래커
+                </button>
+                <b className="ml-auto text-xs">
+                  {journey.label}
+                  {journey.ended ? " 여정 종료" : ""}
+                </b>
+                {page === "게시물" && (
+                  <div className="layout">
+                    <button
+                      aria-label="목록"
+                      className={!arg.grid ? "selected" : ""}
+                      onClick={() => home(page)}
+                    >
+                      <Rows2 size={18} />
+                    </button>
+                    <button
+                      aria-label="격자"
+                      className={arg.grid ? "selected" : ""}
+                      onClick={() => home(page, { grid: true })}
+                    >
+                      <Grid3x3 size={18} />
+                    </button>
+                  </div>
+                )}
+                <button aria-label="메뉴" onClick={() => go("메뉴")}>
+                  <Menu />
+                </button>
+              </header>
+            )}
+            <div
+              className="screen"
+              key={page + stack.length + (arg.id || "") + (arg.pin || "")}
+            >
+              {page === "트래커" ? (
+                <Tracker />
+              ) : page === "내 위치 보고" && owner ? (
+                <Report />
+              ) : [
+                  "게시물",
+                  "응원",
+                  "새 게시물",
+                  "댓글",
+                  "응원 한마디",
+                  "글 보기",
+                  "후원글 쓰기",
+                ].includes(page) ? (
+                <Social />
+              ) : [
+                  "후원",
+                  "후원 관리",
+                  "후원 검토",
+                  "후원 등록",
+                  "후원 내역 추가",
+                  "계좌와 후원 내역",
+                  "내 후원 내역",
+                ].includes(page) ? (
+                <Support />
+              ) : [
+                  "방문 통계",
+                  "접속 기록",
+                  "건의사항",
+                  "받은 건의",
+                  "건의 내용",
+                ].includes(page) ? (
+                <Operations />
+              ) : (
+                <Account />
+              )}
+            </div>
+            {main && (
+              <nav>
+                {tabs.map((t, i) => {
+                  const Icon = icons[i];
+                  return (
+                    (i !== 2 || state.donations) && (
+                      <button
+                        className={page === t ? "current" : ""}
+                        key={t}
+                        onClick={() => home(t)}
+                      >
+                        <span>
+                          <Icon size={22} />
+                        </span>
+                        {t}
+                      </button>
+                    )
+                  );
+                })}
+              </nav>
+            )}
+          </>
+        )}
+        {message && (
+          <div role="status" className="notice">
+            {message}
+          </div>
+        )}
+        {busy && <div className="progress" />}
+      </main>
+    </App.Provider>
+  );
+}

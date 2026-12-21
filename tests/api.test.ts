@@ -1,0 +1,241 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { request } from "@playwright/test";
+import postgres from "postgres";
+import { trip, start, end, snap, distance } from "../lib/trip";
+process.loadEnvFile(".local/env");
+const baseURL = "http://localhost:3000";
+const url = process.env.POSTGRES_URL!;
+assert.equal(new URL(url).hostname, "127.0.0.1");
+assert.equal(new URL(url).port, "55438");
+const sql = postgres(url);
+const uuid = () => crypto.randomUUID();
+test("KST and grid", () => {
+  assert.equal(trip(start - 1).open, false);
+  assert.equal(trip(start).label, "DAY 1");
+  assert.equal(trip(start + 86400000).label, "DAY 2");
+  assert.equal(trip(end - 1).open, true);
+  assert.deepEqual(trip(end), { open: false, ended: true, label: "DAY 10" });
+  const a = { lat: 37.51234, lng: 127.55555 };
+  assert(distance(a, snap(a)) <= 72);
+  assert.deepEqual(snap(snap(a)), snap(a));
+});
+async function client() {
+  const ctx = await request.newContext({ baseURL });
+  const state = async () => (await ctx.get("/api")).json();
+  const { csrf } = await state();
+  assert(csrf);
+  const send = async (a: string, data: any = {}, status = 200) => {
+    const r = await ctx.post("/api", {
+      headers: { origin: baseURL, "x-csrf": csrf },
+      data: { a, ...data },
+    });
+    const res = await r.json();
+    assert.equal(r.status(), status, a + " " + (res.error || ""));
+    return res;
+  };
+  assert.equal((await ctx.post("/api", { data: { a: "hide" } })).status(), 403);
+  return { send, state };
+}
+test("auth, privacy, timeline, discussion, ledger", async (t) => {
+  t.after(() => sql.end());
+  for (const role of ["anon", "authenticated"]) {
+    const [permissions] =
+      await sql`select has_schema_privilege(${role},'kyb','usage') access, has_table_privilege(${role},'kyb.users','select') readable`;
+    assert(!permissions.access && !permissions.readable);
+  }
+  const guest = await client(),
+    member = await client(),
+    owner = await client(),
+    admin = await client();
+  const pw = uuid();
+  async function signup(c: typeof member, role: string) {
+    const name = uuid().slice(0, 18),
+      body = { name, password: pw, confirm: pw };
+    const { code } = await c.send("signup", body);
+    const { me } = await c.state();
+    assert.equal(me.role, "member");
+    if (role === "member") {
+      await c.send("logout");
+      await c.send("login", { name: name.toUpperCase(), password: pw });
+      await c.send("recover", { ...body, code });
+      await c.send("recover", { ...body, code }, 401);
+    } else {
+      await sql.begin(async (s) => {
+        if (role === "owner") {
+          await s`delete from kyb.sessions where uid in (select id from kyb.users where role='owner')`;
+          await s`update kyb.users set role='member' where role='owner'`;
+        }
+        await s`delete from kyb.sessions where uid=${me.id}`;
+        await s`update kyb.users set role=${role} where id=${me.id}`;
+      });
+      await c.send("login", { name, password: pw });
+      await sql`update kyb.sessions set verified=now() where uid=${me.id}`;
+    }
+  }
+  await signup(member, "member");
+  await signup(owner, "owner");
+  await signup(admin, "admin");
+  for (const c of [member, guest, admin]) await c.send("report", {}, 403);
+  for (const c of [member, guest]) {
+    for (const a of ["inbox", "read", "resolve", "stats", "account", "approve"])
+      await c.send(a, {}, 403);
+  }
+  await guest.send("suggest", { category: "기타", body: "건의" });
+  const suggestion = (await admin.send("inbox")).items[0];
+  await owner.send("resolve", suggestion);
+  await guest.send("view", { tab: "트래커" });
+  assert(+(await owner.send("stats", { days: 1 })).summary.visitors);
+  await owner.send("hide");
+  await owner.send("resume");
+  const { version } = await owner.send("sharing");
+  const p = {
+    version,
+    id: uuid(),
+    observed: Date.now(),
+    accuracy: 12,
+    lat: 37.5345,
+    lng: 127.1364,
+  };
+  await owner.send("report", p, 403);
+  await owner.send("report", { ...p, consent: true });
+  assert.equal((await guest.send("track")).points.length, 0);
+  await owner.send("stop");
+  await sql`update kyb.points set at=at-interval '11 minutes',visible=visible-interval '11 minutes' where id=${p.id}`;
+  assert.equal((await guest.send("track")).points.length, 0);
+  await owner.send("resume");
+  p.id = uuid();
+  await owner.send("report", {
+    ...p,
+    version: (await owner.send("sharing")).version,
+    consent: true,
+  });
+  await sql`update kyb.points set at=at-interval '11 minutes',visible=visible-interval '11 minutes' where id=${p.id}`;
+  assert.equal((await guest.send("track")).points[0].lat, snap(p).lat);
+  const post = await admin.send("write", {
+    kind: "post",
+    photos: [],
+    body: "test",
+  });
+  const comment = await guest.send("write", {
+    kind: "comment",
+    id: post.id,
+    name: "손님",
+    body: "hi",
+  });
+  await member.send("write", { kind: "reply", id: comment.id, body: "답글" });
+  await guest.send("like", { id: comment.id, on: true });
+  const item = async () => (await guest.send("entry", comment)).items[0];
+  assert.equal((await item()).point, p.id);
+  await sql`update kyb.points set observed=observed-interval '11 minutes' where id=${p.id}`;
+  const second = {
+    ...p,
+    id: uuid(),
+    observed: Date.now(),
+    version: (await owner.send("sharing")).version,
+    consent: true,
+    lat: p.lat + 0.002,
+  };
+  await owner.send("report", second);
+  await sql`update kyb.points set at=at-interval '10 min 10 sec',visible=visible-interval '10 min 10 sec',observed=observed-interval '10 min 10 sec' where id=${second.id}`;
+  const route = (await guest.send("track")).points;
+  assert.equal(route.length, 2);
+  assert(route[1].meters > 0);
+  assert.equal((await item()).point, p.id);
+  assert.equal((await guest.send("track", { pin: p.id })).points.length, 1);
+  await sql`update kyb.points set at=at-interval '7 minutes',visible=visible-interval '7 minutes',observed=observed-interval '7 minutes' where not hidden`;
+  const third = {
+    ...second,
+    id: uuid(),
+    observed: Date.now(),
+    lat: p.lat + 0.004,
+  };
+  await owner.send("report", third);
+  await sql`update kyb.points set at=at-interval '11 minutes',visible=visible-interval '11 minutes' where id=${third.id}`;
+  const later = (await guest.send("track")).points;
+  assert.notEqual(later[1].segment, later[2].segment);
+  assert.equal(later[1].meters, later[2].meters);
+  assert.equal((await item()).likes, 1);
+  assert.equal((await item()).replies, 1);
+  await owner.send("hide");
+  assert.equal((await item()).point, null);
+  await guest.send("feed", { kind: "all" });
+  await guest.send("feed", { id: post.id });
+  const account = (
+    await admin.send("account", {
+      bank: "테스트",
+      holder: "운영",
+      number: "12345678",
+      consent: true,
+    })
+  ).id;
+  const id = uuid(),
+    link = uuid(),
+    ref = uuid();
+  const base = {
+    account,
+    amount: 70000,
+    sender: "secret-sender",
+    mode: "anonymous",
+    consent: true,
+  };
+  await admin.send("manual", {
+    ...base,
+    id: link,
+    ref,
+    donor: "secret-donor",
+    confirmed: true,
+  });
+  await admin.send(
+    "manual",
+    { ...base, id: uuid(), ref, donor: "secret-donor", confirmed: true },
+    409,
+  );
+  await member.send("request", { ...base, id });
+  const before = await guest.send("support");
+  const attempt = { id, link, version: 1, confirmed: true };
+  const statuses = await Promise.all(
+    [admin, owner].map(async (c) => {
+      try {
+        await c.send("approve", attempt);
+        return 200;
+      } catch (e: any) {
+        return e.actual;
+      }
+    }),
+  );
+  assert.deepEqual(statuses.sort(), [200, 409]);
+  const after = await guest.send("support");
+  assert.equal(after.items.length, before.items.length);
+  assert(!JSON.stringify(after).includes("secret-"));
+  const mine = await member.send("mine");
+  assert.equal(+mine.total, 70000);
+  assert.equal(mine.history.length, 1);
+  assert((await member.send("support")).items.some((i: any) => i.mine));
+  const thanks = await member.send("write", {
+    kind: "thanks",
+    id: link,
+    body: "비공개",
+    published: false,
+  });
+  assert.equal((await guest.send("entry", thanks)).items.length, 0);
+  await guest.send("like", { id: thanks.id, on: true }, 403);
+  await admin.send("void", { id: link, reason: "취소" });
+  assert.equal(+(await member.send("mine")).total, 0);
+  const [stale] =
+    await sql`insert into kyb.suggestions(category,body,checked) values('기타','expired',now()-interval '31 days') returning id`;
+  const clientApi = await request.newContext({ baseURL });
+  assert.equal((await clientApi.get("/api/cleanup")).status(), 403);
+  assert.equal(
+    (
+      await clientApi.get("/api/cleanup", {
+        headers: { authorization: "Bearer " + process.env.CRON_SECRET },
+      })
+    ).status(),
+    200,
+  );
+  assert.equal(
+    (await sql`select id from kyb.suggestions where id=${stale.id}`).length,
+    0,
+  );
+});

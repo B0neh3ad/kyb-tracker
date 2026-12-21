@@ -1,0 +1,616 @@
+"use client";
+import { useState } from "react";
+import {
+  HandHeart,
+  Plus,
+  Copy,
+  Trophy,
+  ChevronRight,
+  Settings,
+  Lock,
+  Check,
+  Send,
+  Pencil,
+} from "lucide-react";
+import {
+  useApp,
+  api,
+  useData,
+  Data,
+  Avatar,
+  Name,
+  Top,
+  Turtle,
+  Line,
+  Choice,
+  money,
+} from "./ui";
+import { stamp } from "../lib/trip";
+import { Feed } from "./social";
+import { verifyKey } from "./account";
+const status: Data = {
+  approved: "승인 완료",
+  pending: "검토 대기",
+  revise: "수정 요청",
+};
+const modes: Data = {
+  named: "닉네임",
+  anonymous: "익명",
+  private: "금액 비공개",
+};
+function Badge({ item }: { item: Data }) {
+  return (
+    <span
+      className={
+        "chip " + (item.status === "approved" ? "green" : "peach danger")
+      }
+    >
+      {status[item.status]}
+    </span>
+  );
+}
+function Dashboard() {
+  const { go, me, toast, run, arg } = useApp();
+  const data = useData("support"),
+    a = data.account;
+  const [section, set] = useState(arg.section || "순위");
+  const register = () =>
+    me ? go("후원 등록", { account: a?.id }) : go("로그인");
+  return (
+    <div className="scroll">
+      <div className="pad stack">
+        <div className="row justify-between">
+          <h2>후원</h2>
+          <button
+            onClick={() =>
+              me ? go("내 프로필", { tab: "후원" }) : go("로그인")
+            }
+          >
+            <HandHeart size={17} />내 후원
+          </button>
+        </div>
+        {section === "순위" &&
+          (a ? (
+            <div className="box green">
+              <div className="row justify-between mb-3">
+                <div>
+                  <small>
+                    {a.bank}　{a.holder}
+                  </small>
+                  <button
+                    className="text-lg mt-2"
+                    aria-label="계좌 복사"
+                    onClick={() =>
+                      run(async () => {
+                        await navigator.clipboard.writeText(a.number);
+                        toast("계좌번호를 복사했습니다");
+                      })
+                    }
+                  >
+                    {a.number.slice(0, 3)}-**-****{a.number.slice(-3)}{" "}
+                    <Copy size={17} />
+                  </button>
+                </div>
+                <Turtle size={72} />
+              </div>
+              <button className="primary" onClick={register}>
+                <Plus />
+                후원 등록하기
+              </button>
+            </div>
+          ) : (
+            <div className="box">후원 계좌를 준비하고 있어요</div>
+          ))}
+        <div className="row justify-between">
+          {section === "순위" && (
+            <div className="row">
+              <h3>후원 순위</h3>
+              <b className="chip peach">
+                총{" "}
+                {money(
+                  data.items?.reduce(
+                    (n: number, i: Data) => n + Number(i.total),
+                    0,
+                  ),
+                )}
+              </b>
+            </div>
+          )}
+          <button onClick={() => set(section === "순위" ? "후원글" : "순위")}>
+            {section === "순위" ? "후원글" : "순위"}
+            <ChevronRight size={15} />
+          </button>
+        </div>
+        {section === "순위" && (
+          <div>
+            {data.items?.map((i: Data, j: number) => (
+              <div
+                className={"line row " + (i.mine ? "box green" : "")}
+                key={j}
+              >
+                <b className={"medal place" + i.rank}>{i.rank}</b>
+                <span className="truncate">{i.nickname}</span>
+                {i.mine && <b className="self">나</b>}
+                <b className="ml-auto shrink-0">{money(i.total)}</b>
+              </div>
+            ))}
+            {!data.items?.length && (
+              <div className="empty">아직 승인된 후원이 없어요</div>
+            )}
+          </div>
+        )}
+      </div>
+      {section === "후원글" && <Feed kind="thanks" />}
+    </div>
+  );
+}
+export function Mine({ data, rank }: { data: Data; rank: boolean }) {
+  const { go, home } = useApp();
+  const account = useData("support").account;
+  if (rank)
+    return (
+      <div className="pad stack">
+        <div className="box text-center">
+          <Trophy className="mx-auto my-3" />내 후원 순위
+          {data.ranks?.map((r: Data) => (
+            <div key={r.mode}>
+              <h2>{r.rank}위</h2>
+              {modes[r.mode]}　{money(r.total)}
+            </div>
+          ))}
+          {!data.ranks?.length && <p>—</p>}
+        </div>
+        {data.history?.map((i: Data, j: number) => (
+          <div key={j} className="row border-b pb-3">
+            <small>
+              {stamp(i.at)}　{modes[i.mode]}
+            </small>
+            <b className="ml-auto">{i.rank ? i.rank + "위" : "순위 제외"}</b>
+          </div>
+        ))}
+        <button onClick={() => home("후원")}>
+          전체 순위 <ChevronRight />
+        </button>
+      </div>
+    );
+  return (
+    <div className="pad">
+      <div className="row justify-between mb-4">
+        <b>내 후원 내역</b>
+        {account && (
+          <button onClick={() => go("후원 등록", { account: account.id })}>
+            <Plus size={15} />
+            후원 등록
+          </button>
+        )}
+      </div>
+      {data.items?.map((i: Data) => (
+        <div className="py-4 border-b" key={i.id}>
+          <div className="row justify-between">
+            <h3>{money(i.amount)}</h3>
+            <Badge item={i} />
+          </div>
+          <small>
+            {stamp(i.at)}　{modes[i.mode]}
+          </small>
+          {i.deposit ? (
+            <button
+              className="mt-3"
+              onClick={() =>
+                go("후원글 쓰기", {
+                  id: i.deposit,
+                  body: i.body,
+                  published: i.published,
+                })
+              }
+            >
+              <Pencil size={15} />
+              <span className="truncate max-w-60">
+                {i.body || "후원글 쓰기"}
+              </span>
+            </button>
+          ) : (
+            <button
+              className="box peach w-full mt-3 text-left"
+              onClick={() => go("내 후원 내역", i)}
+            >
+              {i.reason || "수정 또는 신청 취소"}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+function RequestForm({ manual }: { manual: boolean }) {
+  const { me, arg, go, run, back, home, toast } = useApp();
+  const account = useData(manual ? "support" : "").account;
+  const [id] = useState(() => arg.id || crypto.randomUUID());
+  const [mode, set] = useState(arg.mode || (me?.named ? "named" : "anonymous"));
+  const pending = useData(manual ? "reviews" : "").items?.filter(
+    (r: Data) => r.status === "pending",
+  );
+  return (
+    <>
+      {manual && (
+        <div className="behind" inert>
+          <h2 className="pad">후원 관리</h2>
+          <div className="pad stack">
+            <h3>입금 계좌</h3>
+            <label>
+              은행
+              <input readOnly value={account?.bank || ""} />
+            </label>
+            <label>
+              예금주
+              <input readOnly value={account?.holder || ""} />
+            </label>
+          </div>
+        </div>
+      )}
+      <div className={manual ? "comment-layer manual" : "screen"}>
+        <Top title={manual ? "후원 내역 추가" : "후원 등록"} />
+        <form
+          className="pad scroll stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const values = Object.fromEntries(new FormData(e.currentTarget));
+            run(async () => {
+              await api(manual ? "manual" : "request", {
+                ...values,
+                id,
+                version: arg.version,
+                account: arg.account,
+                mode,
+                amount: Number(values.amount),
+                consent: true,
+                confirmed: true,
+              });
+              if (manual || arg.id) back();
+              else {
+                home("후원");
+                go("내 프로필", { tab: "후원" });
+              }
+              toast(manual ? "입금을 기록했습니다" : "검토를 요청했습니다");
+            });
+          }}
+        >
+          {manual ? (
+            <>
+              <label>
+                후원자명
+                <input required name="donor" maxLength={20} />
+              </label>
+              <label>
+                회원 신청 연결
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const item = pending.find(
+                      (r: Data) => r.id === e.target.value,
+                    );
+                    if (item) go("후원 검토", item);
+                  }}
+                >
+                  <option value="">확인 요청 선택</option>
+                  {pending?.map((r: Data) => (
+                    <option key={r.id} value={r.id}>
+                      {r.sender}　{money(r.amount)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Reference />
+            </>
+          ) : (
+            <div className="row">
+              <Avatar u={me} />
+              <Name u={me} />
+            </div>
+          )}
+          <label>
+            보낸 이름
+            <input required name="sender" maxLength={40} />
+          </label>
+          <label>
+            보낸 금액 (원)
+            <input
+              required
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={999999999}
+              name="amount"
+              defaultValue={arg.amount}
+            />
+          </label>
+          <label>
+            순위에 표시할 이름
+            <select value={mode} onChange={(e) => set(e.target.value)}>
+              {Object.keys(modes).map((m) => (
+                <option key={m} value={m}>
+                  {modes[m]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small className="row">
+            <Lock size={15} />
+            입금자명은 관리자만 확인합니다.
+          </small>
+          <label className="row">
+            <input type="checkbox" required />
+            {manual
+              ? "실입금과 후원자의 공개 동의를 확인했습니다."
+              : "송금을 완료했고 선택한 범위로 공개하는 데 동의합니다."}
+          </label>
+          <button disabled={!arg.account} className="primary mt-auto">
+            <Send />
+            {manual ? "입금 기록" : "후원 등록"}
+          </button>
+        </form>
+      </div>
+    </>
+  );
+}
+function Reference() {
+  return (
+    <label>
+      거래 식별자
+      <input
+        required
+        name="ref"
+        maxLength={40}
+        placeholder="은행 거래별 고유 번호"
+      />
+    </label>
+  );
+}
+function Review() {
+  const { go } = useApp(),
+    [filter, set] = useState("검토 대기");
+  const all = useData("reviews").items || [],
+    account = useData("support").account;
+  const items = all.filter((r: Data) => status[r.status] === filter);
+  return (
+    <>
+      <Top
+        title="후원 관리"
+        right={
+          <button
+            aria-label="계좌와 후원 내역"
+            onClick={() => go("계좌와 후원 내역")}
+          >
+            <Settings />
+          </button>
+        }
+      />
+      <div className="pad scroll stack">
+        <div className="row">
+          <h2>{filter}</h2>
+          <span className="chip peach">{items.length}건</span>
+          <button
+            className="ml-auto"
+            onClick={() =>
+              account
+                ? go("후원 내역 추가", { account: account.id })
+                : go("계좌와 후원 내역")
+            }
+          >
+            <Plus size={15} />
+            직접 추가
+          </button>
+        </div>
+        <Choice
+          options={["검토 대기", "승인 완료", "수정 요청"]}
+          value={filter}
+          set={set}
+        />
+        {items.map((r: Data) => (
+          <Line key={r.id} onClick={() => go("후원 검토", r)}>
+            <Avatar u={r} />
+            <Name u={r} />
+            <small>{stamp(r.at)}</small>
+            <b className="ml-auto">{money(r.amount)}</b>
+          </Line>
+        ))}
+      </div>
+    </>
+  );
+}
+function Detail({ admin }: { admin: boolean }) {
+  const { arg: i, run, go, back, toast } = useApp(),
+    [link, set] = useState("");
+  const candidates =
+    useData(admin ? "ledger" : "").items?.filter(
+      (d: Data) =>
+        !d.request && d.amount === i.amount && d.account === i.account,
+    ) || [];
+  const action = (a: string, extra: Data = {}) =>
+    run(async () => {
+      await api(a, { id: i.id, version: i.version, ...extra });
+      back();
+      toast("처리했습니다");
+    });
+  return (
+    <>
+      <Top title={admin ? "후원 검토" : "내 후원 내역"} />
+      <form
+        className="scroll stack pad"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const ref = new FormData(e.currentTarget).get("ref");
+          action("approve", { link, ref, confirmed: true });
+        }}
+      >
+        <div className="row">
+          {admin && (
+            <>
+              <Avatar u={i} />
+              <Name u={i} />
+            </>
+          )}
+          <small>{stamp(i.at)}</small>
+          <span className="ml-auto">
+            <Badge item={i} />
+          </span>
+        </div>
+        <div className="box green">
+          보낸 금액<h2>{money(i.amount)}</h2>
+          {admin && <p>보낸 이름　{i.sender || "보관 기간 만료"}</p>}
+          <p>공개 이름　{modes[i.mode]}</p>
+        </div>
+        {i.reason && <div className="box peach">{i.reason}</div>}
+        {admin ? (
+          i.status === "pending" && (
+            <>
+              <label>
+                입금 처리
+                <select value={link} onChange={(e) => set(e.target.value)}>
+                  <option value="">새 입금으로 승인</option>
+                  {candidates.map((d: Data) => (
+                    <option key={d.id} value={d.id}>
+                      연결　{d.sender} {stamp(d.at)} {d.ref}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {!!candidates.length && (
+                <small className="danger">
+                  같은 금액의 수동 입금 {candidates.length}건이 있습니다. 거래를
+                  구별하기 어려우면 승인을 보류하세요.
+                </small>
+              )}
+              {!link && <Reference />}
+              <label className="row">
+                <input required type="checkbox" />
+                실입금과 중복 여부를 확인했습니다.
+              </label>
+              <button className="primary mt-auto">
+                <Check />
+                승인
+              </button>
+              <button
+                type="button"
+                className="soft"
+                onClick={() => {
+                  const reason = prompt("수정 사유");
+                  if (reason) action("revise", { reason });
+                }}
+              >
+                수정 요청
+              </button>
+            </>
+          )
+        ) : (
+          <>
+            <button
+              type="button"
+              className="primary mt-auto"
+              onClick={() => {
+                back();
+                go("후원 등록", i);
+              }}
+            >
+              수정 후 다시 요청
+            </button>
+            <button
+              type="button"
+              onClick={() => confirm("취소하시겠어요?") && action("cancel")}
+            >
+              신청 취소
+            </button>
+          </>
+        )}
+      </form>
+    </>
+  );
+}
+function Bank() {
+  const { go, refresh, run, toast } = useApp();
+  const a = useData("support").account,
+    ledger = useData("ledger").items || [];
+  return (
+    <>
+      <Top title="후원 관리" />
+      <div className="pad scroll stack">
+        <h3>입금 계좌</h3>
+        <form
+          key={a?.id}
+          className="stack"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const v = Object.fromEntries(new FormData(e.currentTarget));
+            run(async () => {
+              await verifyKey();
+              await api("account", { ...v, consent: true });
+              await refresh();
+              toast("저장했습니다");
+            });
+          }}
+        >
+          <label>
+            은행
+            <input name="bank" defaultValue={a?.bank} required />
+          </label>
+          <label>
+            예금주
+            <input name="holder" defaultValue={a?.holder} required />
+          </label>
+          <label>
+            계좌번호
+            <input
+              type="password"
+              name="number"
+              defaultValue={a?.number}
+              required
+            />
+          </label>
+          <label className="row">
+            <input type="checkbox" required />
+            예금주의 계좌 전체 공개 동의를 받았습니다.
+          </label>
+          <button className="primary">
+            <Check />
+            저장
+          </button>
+        </form>
+        <div className="row justify-between">
+          <h3>후원 내역 {ledger.length}건</h3>
+          {a && (
+            <button onClick={() => go("후원 내역 추가", { account: a.id })}>
+              <Plus />
+              직접 추가
+            </button>
+          )}
+        </div>
+        {ledger.map((d: Data) => (
+          <Line
+            key={d.id}
+            onClick={() => {
+              const reason = prompt("입금을 취소하려면 사유를 입력하세요");
+              if (reason)
+                run(async () => {
+                  await api("void", { id: d.id, reason });
+                  await refresh();
+                });
+            }}
+          >
+            <span className="truncate">{d.nickname || d.donor}</span>
+            <small>{d.ref}</small>
+            {money(d.amount)}
+          </Line>
+        ))}
+      </div>
+    </>
+  );
+}
+export function Support() {
+  const { page } = useApp();
+  if (page === "후원") return <Dashboard />;
+  if (page === "후원 관리") return <Review />;
+  if (page === "계좌와 후원 내역") return <Bank />;
+  if (page === "후원 검토" || page === "내 후원 내역")
+    return <Detail admin={page === "후원 검토"} />;
+  return <RequestForm manual={page === "후원 내역 추가"} />;
+}

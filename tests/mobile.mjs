@@ -1,0 +1,275 @@
+import { chromium } from "@playwright/test";
+import postgres from "postgres";
+import assert from "node:assert/strict";
+
+process.loadEnvFile(".local/env");
+try {
+  process.loadEnvFile(".env.local");
+} catch {}
+const url = process.env.POSTGRES_URL;
+assert.equal(new URL(url).host, "127.0.0.1:55438");
+const db = postgres(url);
+const browser = await chromium.launch();
+const ctx = await browser.newContext({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  geolocation: { latitude: 37.4687, longitude: 126.952, accuracy: 15 },
+  permissions: ["geolocation"],
+});
+const page = await ctx.newPage();
+const cdp = await ctx.newCDPSession(page);
+await cdp.send("WebAuthn.enable");
+await cdp.send("WebAuthn.addVirtualAuthenticator", {
+  options: {
+    protocol: "ctap2",
+    transport: "internal",
+    hasResidentKey: true,
+    hasUserVerification: true,
+    isUserVerified: true,
+    automaticPresenceSimulation: true,
+  },
+});
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.name));
+page.on("response", (r) => {
+  if (r.url().endsWith("/api") && !r.ok()) console.log("API", r.status());
+});
+page.setDefaultTimeout(8500);
+await page.addInitScript(() => {
+  window.calls = 0;
+  const get = navigator.geolocation.getCurrentPosition.bind(
+    navigator.geolocation,
+  );
+  navigator.geolocation.getCurrentPosition = (...args) => {
+    window.calls++;
+    get(...args);
+  };
+});
+const btn = (name) => page.getByRole("button", { name, exact: true }).first();
+async function click(name) {
+  await btn(name).click();
+}
+const wait = (s) => page.getByText(s, { exact: true }).first().waitFor();
+const input = (name, v) => page.locator("input[name=" + name + "]").fill(v);
+const snap = async (n) => {
+  await page.waitForTimeout(350);
+  assert(
+    await page.evaluate(
+      () => document.querySelector("main").scrollWidth <= innerWidth + 1,
+    ),
+  );
+  await page.screenshot({ path: ".local/screen-" + n + ".png" });
+  console.log("screen", n);
+};
+const password = crypto.randomUUID(),
+  name = password.slice(0, 12);
+const back = () => click("뒤로");
+async function menu() {
+  await click("메뉴");
+}
+try {
+  await page.goto("http://localhost:3000");
+  await wait("트래커");
+  await snap(1);
+  await click("응원");
+  await snap(4);
+  await click("응원 한마디 남기기");
+  await page.getByPlaceholder("이름").fill("손님");
+  await page.locator("textarea").fill("힘내세요");
+  await snap(8);
+  await click("응원 한마디 보내기");
+  await wait("힘내세요");
+  await click("댓글 달기");
+  await snap(9);
+  await back();
+  await menu();
+  await click("건의사항");
+  await page.locator("textarea").fill("테스트입니다");
+  await snap(18);
+  await click("보내기");
+  await click("로그인");
+  await snap(13);
+  await click("회원가입");
+  await input("name", name);
+  await input("password", password);
+  await input("confirm", password);
+  await snap(14);
+  await click("가입하기");
+  await click("보관했습니다");
+  await menu();
+  await snap(16);
+  await click("설정");
+  await snap(17);
+  await back();
+  await click("내 프로필");
+  await snap(19);
+  await click("편집");
+  await snap(15);
+  await click("저장");
+  await click("댓글");
+  await snap(20);
+  await click("후원");
+  await snap(21);
+  await click("내 순위");
+  await snap(22);
+  await back();
+  await click("로그아웃");
+  assert.equal(await page.evaluate(() => window.calls), 0);
+  await db.begin(async (s) => {
+    await s`delete from kyb.sessions where uid in(select id from kyb.users where role='owner')`;
+    await s`update kyb.users set role='member' where role='owner'`;
+    await s`update kyb.users set role='owner',nickname='김용범' where login=${name}`;
+    await s`update kyb.sharing set active=true,version=version+1`;
+    await s`update kyb.points set hidden=true`;
+  });
+  await menu();
+  await click("로그인");
+  await input("name", name);
+  await input("password", password);
+  await click("로그인");
+  await click("패스키로 계속");
+  await menu();
+  await snap(24);
+  await click("현재 위치 보고");
+  await cdp.send("Browser.setPermission", {
+    permission: { name: "geolocation" },
+    setting: "denied",
+    origin: "http://localhost:3000",
+    browserContextId: (await cdp.send("Target.getTargetInfo")).targetInfo
+      .browserContextId,
+  });
+  await click("내 위치 확인");
+  await page.getByText(/위치 권한을 확인/).waitFor();
+  await ctx.grantPermissions(["geolocation"], {
+    origin: "http://localhost:3000",
+  });
+  await click("내 위치 확인");
+  await wait("다시 확인");
+  if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY)
+    await page.locator(".preview .marker").waitFor();
+  await snap(32);
+  await page.getByRole("checkbox").check();
+  await click("위치 보고");
+  await wait("트래커");
+  await db`update kyb.points set at=at-interval '11 min',visible=visible-interval '11 min' where not hidden and visible>now()`;
+  await click("응원");
+  await click("응원 한마디 남기기");
+  await page.locator("textarea").fill("당시 위치 확인");
+  await click("응원 한마디 보내기");
+  await click("당시 위치");
+  await page.locator(".pinpop").waitFor();
+  await snap(10);
+  await page.locator(".pinpop").click();
+  await wait("현재 위치로");
+  await page.waitForTimeout(900);
+  if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY)
+    await page.locator(".map .past").waitFor();
+  await snap(11);
+  await click("현재 위치로");
+  await menu();
+  for (const [s, n] of [
+    ["방문 통계", 33],
+    ["접속 기록", 34],
+    ["받은 건의", 35],
+  ]) {
+    await click(s);
+    await snap(n);
+    if (n === 35) {
+      await page.getByText("테스트입니다", { exact: true }).first().click();
+      await snap(36);
+      await click("확인 완료");
+    }
+    await back();
+  }
+  await click("새 게시물");
+  await page.locator("input[type=file]").setInputFiles("kyb.png");
+  await page.locator("textarea").fill("여정 기록");
+  await snap(7);
+  await click("게시하기");
+  await wait("여정 기록");
+  await snap(2);
+  await click("격자");
+  await snap(5);
+  await page.locator(".gallery button").first().click();
+  await click("댓글 0개 모두 보기");
+  await snap(6);
+  await back();
+  await back();
+  await click("후원");
+  await snap(3);
+  await click("후원글");
+  await snap(12);
+  await menu();
+  await click("후원 관리");
+  await snap(28);
+  await click("계좌와 후원 내역");
+  await snap(30);
+  await click("직접 추가");
+  await snap(31);
+  await back();
+  await back();
+  await back();
+  await back();
+  if (await btn("순위").count()) await click("순위");
+  await click("후원 등록하기");
+  await input("sender", "테스트 후원자");
+  await input("amount", "30000");
+  await page.getByRole("checkbox").check();
+  await snap(25);
+  await click("후원 등록");
+  await wait("검토 대기");
+  await snap(26);
+  await back();
+  await menu();
+  await click("후원 관리");
+  await page.locator("button.line").first().click();
+  await snap(29);
+  page.once("dialog", (d) => d.accept("입금자명 확인"));
+  await click("수정 요청");
+  await back();
+  await back();
+  await click("내 후원");
+  await page.getByText("입금자명 확인").click();
+  await snap(27);
+  await click("수정 후 다시 요청");
+  await input("sender", "테스트");
+  await page.getByRole("checkbox").check();
+  await click("후원 등록");
+  await wait("검토 대기");
+  await back();
+  await menu();
+  await click("후원 관리");
+  await page.locator("button.line").first().click();
+  await input("ref", crypto.randomUUID());
+  await page.getByRole("checkbox").check();
+  await click("승인");
+  await back();
+  await back();
+  await click("내 후원");
+  await click("후원글 쓰기");
+  await snap(23);
+  await page.locator("textarea").fill("동해까지 힘내세요");
+  await page.getByRole("switch").click();
+  await click("저장");
+  await page.setViewportSize({ width: 320, height: 680 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await back();
+  for (const t of ["응원", "후원", "게시물", "트래커"]) {
+    await click(t);
+    await snap("small-" + t);
+  }
+  assert.deepEqual(errors, []);
+  console.log("OK");
+} catch (e) {
+  console.error(e.message.slice(0, 450), errors);
+  console.log(
+    (await page.locator("main").innerText())
+      .replaceAll(password, "")
+      .slice(0, 300),
+  );
+  process.exitCode = 1;
+} finally {
+  await db.end();
+  await browser.close();
+}

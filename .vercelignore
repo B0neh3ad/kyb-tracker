@@ -1,0 +1,7 @@
+.local
+.env*
+design
+tests
+scripts
+kyb.png
+로고.*
