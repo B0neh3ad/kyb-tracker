@@ -208,7 +208,7 @@ try {
   for (const [idx, icon] of [
     "map",
     "images",
-    "banknote",
+    "won",
     "message-circle",
     "circle-user-round",
   ].entries())

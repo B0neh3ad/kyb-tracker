@@ -5,7 +5,7 @@ import {
   CircleUserRound,
   Map,
   Images,
-  Banknote,
+  createLucideIcon,
   MessageCircle,
   Grid3x3,
   Rows2,
@@ -20,7 +20,11 @@ import { Account } from "./account";
 import { Social } from "./social";
 import { Support } from "./support";
 import { Operations } from "./operations";
-const icons = [Map, Images, Banknote, MessageCircle, CircleUserRound];
+const Won = createLucideIcon("Won", [
+  ["path", { d: "M3 4l5 16 4-16 4 16 5-16", key: "w" }],
+  ["path", { d: "M2 10h8.5m3 0H22M2 14h7.5m5 0H22", key: "bars" }],
+]);
+const icons = [Map, Images, Won, MessageCircle, CircleUserRound];
 const first = { page: tabs[0], arg: {} as Data };
 export default function Page() {
   useKeyboard();
