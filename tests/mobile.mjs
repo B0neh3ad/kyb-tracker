@@ -63,6 +63,40 @@ const snap = async (n) => {
   await page.screenshot({ path: ".local/screen-" + n + ".png" });
   console.log("screen", n);
 };
+// Simulate Safari keeping the layout viewport tall while the keyboard is visible.
+async function keyboard(target, submit) {
+  await target.focus();
+  await page.evaluate(() => {
+    Object.defineProperties(visualViewport, {
+      height: { configurable: true, value: 310 },
+      offsetTop: { configurable: true, value: 48 },
+    });
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  await page.waitForFunction(() =>
+    document.documentElement.hasAttribute("data-keyboard"),
+  );
+  const fits = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 48 && r.bottom <= 358;
+  };
+  assert(await target.evaluate(fits), "keyboard covers input for " + submit);
+  await target.evaluate((el) => {
+    const panel = el.closest(".sheet, .scroll");
+    panel.scrollTop = panel.scrollHeight;
+    visualViewport.dispatchEvent(new Event("scroll"));
+  });
+  await page.waitForTimeout(60);
+  assert(await btn(submit).evaluate(fits), "can't reach " + submit);
+  await page.evaluate(() => {
+    delete visualViewport.height;
+    delete visualViewport.offsetTop;
+    visualViewport.dispatchEvent(new Event("resize"));
+  });
+  await page.waitForFunction(
+    () => !document.documentElement.hasAttribute("data-keyboard"),
+  );
+}
 const name = crypto.randomUUID().slice(0, 12),
   email = name + "@example.test",
   password = "7";
@@ -76,10 +110,16 @@ try {
   await snap(1);
   await click("응원");
   await snap(4);
+  const order = page.getByLabel("응원 정렬");
+  assert.equal(await order.inputValue(), "latest");
+  await order.selectOption("popular");
+  assert.equal(await order.inputValue(), "popular");
+  await order.selectOption("latest");
   await click("응원 한마디 남기기");
   await page.getByPlaceholder("이름").fill("손님");
   await page.locator("textarea").fill("힘내세요");
   await snap(8);
+  await keyboard(page.locator(".sheet textarea"), "응원 한마디 보내기");
   await click("응원 한마디 보내기");
   await wait("힘내세요");
   await click("댓글 달기");
@@ -89,15 +129,29 @@ try {
   await click("건의사항");
   await page.locator("textarea").fill("테스트입니다");
   await snap(18);
+  await keyboard(page.locator("textarea"), "보내기");
   await click("보내기");
   await click("로그인");
   await snap(13);
+  assert.doesNotMatch(await page.locator("form").innerText(), /14일|기존 회원/);
+  for (const width of [320, 360, 375, 390, 430, 460]) {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+    const signup = await btn("회원가입").boundingBox();
+    const guest = await btn("비회원으로 계속").boundingBox();
+    assert.equal(signup.y, guest.y);
+    assert.equal(signup.width, guest.width);
+    assert(guest.x > signup.x + signup.width);
+    assert(guest.y + guest.height <= page.viewportSize().height);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await keyboard(page.locator('input[name="password"]'), "로그인");
   await click("회원가입");
   await input("nickname", name);
   await input("email", email);
   await input("password", "1");
   await input("confirm", "1");
   await snap(14);
+  await keyboard(page.locator('input[name="confirm"]'), "가입하기");
   await click("가입하기");
   await wait("트래커");
   await menu();
@@ -130,6 +184,7 @@ try {
   await snap(19);
   await click("편집");
   await snap(15);
+  await keyboard(page.locator('input[maxlength="60"]'), "저장");
   await click("저장");
   await click("댓글");
   await snap(20);
@@ -228,6 +283,7 @@ try {
   await page.locator("input[type=file]").setInputFiles("kyb.png");
   await page.locator("textarea").fill("여정 기록");
   await snap(7);
+  await keyboard(page.locator("textarea"), "게시하기");
   await click("게시하기");
   await wait("여정 기록");
   await snap(2);
@@ -249,6 +305,7 @@ try {
   await snap(30);
   await click("직접 추가");
   await snap(31);
+  await keyboard(page.locator('input[name="amount"]'), "입금 기록");
   await back();
   await back();
   await back();
@@ -259,6 +316,7 @@ try {
   await input("amount", "30000");
   await page.getByRole("checkbox").check();
   await snap(25);
+  await keyboard(page.locator('input[name="sender"]'), "후원 등록");
   await click("후원 등록");
   await wait("검토 대기");
   await snap(26);

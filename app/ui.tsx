@@ -2,6 +2,7 @@
 import {
   createContext,
   useContext,
+  useId,
   useState,
   useEffect,
   ReactNode,
@@ -101,7 +102,7 @@ export function Avatar({ u, size = 38 }: { u: any; size?: number }) {
 }
 export function Name({ u }: { u: any }) {
   return (
-    <b className="row min-w-0">
+    <b className="row gap-1 min-w-0">
       <span className="truncate">{u?.nickname || "비회원"}</span>
       {(u?.role === "owner" || u?.verified) && (
         <BadgeCheck size={18} color="white" fill="#107854" aria-label="본인" />
@@ -164,6 +165,8 @@ export function Choice({
       {options.map((s) => (
         <button
           key={s}
+          type="button"
+          aria-pressed={s === value}
           className={s === value ? "active" : ""}
           onClick={() => set(s)}
         >
@@ -184,7 +187,8 @@ export function Switch({
 }) {
   return (
     <button
-      className="row w-full justify-between font-semibold"
+      type="button"
+      className="row w-full min-h-11 justify-between font-semibold"
       role="switch"
       aria-checked={value}
       onClick={() => set(!value)}
@@ -198,17 +202,28 @@ export function Password({
   label,
   name,
   fresh = false,
+  onReset,
 }: {
   label: string;
   name: string;
   fresh?: boolean;
+  onReset?: () => void;
 }) {
   const [show, set] = useState(false);
+  const id = useId();
   return (
-    <label>
-      {label}
-      <span className="relative block">
+    <div className="password-field">
+      <div className="row justify-between">
+        <label htmlFor={id}>{label}</label>
+        {onReset && (
+          <button type="button" className="reset-link" onClick={onReset}>
+            비밀번호 재설정
+          </button>
+        )}
+      </div>
+      <div className="relative mt-2">
         <input
+          id={id}
           required
           name={name}
           type={show ? "text" : "password"}
@@ -216,14 +231,14 @@ export function Password({
         />
         <button
           type="button"
-          className="absolute right-4 top-4"
-          aria-label="비밀번호 표시"
+          className="eye"
+          aria-label={show ? "비밀번호 숨기기" : "비밀번호 표시"}
           onClick={() => set(!show)}
         >
-          {show ? <Eye /> : <EyeOff />}
+          {show ? <Eye size={19} /> : <EyeOff size={19} />}
         </button>
-      </span>
-    </label>
+      </div>
+    </div>
   );
 }
 export async function photo(file: File, avatar = false) {

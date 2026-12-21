@@ -8,6 +8,7 @@ import {
   Send,
   Smile,
   ChevronRight,
+  ChevronDown,
   Share2,
   Plus,
   X,
@@ -169,7 +170,7 @@ function Entry({
       {(admin || i.mine) && (
         <button
           aria-label="글 숨김"
-          className="ml-auto"
+          className="more-action"
           onClick={() => run(remove)}
         >
           <Ellipsis size={17} />
@@ -180,13 +181,13 @@ function Entry({
   if (post)
     return (
       <article className="post">
-        <div className="row px-5 py-3">
+        <div className="row post-heading">
           <Avatar size={42} u={i} />
           <div className="min-w-0 grow">
             {head}
             {i.point && (
               <button
-                className="text-xs"
+                className="text-xs gap-1 text-emerald-700"
                 onClick={() => home("트래커", { pin: i.point })}
               >
                 <MapPin size={14} />
@@ -196,7 +197,7 @@ function Entry({
           </div>
         </div>
         <Photos item={i} />
-        <div className="px-5 pb-4">
+        <div className="post-body">
           {actions}
           <p>{i.body}</p>
           <button className="text-sm" onClick={comments}>
@@ -373,7 +374,9 @@ function Composer({
                 maxLength={20}
                 onChange={(e) => set(e.target.value)}
               />
-              <button onClick={() => go("로그인")}>로그인</button>
+              <button className="chip" onClick={() => go("로그인")}>
+                로그인
+              </button>
             </>
           )}
         </div>
@@ -578,12 +581,20 @@ export function Social() {
             </button>
           )}
           {feed && (
-            <div className="pad">
+            <div className="pad feed-heading">
               <div className="row justify-between mb-3">
                 <h2>응원</h2>
-                <button onClick={() => sort(!popular)}>
-                  {popular ? "인기순" : "최신순"}⌄
-                </button>
+                <div className="sort-order">
+                  <select
+                    aria-label="응원 정렬"
+                    value={popular ? "popular" : "latest"}
+                    onChange={(e) => sort(e.target.value === "popular")}
+                  >
+                    <option value="latest">최신순</option>
+                    <option value="popular">인기순</option>
+                  </select>
+                  <ChevronDown size={16} aria-hidden />
+                </div>
               </div>
               <Choice
                 options={["전체", "한마디", "댓글"]}

@@ -103,7 +103,7 @@ function Dashboard() {
           ))}
         <div className="row justify-between">
           {section === "순위" && (
-            <div className="row">
+            <div className="row flex-wrap">
               <h3>후원 순위</h3>
               <b className="chip peach">
                 총{" "}
@@ -116,10 +116,16 @@ function Dashboard() {
               </b>
             </div>
           )}
-          <button onClick={() => set(section === "순위" ? "후원글" : "순위")}>
-            {section === "순위" ? "후원글" : "순위"}
-            <ChevronRight size={15} />
-          </button>
+          {section === "순위" ? (
+            <button
+              className="min-h-9 gap-1 text-sm"
+              onClick={() => set("후원글")}
+            >
+              후원글 <ChevronRight size={15} />
+            </button>
+          ) : (
+            <Choice value={section} set={set} options={["순위", "후원글"]} />
+          )}
         </div>
         {section === "순위" && (
           <div>
@@ -596,9 +602,11 @@ function Bank() {
                 });
             }}
           >
-            <span className="truncate">{d.nickname || d.donor}</span>
-            <small>{d.ref}</small>
-            {money(d.amount)}
+            <span className="truncate text-left grow">
+              {d.nickname || d.donor}
+              <small className="truncate">{d.ref}</small>
+            </span>
+            <b>{money(d.amount)}</b>
           </Line>
         ))}
       </div>

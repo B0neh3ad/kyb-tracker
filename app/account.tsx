@@ -6,6 +6,7 @@ import {
 } from "@simplewebauthn/browser";
 import {
   LogOut,
+  MailPlus,
   MapPin,
   CircleUserRound,
   MessageCircle,
@@ -162,7 +163,7 @@ function Login() {
     <>
       <Top title={page} />
       <form
-        className="scroll stack pad"
+        className={login ? "scroll stack pad login-form" : "scroll stack pad"}
         onSubmit={(e) => {
           e.preventDefault();
           const data = Object.fromEntries(new FormData(e.currentTarget));
@@ -231,6 +232,7 @@ function Login() {
             name="password"
             label={reset ? "새 비밀번호" : "비밀번호"}
             fresh={signup || reset}
+            onReset={login ? () => go("비밀번호 재설정") : undefined}
           />
         )}
         {(signup || reset) && (
@@ -240,7 +242,6 @@ function Login() {
             fresh
           />
         )}
-        {login && <small>이 기기에서 14일간 로그인 상태가 유지됩니다.</small>}
         <button className={"primary " + (!login ? "mt-auto" : "")}>
           {legacy
             ? "기존 계정 확인"
@@ -258,32 +259,14 @@ function Login() {
           </button>
         )}
         {login && (
-          <>
+          <div className="login-options">
             <button type="button" onClick={() => go("회원가입")}>
               회원가입
             </button>
-            <button
-              className="text-xs"
-              type="button"
-              onClick={() => go("비밀번호 재설정")}
-            >
-              비밀번호 재설정
-            </button>
-            <button
-              className="text-xs"
-              type="button"
-              onClick={() => go("기존 회원 이메일 등록")}
-            >
-              기존 회원 이메일 등록
-            </button>
-            <button
-              className="mt-auto text-xs"
-              type="button"
-              onClick={() => home("트래커")}
-            >
+            <button type="button" onClick={() => home("트래커")}>
               비회원으로 계속
             </button>
-          </>
+          </div>
         )}
       </form>
     </>
@@ -309,10 +292,10 @@ function Edit() {
           });
         }}
       >
-        <div className="empty">
+        <div className="empty edit-avatar">
           <Avatar size={104} u={u} />
           <div className="row">
-            <label className="row cursor-pointer">
+            <label className="row cursor-pointer min-h-10">
               <Camera size={16} />
               {file ? "사진 선택됨" : "사진 변경"}
               <input
@@ -324,6 +307,8 @@ function Edit() {
             </label>
             <button
               type="button"
+              className="danger min-h-10 px-3"
+              disabled={!u.avatar && !file}
               onClick={() => {
                 set({ ...u, avatar: null });
                 choose(undefined);
@@ -366,14 +351,11 @@ function Edit() {
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="row justify-between"
-          onClick={() => set({ ...u, named: !u.named })}
-        >
-          순위에 닉네임 표시
-          <span className={"switch " + (u.named ? "on" : "")} />
-        </button>
+        <Switch
+          label="순위에 닉네임 표시"
+          value={u.named}
+          set={(named) => set({ ...u, named })}
+        />
         <button className="primary mt-auto">
           <Check />
           저장
@@ -461,7 +443,7 @@ function Member() {
   const rank = data.ranks?.[0]?.rank;
   const total = money(data.total);
   const person = (
-    <div className="row gap-3 w-full text-left">
+    <div className="row gap-3 min-w-0 grow text-left">
       <Avatar u={me} size={profile ? 80 : 64} />
       <div className="min-w-0">
         <Name u={me} />
@@ -605,6 +587,7 @@ function Member() {
               로그인
             </button>
             {line("회원가입", <CircleUserRound />)}
+            {line("기존 회원 이메일 등록", <MailPlus />)}
           </>
         )}
         {line("설정", <Settings />)}
@@ -618,7 +601,7 @@ function Member() {
         {line("건의사항", <MessageCircleHeart />)}
         {me && (
           <button
-            className="row mt-7 text-sm"
+            className="row mx-auto mt-5 min-h-11 text-sm"
             onClick={() =>
               run(async () => {
                 await api("logout");

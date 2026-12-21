@@ -1,5 +1,6 @@
 @import "tailwindcss";
 :root {
+  --gutter: 20px;
   --ink: #133c32;
   --green: #0f7852;
   --line: #dbe6df;
@@ -18,7 +19,17 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-button,
+@layer base {
+  button {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    justify-content: center;
+    color: var(--ink);
+    font-weight: 550;
+    white-space: nowrap;
+  }
+}
 .row,
 .brand,
 header,
@@ -36,11 +47,6 @@ nav,
 }
 button {
   cursor: pointer;
-  gap: 7px;
-  justify-content: center;
-  white-space: nowrap;
-  color: var(--ink);
-  font-weight: 550;
   touch-action: manipulation;
 }
 button:active {
@@ -92,6 +98,13 @@ main,
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
+.scroll,
+.sheet {
+  scroll-padding-block: 24px;
+  overscroll-behavior-y: contain;
+}
+.sheet:before,
+.sheet > *,
 .scroll > * {
   flex-shrink: 0;
 }
@@ -100,27 +113,50 @@ header {
   height: 60px;
   flex: none;
   border-bottom: 1px solid var(--line);
-  padding: 0 17px;
+  padding: 0 var(--gutter);
   color: var(--ink);
   font-size: 17px;
   font-weight: 720;
 }
 .brand {
-  gap: 5px;
+  min-height: 44px;
+  gap: 6px;
   font-weight: 760;
   font-size: 16px;
 }
+.journey-day {
+  margin-left: auto;
+  background: var(--light);
+  color: var(--green);
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 720;
+  padding: 6px 10px;
+  text-align: center;
+  line-height: 1.25;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.journey-day span {
+  display: block;
+  font-size: 11px;
+  margin-top: 2px;
+}
 .top {
-  height: 65px;
-  justify-content: space-between;
   display: grid;
-  grid-template-columns: 36px 1fr 36px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  padding-inline: max(4px, calc(var(--gutter) - 10px));
   text-align: center;
 }
 .top > button,
-.top > span > button {
+.top > span > button,
+.menu-trigger {
+  width: 44px;
   height: 44px;
-  width: 36px;
+  flex: none;
+}
+.menu-trigger {
+  margin-inline: -5px -11px;
 }
 nav {
   height: 79px;
@@ -160,27 +196,34 @@ nav .current span,
   background: var(--light);
 }
 .layout button {
-  padding: 6px 9px;
+  width: 37px;
+  height: 34px;
 }
 .selected {
   background: white;
   box-shadow: 0 1px 5px #143d3226;
   border-radius: 10px;
 }
-.row {
-  gap: 8px;
+@layer components {
+  .row {
+    gap: 8px;
+  }
 }
 .stack {
   gap: 20px;
 }
 .pad {
-  padding: 20px;
+  padding: 20px var(--gutter);
 }
 h2 {
   font-weight: 760;
   font-size: 23px;
   line-height: 1.32;
   margin-top: 6px;
+}
+.row > h2,
+.empty > h2 {
+  margin-top: 0;
 }
 h3 {
   font-size: 18px;
@@ -248,8 +291,9 @@ select {
   min-height: 52px;
   outline-color: var(--green);
 }
-label input,
-label textarea {
+label > input:not([type="checkbox"]),
+label > select,
+label > textarea {
   margin-top: 8px;
 }
 input[type="checkbox"] {
@@ -294,6 +338,86 @@ textarea {
   height: 100%;
   object-fit: cover;
 }
+.login-form .empty {
+  padding-block: clamp(8px, calc(15dvh - 86px), 52px);
+  gap: 14px;
+}
+.login-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: -8px;
+}
+.login-options button {
+  height: 50px;
+  border: 1px solid #9eb7ad;
+  border-radius: 13px;
+  font-weight: 620;
+}
+.password-field input:not([type="checkbox"]) {
+  padding-right: 50px;
+  font-weight: 550;
+}
+.eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+}
+.reset-link {
+  color: var(--green);
+  font-size: 13px;
+  min-height: 36px;
+  margin-block: -7px;
+}
+.edit-avatar {
+  padding: 12px 0 0;
+  gap: 5px;
+}
+.stack > label + small {
+  margin-top: -10px;
+}
+select {
+  cursor: pointer;
+  appearance: none;
+  padding-right: 44px;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23133c32' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 18px;
+  background-position: right 14px center;
+}
+.feed-heading.pad {
+  padding-bottom: 8px;
+}
+.sort-order {
+  position: relative;
+  margin-block: -4px;
+}
+.sort-order select {
+  background: none;
+  border: 0;
+  min-height: 44px;
+  padding: 0 23px 0 9px;
+  color: var(--ink);
+  font-weight: 550;
+  font-size: 14px;
+  border-radius: 8px;
+}
+.sort-order svg {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+@media (max-width: 360px) {
+  .login-options {
+    margin-top: -4px;
+  }
+}
 .switch {
   width: 42px;
   height: 24px;
@@ -334,6 +458,9 @@ textarea {
 .chip:not(.green, .peach),
 .chips button {
   background: var(--light);
+}
+.chips button {
+  min-height: 35px;
 }
 .chips button.active,
 .route.dark {
@@ -412,6 +539,8 @@ textarea {
 }
 .mapcard .primary {
   width: 49%;
+  flex: none;
+  padding-inline: 6px;
   font-size: 15px;
 }
 .marker {
@@ -477,10 +606,20 @@ textarea {
   cursor: progress;
 }
 @media (max-width: 360px) {
-  header {
-    gap: 6px;
-    padding: 0 10px;
+  :root {
+    --gutter: 14px;
   }
+  header {
+    gap: 8px;
+  }
+  .journey-day {
+    padding: 6px 7px;
+    font-size: 11px;
+  }
+  .menu-trigger {
+    margin-inline-start: -4px;
+  }
+
   .brand {
     font-size: 14px;
   }
@@ -488,7 +627,8 @@ textarea {
     padding: 14px;
   }
   .layout button {
-    padding: 5px;
+    width: 32px;
+    height: 32px;
   }
   .mapcard .primary {
     font-size: 13px;
@@ -508,13 +648,13 @@ textarea {
 .entry {
   display: flex;
   gap: 11px;
-  padding: 17px 0;
+  padding: 16px 0 12px;
   border-bottom: 1px solid var(--line);
-  margin: 0 20px;
+  margin: 0 var(--gutter);
   position: relative;
 }
 .actions {
-  gap: 17px;
+  gap: 16px;
   font-size: 14px;
 }
 .actions svg {
@@ -522,10 +662,30 @@ textarea {
   height: 16px;
 }
 .actions button {
-  min-height: 32px;
+  min-height: 36px;
+  gap: 6px;
 }
 .post {
   border-bottom: 1px solid var(--line);
+}
+.post-heading {
+  padding: 12px var(--gutter);
+  gap: 10px;
+}
+.post-body {
+  padding: 8px var(--gutter) 18px;
+}
+.post-body p {
+  margin: 4px 0 8px;
+}
+.post-body > button {
+  color: #546d63;
+}
+.more-action {
+  width: 36px;
+  height: 36px;
+  margin: -7px -9px -7px auto;
+  flex: none;
 }
 .post .actions svg {
   width: 22px;
@@ -664,7 +824,7 @@ textarea {
   overflow: auto;
   background: white;
   border-radius: 28px 28px 0 0;
-  padding: 14px 20px max(24px, env(safe-area-inset-bottom));
+  padding: 14px var(--gutter) max(24px, env(safe-area-inset-bottom));
 }
 .sheet:before {
   content: "";
@@ -820,4 +980,27 @@ button.record-info:disabled {
   .record-info svg {
     display: none;
   }
+}
+
+[data-keyboard] main,
+[data-keyboard] .shade {
+  position: fixed;
+  inset: var(--viewport-top) 0 auto;
+  height: var(--viewport-height);
+  margin-block: 0;
+  padding-bottom: 0;
+}
+[data-keyboard] .sheet {
+  max-height: calc(var(--viewport-height) - 8px);
+  padding-bottom: 16px;
+}
+[data-keyboard] .comment-layer.manual {
+  top: 4px;
+}
+[data-keyboard] .notice {
+  bottom: 12px;
+}
+[data-keyboard] textarea {
+  min-height: 88px;
+  max-height: calc(var(--viewport-height) * 0.45);
 }

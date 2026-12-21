@@ -10,6 +10,7 @@ import {
   Rows2,
 } from "lucide-react";
 import { App, Data, api, session, Turtle } from "./ui";
+import { useKeyboard } from "./use-keyboard";
 import { trip, tabs } from "../lib/trip";
 import { LocationHistory, RouteDemo } from "./locations";
 import { Tracker, Report } from "./map";
@@ -20,6 +21,7 @@ import { Operations } from "./operations";
 const icons = [Map, Images, HandHeart, MessageCircleHeart];
 const first = { page: tabs[0], arg: {} as Data };
 export default function Page() {
+  useKeyboard();
   const [stack, nav] = useState([first]),
     [state, set] = useState<Data>({}),
     [error, err] = useState(""),
@@ -156,14 +158,15 @@ export default function Page() {
                   <Turtle size={29} />
                   김용범 트래커
                 </button>
-                <b className="ml-auto text-xs">
+                <b className="journey-day">
                   {journey.label}
-                  {journey.ended ? " 여정 종료" : ""}
+                  {journey.ended && <span>여정 종료</span>}
                 </b>
                 {page === "게시물" && (
                   <div className="layout">
                     <button
                       aria-label="목록"
+                      aria-pressed={!arg.grid}
                       className={!arg.grid ? "selected" : ""}
                       onClick={() => home(page)}
                     >
@@ -171,6 +174,7 @@ export default function Page() {
                     </button>
                     <button
                       aria-label="격자"
+                      aria-pressed={!!arg.grid}
                       className={arg.grid ? "selected" : ""}
                       onClick={() => home(page, { grid: true })}
                     >
@@ -178,8 +182,12 @@ export default function Page() {
                     </button>
                   </div>
                 )}
-                <button aria-label="메뉴" onClick={() => go("메뉴")}>
-                  <Menu />
+                <button
+                  className="menu-trigger"
+                  aria-label="메뉴"
+                  onClick={() => go("메뉴")}
+                >
+                  <Menu size={22} />
                 </button>
               </header>
             )}
@@ -234,6 +242,7 @@ export default function Page() {
                   return (
                     (i !== 2 || state.donations) && (
                       <button
+                        aria-current={page === t ? "page" : undefined}
                         className={page === t ? "current" : ""}
                         key={t}
                         onClick={() => home(t)}
