@@ -368,6 +368,7 @@ function Edit() {
 function SettingsPage() {
   const { admin, run, toast, me, go } = useApp();
   const [reduced, set] = useState(localStorage.reduce === "1");
+  const [walking, setWalking] = useState(localStorage.kybWalk === "1");
   return (
     <>
       <Top title="설정" />
@@ -381,6 +382,20 @@ function SettingsPage() {
             document.documentElement.classList.toggle("reduce", v);
           }}
         />
+        <Switch
+          label="캐릭터 걷기"
+          value={walking}
+          set={(v) => {
+            setWalking(v);
+            localStorage.kybWalk = v ? "1" : "0";
+          }}
+        />
+        {walking && (
+          <small>
+            지도에서 캐릭터가 제자리걸음을 해요. 앱이나 기기에서 움직임 줄이기를
+            켜면 멈춰요.
+          </small>
+        )}
         {me?.role === "admin" && (
           <Line onClick={() => go("테스트 지도")}>
             <MapPin size={20} />

@@ -277,6 +277,24 @@ function DonorRank({ rank }: { rank: number | null }) {
     </span>
   );
 }
+function turtleMarker(live: boolean) {
+  if (!live || localStorage.kybWalk !== "1" || localStorage.reduce === "1")
+    return '<img src="/turtle.svg" width="58" alt="김용범"/>';
+  return `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="김용범"
+      stroke="#133d34" stroke-linejoin="round" stroke-linecap="round">
+    <use class="rear-leg" href="/turtle.svg#rear-leg"/>
+    <use class="front-leg" href="/turtle.svg#front-leg"/>
+    <g class="walker">
+      <use href="/turtle.svg#body"/>
+      <g class="stride-arm">
+        <use class="pole" href="/turtle.svg#pole"/>
+        <use href="/turtle.svg#arm"/>
+      </g>
+      <use class="head" href="/turtle.svg#head"/>
+    </g>
+  </svg>`;
+}
+
 export function MapView({
   points,
   bubbles,
@@ -322,7 +340,7 @@ export function MapView({
     [sky, toggle] = useState(false);
   const { home, now } = useApp();
   const p = points.at(-1),
-    ended = trip(now).ended;
+    { ended, open } = trip(now);
   useEffect(() => {
     if (!wide) return;
     const escape = (event: KeyboardEvent) => {
@@ -453,7 +471,7 @@ export function MapView({
           marker.className = past ? "marker past" : "marker";
           marker.innerHTML = past
             ? "<strong>댓글 당시</strong><i></i>"
-            : '<img src="/turtle.svg" width="58" alt="김용범"/><i></i>';
+            : turtleMarker(!preview && open) + "<i></i>";
           view.current.marker = marker;
           view.current.overlay = new m.CustomOverlay({
             map,
@@ -486,7 +504,7 @@ export function MapView({
       observer.disconnect();
       node.replaceChildren();
     };
-  }, [p, past, fitRoute, retry, pending]);
+  }, [p, past, fitRoute, retry, pending, preview, open]);
   function move(t: number | null) {
     cursor.current = t;
     seek(t);
@@ -540,6 +558,7 @@ export function MapView({
         "map",
         preview ? "preview" : "public-map",
         wide ? "map-wide" : "",
+        !preview && !past && !browsing && open ? "walking" : "",
       ].join(" ")}
     >
       <div ref={el} className="map-canvas absolute inset-0" hidden={!!failed} />
