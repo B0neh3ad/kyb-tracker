@@ -244,20 +244,75 @@ export function Password({
     </div>
   );
 }
-export async function photo(file: File, avatar = false) {
+// The largest published post image is 1280px. Downsample once on the
+// device, before crossing the slow uplink. Keep avatar processing unchanged.
+async function jpeg(file: File, avatar: boolean) {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(
+    1,
+    (avatar ? 1800 : 1280) / Math.max(bitmap.width, bitmap.height),
+  );
   const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width * scale;
-  canvas.height = bitmap.height * scale;
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob>((resolve, reject) =>
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  try {
+    const ctx = canvas.getContext("2d")!;
+    if (!avatar) ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  } finally {
+    bitmap.close();
+  }
+  return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(Error("사진을 확인하세요"))),
+      (b) => {
+        canvas.width = canvas.height = 0;
+        if (b) resolve(b);
+        else reject(Error("사진을 확인하세요"));
+      },
       "image/jpeg",
       0.85,
     ),
   );
-  return (await api("upload", { avatar }, blob)).id;
+}
+export async function avatarPhoto(file: File) {
+  return (await api("upload", { avatar: true }, await jpeg(file, true))).id;
+}
+
+// A slow transfer may take minutes. Time out a stalled upload or response
+// instead of interrupting an upload that's still making progress.
+export async function postPhoto(
+  file: File,
+  progress: (percent: number) => void,
+) {
+  const blob = await jpeg(file, false).catch(() => {
+    throw Error("사진을 읽을 수 없어요. 다른 사진을 선택해 주세요.");
+  });
+  return new Promise<string>((resolve, reject) => {
+    const req = new XMLHttpRequest();
+    let timeout: number;
+    const reset = () => {
+      clearTimeout(timeout);
+      timeout = window.setTimeout(() => req.abort(), 35000);
+    };
+    const failed = () => reject(Error("연결을 확인하고 다시 시도해 주세요."));
+    req.open("POST", "/api");
+    req.setRequestHeader("x-csrf", csrf);
+    req.setRequestHeader("Content-Type", "image/jpeg");
+    req.responseType = "json";
+    req.upload.onprogress = (e) => {
+      reset();
+      if (e.lengthComputable && e.total)
+        progress(Math.floor((100 * e.loaded) / e.total));
+    };
+    req.upload.onload = reset;
+    req.onloadend = () => clearTimeout(timeout);
+    req.onerror = req.onabort = failed;
+    req.onload = () => {
+      if (req.status === 200 && req.response?.id) resolve(req.response.id);
+      else if (req.response?.error) reject(Error(req.response.error));
+      else failed();
+    };
+    req.send(blob);
+    reset();
+  });
 }

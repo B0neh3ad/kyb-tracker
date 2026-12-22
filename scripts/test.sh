@@ -16,4 +16,5 @@ if node --env-file-if-exists=.env.local -e 'process.exit(process.env.NEXT_PUBLIC
   node tests/test-map.mjs
 fi
 node tests/guest-donation.mjs
+node tests/posting.mjs
 node scripts/gallery.mjs

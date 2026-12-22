@@ -31,7 +31,7 @@ import {
   Turtle,
   Switch,
   useData,
-  photo,
+  postPhoto,
 } from "./ui";
 import { stamp, day } from "../lib/trip";
 import { useTrack } from "./map";
@@ -592,8 +592,56 @@ function Writer({ thanks }: { thanks: boolean }) {
     [body, text] = useState(arg.body || ""),
     [files, set] = useState<File[]>([]),
     [enabled, toggle] = useState(thanks ? !!arg.published : true);
-  const { points } = useTrack(),
+  const { points } = useTrack("latest"),
     p = points.at(-1);
+  // A File keeps its identity when a sibling is deleted or added. Never
+  // associate a previous upload with a new selection at the same index.
+  const uploaded = useRef(new WeakMap<File, string>());
+  const attempt = useRef<{ payload: string; id: string } | null>(null);
+  const [status, setStatus] = useState("");
+  const [issue, setIssue] = useState("");
+  async function publish() {
+    setIssue("");
+    const photos: string[] = [];
+    try {
+      for (const file of files) {
+        let id = uploaded.current.get(file);
+        if (!id) {
+          const label = `사진 ${photos.length + 1}/${files.length}`;
+          setStatus(label + " 준비 중");
+          id = await postPhoto(file, (percent) =>
+            setStatus(
+              label + (percent === 100 ? " 저장 중" : ` · ${percent}%`),
+            ),
+          );
+          uploaded.current.set(file, id);
+        }
+        photos.push(id);
+      }
+      setStatus("게시 중…");
+      const post = { kind: "post", body, photos, noPin: !enabled };
+      // If the response is lost after commit, replay the same request ID.
+      const payload = JSON.stringify(post);
+      if (attempt.current?.payload !== payload)
+        attempt.current = { payload, id: crypto.randomUUID() };
+      await api("write", { ...post, postId: attempt.current.id });
+      home("게시물");
+      toast("저장했습니다");
+    } catch (e) {
+      const message =
+        e instanceof Error && /[가-힣]/.test(e.message)
+          ? e.message
+          : "연결을 확인하고 다시 시도해 주세요.";
+      setIssue(
+        message +
+          (photos.length
+            ? ` 완료한 사진 ${photos.length}장은 다시 보내지 않아요.`
+            : ""),
+      );
+    } finally {
+      setStatus("");
+    }
+  }
   return (
     <>
       <Top title={thanks ? "후원글 쓰기" : "새 게시물"} close />
@@ -613,7 +661,10 @@ function Writer({ thanks }: { thanks: boolean }) {
                   className="pick"
                   key={i}
                   aria-label="사진 삭제"
-                  onClick={() => set(files.filter((_, j) => j !== i))}
+                  onClick={() => {
+                    set(files.filter((_, j) => j !== i));
+                    setIssue("");
+                  }}
                 >
                   <Preview file={f} />
                   <span>{i + 1}</span>
@@ -627,14 +678,16 @@ function Writer({ thanks }: { thanks: boolean }) {
                     type="file"
                     accept="image/*"
                     multiple
-                    onChange={(e) =>
+                    onChange={(e) => {
                       set(
                         [...files, ...Array.from(e.target.files || [])].slice(
                           0,
                           6,
                         ),
-                      )
-                    }
+                      );
+                      e.target.value = "";
+                      setIssue("");
+                    }}
                   />
                 </label>
               )}
@@ -645,6 +698,7 @@ function Writer({ thanks }: { thanks: boolean }) {
           {thanks ? "후원글" : "내용"}
           <textarea
             value={body}
+            readOnly={!!status}
             onChange={(e) => text(e.target.value)}
             maxLength={thanks ? 140 : 3000}
           />
@@ -661,29 +715,26 @@ function Writer({ thanks }: { thanks: boolean }) {
             용범이 위치　{stamp(p.at)}
           </div>
         )}
+        {issue && <small role="alert">{issue}</small>}
         <button
-          disabled={!body.trim()}
+          disabled={!body.trim() || !!status}
           className="primary mt-auto"
           onClick={() =>
             run(async () => {
-              const photos = [];
-              for (const f of files) photos.push(await photo(f));
+              if (!thanks) return publish();
               await api("write", {
-                kind: thanks ? "thanks" : "post",
+                kind: "thanks",
                 id: arg.id,
                 body,
-                photos,
-                noPin: !enabled,
                 published: enabled,
               });
-              if (thanks) back();
-              else home("게시물");
+              back();
               toast("저장했습니다");
             })
           }
         >
           <Upload />
-          {thanks ? "저장" : "게시하기"}
+          {thanks ? "저장" : status || (issue ? "다시 게시하기" : "게시하기")}
         </button>
       </div>
     </>

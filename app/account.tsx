@@ -34,7 +34,7 @@ import {
   api,
   useApp,
   useData,
-  photo,
+  avatarPhoto,
   money,
   Data,
 } from "./ui";
@@ -285,7 +285,7 @@ function Edit() {
         onSubmit={(e) => {
           e.preventDefault();
           run(async () => {
-            const avatar = file ? await photo(file, true) : u.avatar;
+            const avatar = file ? await avatarPhoto(file) : u.avatar;
             await api("profile", { ...u, avatar });
             await refresh();
             back();
