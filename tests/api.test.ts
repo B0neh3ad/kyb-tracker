@@ -496,7 +496,13 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     "body",
     "id",
     "point",
+    "post",
   ]);
+  assert.equal(firstNote.notes[0].post, note.id);
+  const [linked] = (await guest.send("entry", { id: note.id })).items;
+  assert.equal(linked.kind, "post");
+  assert.equal(linked.body, note.body);
+  assert.equal(linked.point, posted.point);
   const another = {
     ...note,
     id: uuid(),
@@ -512,6 +518,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert.equal(fresh.notes.length, 2);
   assert.equal(fresh.notes[0].point, posted.point);
   await owner.send("deleteNote", { id: another.id });
+  assert.equal((await guest.send("entry", { id: another.id })).items.length, 0);
   assert.equal((await readNotes()).points.length, 1);
   await new Promise((resolve) => setTimeout(resolve, 10));
   const moved = await owner.send("pointNote", {

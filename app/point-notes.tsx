@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ChevronRight,
   MessageCircle,
   MessageCirclePlus,
   Send,
@@ -72,7 +73,7 @@ export function PointNotes({
   test?: TestNotes;
   canWrite: boolean;
 }) {
-  const { owner, me, toast, run } = useApp();
+  const { owner, me, toast, run, go } = useApp();
   const [draft, setDraft] = useState("");
   const [composing, write] = useState(false);
   const [selected, select] = useState("");
@@ -127,7 +128,7 @@ export function PointNotes({
       setDraft("");
       write(false);
       sync();
-      toast("현재 위치에 한마디를 남겼어요");
+      toast("지도와 게시물에 한마디를 올렸어요");
     } catch (e) {
       fail(
         e instanceof Error && /[가-힣]/.test(e.message)
@@ -211,7 +212,7 @@ export function PointNotes({
                 ? "마지막 테스트 위치에만 저장돼요."
                 : sending
                   ? "위치를 확인하고 있어요…"
-                  : "보내면 현재 위치(약 100m 단위)와 글이 바로 공개돼요.")}
+                  : "현재 위치(약 100m 단위)와 글이 지도와 게시물에 바로 공개돼요.")}
           </small>
         </form>
       )}
@@ -233,13 +234,25 @@ export function PointNotes({
                 <p>{n.body}</p>
                 <div className="row">
                   <small>{stamp(n.at)}</small>
+                  {!test && n.post && (
+                    <button
+                      className="text-sm gap-1 text-emerald-700"
+                      onClick={() => go("글 보기", { id: n.post })}
+                    >
+                      게시물 보기 <ChevronRight size={15} />
+                    </button>
+                  )}
                   {(owner || test) && (
                     <button
                       className="danger ml-auto"
                       aria-label="한마디 삭제"
                       onClick={() => {
                         if (
-                          confirm("이 한마디만 삭제할까요? 위치 기록은 남아요.")
+                          confirm(
+                            n.post
+                              ? "한마디를 삭제하면 연결된 게시물도 숨겨져요. 위치 기록은 남습니다. 삭제할까요?"
+                              : "이 한마디만 삭제할까요? 위치 기록은 남아요.",
+                          )
                         )
                           run(async () => {
                             if (test) test.deleteNote(n.id);

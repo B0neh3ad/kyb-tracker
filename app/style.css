@@ -1467,7 +1467,11 @@ button.record-info:disabled {
 .public-map {
   --chat-bottom: 30px;
   --chat-space: 0px;
-  --map-shift: clamp(0px, 550px + var(--chat-space) * 2 - 100%, 34%);
+  --map-shift: clamp(
+    0px,
+    550px + var(--chat-space) * 2 - 100%,
+    min(34%, 100% - 468px)
+  );
   overflow: hidden;
 }
 .public-map.map-wide {
@@ -1750,59 +1754,70 @@ button.record-info:disabled {
   bottom: 9px;
   left: 0;
   transform: translateX(-50%);
-  background: #ffdf8c;
-  color: #4b3309;
-  min-width: 30px;
-  height: 29px;
-  padding: 0 7px;
-  gap: 4px;
+  background: white;
+  color: var(--ink);
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  gap: 5px;
   font:
     700 12px/1.4 "Pretendard Variable",
     sans-serif;
-  border-radius: 13px;
-  box-shadow: 0 2px 8px #15382f33;
+  border-radius: 15px;
+  filter: drop-shadow(0 2px 3px #102a2340) drop-shadow(0 4px 10px #102a2326);
 }
 .note-pin::after {
   content: "";
   position: absolute;
   top: calc(100% - 1px);
-  left: calc(50% - 5px);
-  border: 5px solid transparent;
-  border-top-color: #ffdf8c;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: white;
 }
 .current-note {
-  bottom: 78px;
-  padding: 7px 12px;
+  bottom: 87px;
+  padding: 10px 16px;
   height: auto;
-  max-width: min(205px, 100vw - 138px);
+  max-width: min(264px, 100vw - 136px);
   width: max-content;
-  font-size: 14px;
-  border-radius: 16px;
+  font-size: 16px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  border-radius: 20px;
+}
+.current-note::after {
+  border-width: 10px 9px 0;
 }
 .current-note span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .current-note b {
   border-radius: 10px;
-  background: #fff7dc;
-  padding: 0 5px;
-  font-size: 11px;
+  background: #e1f4e7;
+  color: var(--green);
+  padding: 1px 6px;
+  font-size: 12px;
 }
-@media (max-height: 690px) {
+@media (max-height: 720px) {
   .current-note {
-    bottom: 32px;
-    left: 28px;
-    transform: none;
-    max-width: calc(50vw - 94px);
-    padding-inline: 7px;
+    bottom: 82px;
+    padding: 8px 12px;
+    font-size: 15px;
   }
-  .current-note::after {
-    left: -7px;
-    top: calc(50% - 5px);
-    border: 5px solid transparent;
-    border-right-color: #ffdf8c;
+  .current-note span {
+    -webkit-line-clamp: 2;
+  }
+}
+@media (max-height: 570px) {
+  .current-note span {
+    -webkit-line-clamp: 1;
   }
 }
 [data-keyboard] .note-panel {

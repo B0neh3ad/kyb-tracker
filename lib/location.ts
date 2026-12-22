@@ -176,9 +176,11 @@ async function insertWalk(
 export async function pointNotes({ tx }: Context) {
   return rows(
     tx,
-    sql`select n.id,n.point,n.body,n.at
+    sql`select n.id,n.point,n.body,n.at,e.id as post
     from kyb.point_notes n join kyb.points p on p.id=n.point
+    left join kyb.entries e on e.id=n.id and e.kind='post' and e.uid=p.uid and e.point=p.id
     where not p.hidden and p.visible<=now()
+    and (e.id is null or (e.published and not e.hidden))
     order by n.at desc,n.id desc`,
   );
 }
@@ -239,6 +241,9 @@ export async function location(c: Context, a: string, b: any) {
       ),
       "이미 삭제했거나 찾을 수 없는 한마디입니다",
       404,
+    );
+    await tx.execute(
+      sql`update kyb.entries set hidden=true where id=${id} and kind='post' and uid=${c.me!.id}`,
     );
     return audit(c, a, id);
   }
@@ -364,8 +369,14 @@ export async function location(c: Context, a: string, b: any) {
   } else if (await one(tx, sql`select id from kyb.points where id=${id}`))
     return;
   const addNote = async (point: string) => {
+    // Use one ID and timestamp for the bubble and the corresponding feed post.
     await tx.execute(
-      sql`insert into kyb.point_notes(id,point,body) values(${requestId},${point},${text})`,
+      sql`with note as (
+        insert into kyb.point_notes(id,point,body) values(${requestId},${point},${text})
+        returning id,point,body,at
+      )
+      insert into kyb.entries(id,kind,uid,point,body,at)
+      select id,'post',${c.me!.id},point,body,at from note`,
     );
     await audit(c, "pointNote", requestId);
   };
