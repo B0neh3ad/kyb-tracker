@@ -1476,7 +1476,8 @@ button.record-info:disabled {
 .public-map:has(.auto-share) {
   --chat-space: 54px;
 }
-.public-map:has(.recent-donor) .map-canvas {
+/* Keep the Kakao viewport stable while chat rows mount and unmount. */
+.public-map:has(.chat-toggle) .map-canvas {
   top: calc(-1 * var(--map-shift));
 }
 .recent-donor {

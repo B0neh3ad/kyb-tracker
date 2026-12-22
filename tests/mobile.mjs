@@ -825,9 +825,13 @@ try {
         0,
       );
       assert.equal(await page.locator(".marker .donation-bubble").count(), 0);
+      const canvas = page.locator(".map-canvas");
+      const beforeToggle = await canvas.boundingBox();
       await click("후원 응원 접기");
       assert.equal(await page.locator(".recent-donor").count(), 0);
+      assert.deepEqual(await canvas.boundingBox(), beforeToggle);
       await click("후원 응원 펼치기");
+      assert.deepEqual(await canvas.boundingBox(), beforeToggle);
     }
     await snap("small-" + t);
   }
