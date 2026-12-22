@@ -25,7 +25,7 @@ import { requestLink, resetPassword, updateEmail } from "../../lib/reset";
 import { requireSender } from "../../lib/mail";
 import { location } from "../../lib/location";
 import { content } from "../../lib/content";
-import { donation } from "../../lib/donation";
+import { donation, mapDonations } from "../../lib/donation";
 import { operations } from "../../lib/operations";
 import { upload } from "../../lib/media";
 const secure =
@@ -209,8 +209,17 @@ export async function POST(req: NextRequest) {
           "hide",
           "report",
         ].includes(a)
-      )
-        return location(c, a, b);
+      ) {
+        const result = await location(c, a, b);
+        if (
+          a === "track" &&
+          b.bubbles === true &&
+          !b.pin &&
+          process.env.DONATIONS === "1"
+        )
+          return { ...result, bubbles: await mapDonations(c) };
+        return result;
+      }
       if (a === "upload") return upload(c, b);
       if (["feed", "entry", "write", "like", "remove"].includes(a))
         return content(c, a, b);

@@ -759,6 +759,7 @@ try {
   await click("후원 등록하기");
   await input("sender", "테스트 후원자");
   await input("amount", "30000");
+  await input("map_message", "한 걸음씩 강릉까지! 🐢");
   await page.getByRole("checkbox").check();
   await snap(25);
   await keyboard(page.locator('input[name="sender"]'), "후원 등록");
@@ -786,8 +787,8 @@ try {
   await menu();
   await click("후원 관리");
   await page.locator("button.line").first().click();
-  await input("ref", crypto.randomUUID());
-  await page.getByRole("checkbox").check();
+  await wait("한 걸음씩 강릉까지! 🐢");
+  assert.equal(await page.locator('input[name="ref"]').count(), 0);
   await click("승인");
   await back();
   await back();
@@ -803,6 +804,14 @@ try {
   await back();
   for (const t of ["응원", "후원", "게시물", "트래커"]) {
     await click(t);
+    if (t === "트래커") {
+      await page
+        .locator(".donation-bubble")
+        .getByText("한 걸음씩 강릉까지! 🐢")
+        .waitFor();
+      await click("후원 응원 접기");
+      await click("후원 응원 펼치기");
+    }
     await snap("small-" + t);
   }
   await page.setViewportSize({ width: 390, height: 844 });

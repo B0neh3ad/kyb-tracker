@@ -5,6 +5,19 @@ import { alias } from "./auth";
 const field = z.string().trim().min(1).max(40);
 const amount = z.int().positive().max(999999999);
 const mode = z.enum(["named", "anonymous", "private"]);
+// Return only the fields the donor agreed to publish on the live map.
+export async function mapDonations({ tx }: Context) {
+  return rows(
+    tx,
+    sql`select r.map_message as message,
+    case when r.mode='named' then coalesce(u.nickname,r.guest_name,'익명') else '익명' end nickname,
+    case when r.mode!='private' then r.amount end amount
+    from kyb.requests r join kyb.deposits d on d.request=r.id
+    left join kyb.users u on r.uid=u.id
+    where r.status='approved' and d.cancelled is null and r.map_message is not null
+    order by r.updated desc, r.id desc limit 20`,
+  );
+}
 export async function donation(c: Context, a: string, b: any) {
   const { me, admin, tx } = c;
   const uid = me?.id || null;
@@ -28,7 +41,7 @@ export async function donation(c: Context, a: string, b: any) {
     return {
       items: await rows(
         tx,
-        sql`select id,amount,mode,guest_name,at,status,reason,version,account from kyb.requests where ${ownRequest} and status!='cancelled' order by at desc`,
+        sql`select id,amount,mode,guest_name,map_message,at,status,reason,version,account from kyb.requests where ${ownRequest} and status!='cancelled' order by at desc`,
       ),
     };
   }
@@ -37,7 +50,7 @@ export async function donation(c: Context, a: string, b: any) {
     return {
       items: await rows(
         tx,
-        sql`select r.id,r.amount,r.mode,r.at,r.status,r.reason,r.version,r.account,d.id deposit,e.body,e.published from kyb.requests r left join kyb.deposits d on d.request=r.id and d.cancelled is null left join kyb.entries e on e.deposit=d.id and not e.hidden where r.uid=${uid} and r.status!='cancelled' order by r.at desc`,
+        sql`select r.id,r.amount,r.mode,r.map_message,r.at,r.status,r.reason,r.version,r.account,d.id deposit,e.body,e.published from kyb.requests r left join kyb.deposits d on d.request=r.id and d.cancelled is null left join kyb.entries e on e.deposit=d.id and not e.hidden where r.uid=${uid} and r.status!='cancelled' order by r.at desc`,
       ),
       ranks: await rows(
         tx,
@@ -58,7 +71,7 @@ export async function donation(c: Context, a: string, b: any) {
     const items = await rows(
       tx,
       a === "reviews"
-        ? sql`select r.id,r.uid,r.account,r.sender,r.amount,r.mode,r.guest_name,r.status,r.reason,r.at,r.version,u.nickname,u.avatar,u.color from kyb.requests r left join kyb.users u on r.uid=u.id where status!='cancelled' order by r.updated desc`
+        ? sql`select r.id,r.uid,r.account,r.sender,r.amount,r.mode,r.guest_name,r.map_message,r.status,r.reason,r.at,r.version,u.nickname,u.avatar,u.color from kyb.requests r left join kyb.users u on r.uid=u.id where status!='cancelled' order by r.updated desc`
         : sql`select d.*,u.nickname from kyb.deposits d left join kyb.users u on d.uid=u.id where cancelled is null order by d.at desc`,
     );
     return { items: items.map((i) => ({ ...i, sender: open(i.sender) })) };
@@ -94,6 +107,8 @@ export async function donation(c: Context, a: string, b: any) {
     const v = amount.parse(b.amount),
       m = mode.parse(b.mode),
       sender = seal(field.parse(b.sender));
+    const message =
+      z.string().trim().max(60).optional().parse(b.map_message) || null;
     const guestName =
       guest && m === "named"
         ? z.string().trim().min(1).max(20).parse(b.guest_name)
@@ -102,7 +117,7 @@ export async function donation(c: Context, a: string, b: any) {
       check(
         await one(
           tx,
-          sql`update kyb.requests set sender=${sender},guest_name=${guestName},mode=${m},amount=${v},status='pending',reason=null,updated=now(),version=version+1 where id=${id} and ${ownRequest} and status in ('pending','revise') and version=${b.version} returning id`,
+          sql`update kyb.requests set sender=${sender},map_message=${message},guest_name=${guestName},mode=${m},amount=${v},status='pending',reason=null,updated=now(),version=version+1 where id=${id} and ${ownRequest} and status in ('pending','revise') and version=${b.version} returning id`,
         ),
       );
     } else {
@@ -113,7 +128,7 @@ export async function donation(c: Context, a: string, b: any) {
         ),
       );
       await tx.execute(
-        sql`insert into kyb.requests(id,uid,guest,guest_name,account,sender,amount,mode) values(${id},${uid},${guest},${guestName},${b.account},${sender},${v},${m})`,
+        sql`insert into kyb.requests(id,uid,guest,guest_name,map_message,account,sender,amount,mode) values(${id},${uid},${guest},${guestName},${message},${b.account},${sender},${v},${m})`,
       );
     }
     return audit(c, a, id);
@@ -144,7 +159,7 @@ export async function donation(c: Context, a: string, b: any) {
     if (a === "manual") {
       check(b.consent === true);
       await tx.execute(
-        sql`insert into kyb.deposits(id,account,donor,sender,amount,mode,ref) values(${id},${z.uuid().parse(b.account)},${alias(b.donor)},${seal(field.parse(b.sender))},${amount.parse(b.amount)},${mode.parse(b.mode)},${field.parse(b.ref)})`,
+        sql`insert into kyb.deposits(id,account,donor,sender,amount,mode,ref) values(${id},${z.uuid().parse(b.account)},${alias(b.donor)},${seal(field.parse(b.sender))},${amount.parse(b.amount)},${mode.parse(b.mode)},${b.ref ? field.parse(b.ref) : crypto.randomUUID()})`,
       );
     } else {
       check(a === "approve");
@@ -162,7 +177,7 @@ export async function donation(c: Context, a: string, b: any) {
         );
       } else {
         await tx.execute(
-          sql`insert into kyb.deposits(id,request,account,uid,donor,sender,amount,mode,ref) values(gen_random_uuid(),${id},${r.account},${r.uid},${r.guest_name},${r.sender},${r.amount},${r.mode},${field.parse(b.ref)})`,
+          sql`insert into kyb.deposits(id,request,account,uid,donor,sender,amount,mode,ref) values(gen_random_uuid(),${id},${r.account},${r.uid},${r.guest_name},${r.sender},${r.amount},${r.mode},${b.ref ? field.parse(b.ref) : crypto.randomUUID()})`,
         );
       }
       await tx.execute(

@@ -236,6 +236,7 @@ export function Mine({ data, rank }: { data: Data; rank: boolean }) {
           <small>
             {stamp(i.at)}　{modes[i.mode]}
           </small>
+          {i.map_message && <p className="donation-note">{i.map_message}</p>}
           {i.deposit ? (
             <button
               className="mt-3"
@@ -328,26 +329,27 @@ function RequestForm({ manual }: { manual: boolean }) {
                 후원자명
                 <input required name="donor" maxLength={100} />
               </label>
-              <label>
-                후원 신청 연결
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const item = pending.find(
-                      (r: Data) => r.id === e.target.value,
-                    );
-                    if (item) go("후원 검토", item);
-                  }}
-                >
-                  <option value="">확인 요청 선택</option>
-                  {pending?.map((r: Data) => (
-                    <option key={r.id} value={r.id}>
-                      {r.sender}　{money(r.amount)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <Reference />
+              {!!pending?.length && (
+                <label>
+                  후원 신청 연결
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const item = pending.find(
+                        (r: Data) => r.id === e.target.value,
+                      );
+                      if (item) go("후원 검토", item);
+                    }}
+                  >
+                    <option value="">확인 요청 선택</option>
+                    {pending?.map((r: Data) => (
+                      <option key={r.id} value={r.id}>
+                        {r.sender}　{money(r.amount)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </>
           ) : (
             <div className="box green">
@@ -399,6 +401,27 @@ function RequestForm({ manual }: { manual: boolean }) {
               />
             </label>
           )}
+          {!manual && (
+            <label>
+              지도에 띄울 응원 한마디{" "}
+              <span className="font-normal text-gray-500">(선택)</span>
+              <input
+                name="map_message"
+                defaultValue={arg.map_message || ""}
+                maxLength={60}
+                placeholder="강릉까지 힘내세요! 🐢"
+              />
+              <small className="mt-2">
+                입금 확인 후 지도에{" "}
+                {mode === "named"
+                  ? "닉네임과 금액을 함께"
+                  : mode === "anonymous"
+                    ? "익명으로 금액과 함께"
+                    : "이름과 금액 없이"}{" "}
+                표시해요. 비워두면 말풍선이 뜨지 않아요.
+              </small>
+            </label>
+          )}
           <small className="row">
             <Lock size={15} />
             입금자명은 관리자만 확인합니다.
@@ -416,19 +439,6 @@ function RequestForm({ manual }: { manual: boolean }) {
         </form>
       </div>
     </>
-  );
-}
-function Reference() {
-  return (
-    <label>
-      거래 식별자
-      <input
-        required
-        name="ref"
-        maxLength={40}
-        placeholder="은행 거래별 고유 번호"
-      />
-    </label>
   );
 }
 function Review() {
@@ -504,8 +514,7 @@ function Detail({ admin }: { admin: boolean }) {
         className="scroll stack pad"
         onSubmit={(e) => {
           e.preventDefault();
-          const ref = new FormData(e.currentTarget).get("ref");
-          action("approve", { link, ref, confirmed: true });
+          action("approve", { link, confirmed: true });
         }}
       >
         <div className="row">
@@ -525,32 +534,29 @@ function Detail({ admin }: { admin: boolean }) {
           {admin && <p>보낸 이름　{i.sender || "보관 기간 만료"}</p>}
           <p>공개 이름　{i.guest_name || modes[i.mode]}</p>
         </div>
+        {i.map_message && (
+          <div className="box">
+            <small>지도에 띄울 응원</small>
+            <p>{i.map_message}</p>
+          </div>
+        )}
         {i.reason && <div className="box peach">{i.reason}</div>}
         {admin ? (
           i.status === "pending" && (
             <>
-              <label>
-                입금 처리
-                <select value={link} onChange={(e) => set(e.target.value)}>
-                  <option value="">새 입금으로 승인</option>
-                  {candidates.map((d: Data) => (
-                    <option key={d.id} value={d.id}>
-                      연결　{d.sender} {stamp(d.at)} {d.ref}
-                    </option>
-                  ))}
-                </select>
-              </label>
               {!!candidates.length && (
-                <small className="danger">
-                  같은 금액의 수동 입금 {candidates.length}건이 있습니다. 거래를
-                  구별하기 어려우면 승인을 보류하세요.
-                </small>
+                <label>
+                  같은 금액으로 직접 등록한 입금이 있어요
+                  <select value={link} onChange={(e) => set(e.target.value)}>
+                    <option value="">별도 입금으로 승인</option>
+                    {candidates.map((d: Data) => (
+                      <option key={d.id} value={d.id}>
+                        기존 입금에 연결　{d.sender || d.donor} {stamp(d.at)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
-              {!link && <Reference />}
-              <label className="row">
-                <input required type="checkbox" />
-                실입금과 중복 여부를 확인했습니다.
-              </label>
               <button className="primary mt-auto">
                 <Check />
                 승인
@@ -663,7 +669,7 @@ function Bank() {
           >
             <span className="truncate text-left grow">
               {d.nickname || d.donor || "비회원"}
-              <small className="truncate">{d.ref}</small>
+              <small className="truncate">{stamp(d.at)}</small>
             </span>
             <b>{money(d.amount)}</b>
           </Line>

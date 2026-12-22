@@ -83,6 +83,20 @@ if (
     ),
   );
 }
+if (
+  !(
+    await c.query(
+      "select 1 from information_schema.columns where table_schema='kyb' and table_name='requests' and column_name='map_message'",
+    )
+  ).rowCount
+) {
+  await c.query(
+    fs.readFileSync(
+      "supabase/migrations/20261222050111_donation_bubbles.sql",
+      "utf8",
+    ),
+  );
+}
 await c.end();
 console.log("Local PostgreSQL ready");
 for (const s of ["SIGINT", "SIGTERM"])

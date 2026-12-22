@@ -595,6 +595,7 @@ select {
   font-size: 14px;
 }
 .marker {
+  position: relative;
   flex-direction: column;
   gap: 4px;
 }
@@ -1436,4 +1437,99 @@ button.record-info:disabled {
   min-height: 44px;
   height: 44px;
   padding-block: 6px;
+}
+
+.donation-note {
+  margin-top: 6px;
+  color: var(--green);
+  font-size: 14px;
+}
+.bubble-fallback {
+  position: absolute;
+  left: 50%;
+  top: 43%;
+  z-index: 4;
+}
+.donation-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  border-radius: 16px;
+  background: white;
+  color: var(--ink);
+  width: min(250px, 100vw - 132px);
+  padding: 3px 9px 10px 13px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  text-align: left;
+  box-shadow:
+    0 3px 16px #113c3330,
+    0 0 0 1px #173e3110;
+  font:
+    600 14px/1.35 "Pretendard Variable",
+    sans-serif;
+  pointer-events: auto;
+}
+.donation-bubble::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: calc(50% - 8px);
+  border: 8px solid transparent;
+  border-top-color: white;
+}
+.donation-bubble p {
+  max-height: clamp(2.7em, 50dvh - 253px, 5.4em);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.bubble-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--green);
+  white-space: nowrap;
+}
+.bubble-head > svg,
+.bubble-heart {
+  color: #ea674a;
+}
+.bubble-head span {
+  flex: none;
+}
+.bubble-head button {
+  color: #527066;
+  height: 30px;
+  width: 26px;
+  flex: none;
+}
+.bubble-head button:first-of-type {
+  margin-left: auto;
+}
+.donation-bubble:has(.bubble-heart) {
+  padding: 0;
+  width: 34px;
+  border-radius: 50%;
+}
+.bubble-heart {
+  width: 34px;
+  height: 34px;
+}
+
+@media (max-height: 760px) {
+  .map:has(.bubble-head) .bridge-note {
+    top: auto;
+    bottom: 112px;
+  }
+}
+@media (max-width: 360px) {
+  .bubble-head {
+    gap: 2px;
+  }
+  .donation-bubble {
+    padding-inline: 10px 6px;
+  }
 }

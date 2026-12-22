@@ -500,7 +500,11 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     { ...base, id: uuid(), ref, donor: "secret-donor", confirmed: true },
     409,
   );
-  await member.send("request", { ...base, id });
+  const bubbles = async () =>
+    (await guest.send("track", { bubbles: true })).bubbles;
+  const memberMessage = "강릉까지 함께 걸어요 " + uuid().slice(0, 8);
+  await member.send("request", { ...base, id, map_message: memberMessage });
+  assert(!(await bubbles()).some((i: any) => i.message === memberMessage));
   const before = await guest.send("support");
   const attempt = { id, link, version: 1, confirmed: true };
   const statuses = await Promise.all(
@@ -514,6 +518,11 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     }),
   );
   assert.deepEqual(statuses.sort(), [200, 409]);
+  assert.deepEqual((await bubbles())[0], {
+    message: memberMessage,
+    nickname: "익명",
+    amount: 70000,
+  });
   const after = await guest.send("support");
   assert.equal(after.items.length, before.items.length);
   assert(!JSON.stringify(after).includes("secret-"));
@@ -530,6 +539,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert.equal((await guest.send("entry", thanks)).items.length, 0);
   await guest.send("like", { id: thanks.id, on: true }, 403);
   await admin.send("void", { id: link, reason: "취소" });
+  assert(!(await bubbles()).some((i: any) => i.message === memberMessage));
   assert.equal(+(await member.send("mine")).total, 0);
   const other = await client();
   const guestId = uuid();
@@ -563,10 +573,17 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert(!("guest" in review));
   await admin.send("revise", { id: guestId, version: 1, reason: "확인" });
   assert.equal((await guestItems())[0].reason, "확인");
-  await guest.send("request", { ...guestBody, version: 2 });
-  const approval = { id: guestId, version: 3, confirmed: true, ref: uuid() };
+  const cheer = "힘내요! 🐢";
+  await guest.send("request", { ...guestBody, version: 2, map_message: cheer });
+  assert.equal((await guestItems())[0].map_message, cheer);
+  const approval = { id: guestId, version: 3, confirmed: true };
   await admin.send("approve", approval);
   await admin.send("approve", approval, 409);
+  assert.deepEqual((await bubbles())[0], {
+    message: cheer,
+    nickname: guestBody.guest_name,
+    amount: 70000,
+  });
   assert.equal((await guestItems())[0].status, "approved");
   await other.send("request", { ...guestBody, id: uuid(), amount: 5000 });
   const [secondGuest] = (await other.send("guestRequests")).items;
@@ -593,6 +610,23 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert.equal((await other.send("guestRequests")).items[0].guest_name, null);
   await other.send("cancel", { ...cancel, id: anonymous.id });
   assert.equal((await other.send("guestRequests")).items.length, 0);
+  const privateId = uuid();
+  await other.send("request", {
+    ...guestBody,
+    id: privateId,
+    mode: "private",
+    map_message: cheer,
+  });
+  await admin.send("approve", { id: privateId, version: 1, confirmed: true });
+  assert.deepEqual((await bubbles())[0], {
+    message: cheer,
+    nickname: "익명",
+    amount: null,
+  });
+  const record = (await admin.send("ledger")).items.find(
+    (i: any) => i.request === privateId,
+  );
+  await admin.send("void", { id: record.id, reason: "테스트 취소" });
   await other.ctx.dispose();
   const [stale] =
     await sql`insert into kyb.suggestions(category,body,checked) values('기타','expired',now()-interval '31 days') returning id`;

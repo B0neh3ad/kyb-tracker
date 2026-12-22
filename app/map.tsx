@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Layers,
   Maximize2,
@@ -15,7 +16,7 @@ import {
   X,
   ChevronRight,
 } from "lucide-react";
-import { api, Data, Top, Turtle, useApp } from "./ui";
+import { api, Data, Top, Turtle, useApp, money } from "./ui";
 import { positionAt, type PathPoint } from "../lib/path";
 import {
   currentPoint,
@@ -44,7 +45,8 @@ function sdk() {
     document.head.appendChild(el);
   }));
 }
-export function useTrack(pin?: string) {
+export function useTrack(pin?: string, withBubbles = false) {
+  const [bubbles, setBubbles] = useState<Data[]>([]);
   const [points, set] = useState<Data[]>(),
     [error, fail] = useState(false);
   useEffect(() => {
@@ -52,6 +54,7 @@ export function useTrack(pin?: string) {
       version = "",
       seq = 0;
     set(undefined);
+    setBubbles([]);
     const sync = async () => {
       const i = ++seq;
       if (document.hidden) {
@@ -60,9 +63,10 @@ export function useTrack(pin?: string) {
         return;
       }
       try {
-        const data = await api("track", { pin, version });
+        const data = await api("track", { pin, version, bubbles: withBubbles });
         if (!live || seq !== i) return;
         fail(false);
+        if (withBubbles) setBubbles(data.bubbles || []);
         if (!data.unchanged) {
           version = data.version;
           set(data.points);
@@ -71,6 +75,7 @@ export function useTrack(pin?: string) {
         if (live && seq === i) {
           version = "";
           fail(true);
+          setBubbles([]);
           set(undefined);
         }
       }
@@ -85,11 +90,78 @@ export function useTrack(pin?: string) {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener(reportEvent, sync);
     };
-  }, [pin]);
-  return { points: points ?? [], empty: points?.length === 0, error };
+  }, [pin, withBubbles]);
+  return { bubbles, points: points ?? [], empty: points?.length === 0, error };
+}
+function DonationBubble({ items }: { items: Data[] }) {
+  const [index, choose] = useState(0);
+  const [closed, collapse] = useState(false);
+  const [paused, pause] = useState(false);
+  const count = items.length;
+  const item = items[index % count];
+  const first = items[0];
+  useEffect(() => choose(0), [first?.message, first?.nickname, first?.amount]);
+  useEffect(() => {
+    if (
+      count < 2 ||
+      closed ||
+      paused ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const timer = window.setTimeout(() => choose((n) => (n + 1) % count), 8000);
+    return () => window.clearTimeout(timer);
+  }, [count, closed, paused, index]);
+  if (!item) return null;
+  return (
+    <div
+      className="donation-bubble"
+      onMouseEnter={() => pause(true)}
+      onMouseLeave={() => pause(false)}
+      onMouseDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {closed ? (
+        <button
+          aria-label="후원 응원 펼치기"
+          className="bubble-heart"
+          onClick={() => {
+            collapse(false);
+            pause(false);
+          }}
+        >
+          <Heart size={15} fill="currentColor" />
+        </button>
+      ) : (
+        <>
+          <div className="bubble-head">
+            <Heart size={13} fill="currentColor" />
+            <b className="truncate">
+              {item.amount === null ? "후원 응원" : item.nickname}
+            </b>
+            {item.amount !== null && <span>{money(item.amount)}</span>}
+            {count > 1 && (
+              <button
+                aria-label="다음 후원 응원"
+                onClick={() => choose((index + 1) % count)}
+              >
+                <ChevronRight size={16} />
+              </button>
+            )}
+            <button aria-label="후원 응원 접기" onClick={() => collapse(true)}>
+              <X size={15} />
+            </button>
+          </div>
+          <p key={index}>{item.message}</p>
+        </>
+      )}
+    </div>
+  );
 }
 export function MapView({
   points,
+  bubbles,
   past = false,
   empty = false,
   preview = false,
@@ -99,6 +171,7 @@ export function MapView({
   auto,
 }: {
   auto?: AutoShare;
+  bubbles?: Data[];
   points: Data[];
   past?: boolean;
   empty?: boolean;
@@ -107,6 +180,7 @@ export function MapView({
   caption?: string;
   pick?: (p: Geo) => void;
 }) {
+  const [host, attach] = useState<HTMLElement | null>(null);
   const el = useRef<HTMLDivElement>(null),
     view = useRef<any>(null);
   const pickRef = useRef(pick);
@@ -149,6 +223,7 @@ export function MapView({
     toggle(false);
     const node = el.current!;
     node.replaceChildren();
+    attach(null);
     view.current = null;
     const observer = new ResizeObserver(() => {
       const v = view.current;
@@ -235,6 +310,7 @@ export function MapView({
             ? "<strong>댓글 당시</strong><i></i>"
             : '<img src="/turtle.svg" width="58" alt="김용범"/><i></i>';
           view.current.marker = marker;
+          if (!past && !preview) attach(marker);
           view.current.overlay = new m.CustomOverlay({
             map,
             position: center,
@@ -328,6 +404,15 @@ export function MapView({
       >
         {wide ? <Shrink size={19} /> : <Expand size={19} />}
       </button>
+      {bubbles?.length && !browsing && !past && !preview
+        ? host && p && !failed
+          ? createPortal(<DonationBubble items={bubbles} />, host)
+          : (empty || failed) && (
+              <div className="bubble-fallback">
+                <DonationBubble items={bubbles} />
+              </div>
+            )
+        : null}
       {auto && <ShareControl auto={auto} />}
       {!wide &&
         !auto &&
@@ -501,12 +586,16 @@ export function MapView({
   );
 }
 export function Tracker({ auto }: { auto?: AutoShare }) {
-  const { arg } = useApp(),
-    { points, empty, error } = useTrack(arg.pin);
+  const { arg, donations } = useApp(),
+    { points, empty, error, bubbles } = useTrack(
+      arg.pin,
+      donations && !arg.pin,
+    );
   return (
     <>
       <MapView
         points={points}
+        bubbles={bubbles}
         past={!!arg.pin}
         empty={empty}
         auto={arg.pin ? undefined : auto}

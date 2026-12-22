@@ -48,6 +48,7 @@ try {
   assert.equal(await mode.inputValue(), "anonymous");
   await mode.selectOption("named");
   await page.locator('input[name="guest_name"]').fill("테스트닉네임");
+  await page.locator('input[name="map_message"]').fill("비회원도 응원해요!");
   await page.getByRole("checkbox").check();
   await button("후원 등록").click();
   await page.getByText("검토 대기", { exact: true }).waitFor();
@@ -55,6 +56,7 @@ try {
   await button("후원").click();
   await button("내 후원").click();
   await page.getByText("35,700원", { exact: true }).waitFor();
+  await page.getByText("비회원도 응원해요!", { exact: true }).waitFor();
   await button("수정 또는 신청 취소").click();
   page.once("dialog", (dialog) => dialog.accept());
   await button("신청 취소").click();
