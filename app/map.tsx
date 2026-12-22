@@ -58,12 +58,75 @@ export function prepareMap() {
   void sdk().catch(() => {});
 }
 
+const tileSelector = 'img[src*="/tile/"]';
+
+// Kakao owns tile selection, cancellation and caching. Only hint at the
+// order of pending images, including later batches after the first load.
+function prioritizeTiles(node: HTMLElement, map: any, events: any) {
+  if (!("fetchPriority" in HTMLImageElement.prototype)) return;
+  let frame = 0;
+  function rank() {
+    const tiles = Array.from(
+      node.querySelectorAll<HTMLImageElement>(tileSelector),
+    ).filter((tile) => !tile.complete);
+    if (!tiles.length) return;
+    // The canvas can extend above the clipped map on short screens.
+    const box = node.parentElement!.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const x = box.width * 0.05,
+      y = box.height * 0.05;
+    // Keep a small central band so partially visible columns do not
+    // compete with tiles directly under the user's focus after zooming.
+    const side = box.width * 0.3,
+      edge = box.height * 0.25;
+    for (const tile of tiles) {
+      const r = tile.getBoundingClientRect();
+      const visible =
+        r.right > box.left + x &&
+        r.left < box.right - x &&
+        r.bottom > box.top + y &&
+        r.top < box.bottom - y;
+      const center =
+        r.right > box.left + side &&
+        r.left < box.right - side &&
+        r.bottom > box.top + edge &&
+        r.top < box.bottom - edge;
+      const priority = !visible ? "low" : center ? "high" : "auto";
+      if (tile.fetchPriority !== priority) tile.fetchPriority = priority;
+    }
+  }
+  function schedule() {
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        rank();
+      });
+  }
+  // Rank inserted/reused images before the browser dispatches their requests.
+  // Coalesce movement of existing tiles to one layout read per frame.
+  const observer = new MutationObserver(rank);
+  observer.observe(node, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["src"],
+  });
+  events.addListener(map, "bounds_changed", schedule);
+  events.addListener(map, "idle", schedule);
+  rank();
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    events.removeListener(map, "bounds_changed", schedule);
+    events.removeListener(map, "idle", schedule);
+  };
+}
+
 // A loaded SDK can still leave an empty canvas when the tile CDN fails.
 // Observe only the initial batch, including cached images and late responses.
 function watchTiles(node: HTMLElement, failed: (value: boolean) => void) {
   const check = () => {
     const tiles = Array.from(
-      node.querySelectorAll<HTMLImageElement>('img[src*="/tile/"]'),
+      node.querySelectorAll<HTMLImageElement>(tileSelector),
     );
     if (!tiles.length || tiles.some((tile) => !tile.complete)) return;
     const blank = !tiles.some((tile) => tile.naturalWidth);
@@ -300,6 +363,7 @@ export function MapView({
     // Wait for the initial center, even if the SDK is already cached.
     if (pending) return;
     let stopWatching: (() => void) | undefined;
+    let stopPriorities: (() => void) | undefined;
     const observer = new ResizeObserver(() => {
       const v = view.current;
       if (!v) return;
@@ -318,6 +382,7 @@ export function MapView({
           level: p ? (preview ? 4 : 5) : 9,
         });
         view.current = { map, center, m };
+        stopPriorities = prioritizeTiles(node, map, m.event);
         stopWatching = watchTiles(node, (blank) =>
           fail(blank ? "tiles" : null),
         );
@@ -415,6 +480,7 @@ export function MapView({
       });
     return () => {
       live = false;
+      stopPriorities?.();
       stopWatching?.();
       observer.disconnect();
       node.replaceChildren();

@@ -90,6 +90,50 @@ try {
     ),
     [],
   );
+  // Keep real SDK tiles pending while dragging the map. A tile near the
+  // edge should move into the center band before the drag even finishes.
+  let release;
+  const hold = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/tile/**", async (route) => {
+    await hold;
+    await route.continue();
+  });
+  await page.goto(site, { waitUntil: "domcontentloaded" });
+  const pendingTiles = '.map-canvas img[src*="/tile/"]';
+  await page.waitForFunction(
+    (selector) =>
+      [...document.querySelectorAll(selector)].some(
+        (i) => i.fetchPriority === "high",
+      ),
+    pendingTiles,
+  );
+  const priorities = await page
+    .locator(pendingTiles)
+    .evaluateAll((images) =>
+      Object.fromEntries(images.map((i) => [i.src, i.fetchPriority])),
+    );
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, y) =>
+    session.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: y ? [{ x: 170, y }] : [],
+    });
+  await touch("touchStart", 220);
+  for (const y of [240, 280, 340, 400, 460]) await touch("touchMove", y);
+  await page.waitForFunction(
+    ({ selector, priorities }) =>
+      [...document.querySelectorAll(selector)].some(
+        (i) =>
+          ["low", "auto"].includes(priorities[i.src]) &&
+          i.fetchPriority === "high",
+      ),
+    { selector: pendingTiles, priorities },
+  );
+  await touch("touchEnd");
+  release();
+  console.log("Pending tiles reprioritized during drag");
   assert.deepEqual(errors, []);
   console.log(
     "Private admin map, access, routes, notes, GPS and reset verified",
