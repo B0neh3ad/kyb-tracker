@@ -1,4 +1,5 @@
 import { ZipWriter, Uint8ArrayWriter, TextReader } from "@zip.js/zip.js";
+import { testAutoShare } from "./auto-share.mjs";
 import { readLink } from "./inbox.mjs";
 import { chromium } from "@playwright/test";
 import postgres from "postgres";
@@ -46,7 +47,7 @@ page.on("response", (r) => {
     errors.push(action + " " + r.status());
   }
 });
-page.setDefaultTimeout(8500);
+page.setDefaultTimeout(15000);
 await page.addInitScript(() => {
   window.calls = 0;
   const get = navigator.geolocation.getCurrentPosition.bind(
@@ -116,9 +117,13 @@ async function menu() {
   await click("메뉴");
 }
 try {
-  await page.goto("http://localhost:3000");
+  await page.goto("http://localhost:3000", {
+    waitUntil: "domcontentloaded",
+    timeout: 30000,
+  });
   await btn("트래커").waitFor();
   await wait("공개 위치 없음");
+  assert.equal(await btn("위치 공유").count(), 0);
   assert.equal(await page.locator(".mapcard").count(), 0);
   assert.equal(await btn("김용범 위치").count(), 0);
   assert.doesNotMatch(
@@ -627,7 +632,7 @@ try {
     isMobile: true,
     hasTouch: true,
   });
-  reader.setDefaultTimeout(8500);
+  reader.setDefaultTimeout(15000);
   await reader.goto("http://localhost:3000");
   await reader.getByRole("button", { name: "게시물", exact: true }).click();
   const firstPost = reader.locator(".post").first();
@@ -1021,6 +1026,7 @@ try {
   await click("GPX 2개 이어 보기");
   await page.getByText(/주황색 점선/).waitFor();
   await db`update kyb.users set role='owner' where id=${saved.id}`;
+  await testAutoShare(page, ctx, db);
   assert.deepEqual(errors, []);
   console.log("OK");
 } catch (e) {

@@ -15,6 +15,7 @@ import { useKeyboard } from "./use-keyboard";
 import { trip, tabs } from "../lib/trip";
 import { LocationHistory, RouteDemo } from "./locations";
 import { WalkImport } from "./walk";
+import { useAutoShare } from "./auto-share";
 import { Tracker, Report } from "./map";
 import { Account } from "./account";
 import { Social } from "./social";
@@ -149,6 +150,7 @@ export default function Page() {
       }).catch(() => {});
   }, [page, state.csrf]);
   const journey = trip(now);
+  const auto = useAutoShare(owner && journey.open ? me.id : undefined);
   return (
     <App.Provider
       value={{
@@ -197,10 +199,22 @@ export default function Page() {
                   <Turtle size={29} />
                   김용범 트래커
                 </button>
-                <b className="journey-day">
-                  {journey.label}
-                  {journey.ended && <span>여정 종료</span>}
-                </b>
+                {owner &&
+                auto.status !== "off" &&
+                (page !== "트래커" || arg.pin) ? (
+                  <button
+                    className="journey-day"
+                    onClick={() => home("트래커")}
+                    aria-label="위치 공유 관리"
+                  >
+                    {auto.status === "failed" ? "공유 확인" : "공유 중"}
+                  </button>
+                ) : (
+                  <b className="journey-day">
+                    {journey.label}
+                    {journey.ended && <span>여정 종료</span>}
+                  </b>
+                )}
                 {page === "게시물" && (
                   <div className="layout">
                     <button
@@ -236,9 +250,9 @@ export default function Page() {
               key={page + stack.length + (arg.id || "") + (arg.pin || "")}
             >
               {page === "트래커" ? (
-                <Tracker />
+                <Tracker auto={owner && journey.open ? auto : undefined} />
               ) : page === "내 위치 보고" && owner ? (
-                <Report />
+                <Report automatic={auto.status !== "off"} />
               ) : page === "걷기 기록 가져오기" && owner ? (
                 <WalkImport />
               ) : page === "위치 기록 관리" && owner ? (

@@ -1234,6 +1234,54 @@ button.record-info:disabled {
 .tracker-screen .notice {
   bottom: calc(152px + env(safe-area-inset-bottom));
 }
+.auto-share {
+  position: absolute;
+  top: 16px;
+  left: 66px;
+  max-width: calc(100% - 132px);
+  z-index: 6;
+}
+.auto-share .row {
+  background: var(--ink);
+  gap: 0;
+  border-radius: 24px;
+  box-shadow: 0 3px 12px #15382f29;
+  width: fit-content;
+}
+.auto-share button {
+  color: white;
+  font-size: 13px;
+  min-height: 44px;
+  padding: 0 12px;
+  gap: 5px;
+}
+.auto-share button + button {
+  border-left: 1px solid #ffffff50;
+}
+.auto-share small {
+  color: #7a390e;
+  background: white;
+  border-radius: 12px;
+  padding: 6px 10px;
+  margin-top: 5px;
+  box-shadow: 0 3px 12px #15382f29;
+  width: min(260px, calc(100vw - 100px));
+  margin-left: -50px;
+  line-height: 1.5;
+}
+.auto-share .share-explainer {
+  color: var(--ink);
+}
+.auto-share .share-explainer strong {
+  color: #9e4017;
+}
+.map-wide .auto-share {
+  margin-top: env(safe-area-inset-top);
+}
+.auto-share:has(small) ~ .bridge-note {
+  top: auto;
+  bottom: 115px;
+}
 .map-size {
   left: 14px;
   top: 16px;

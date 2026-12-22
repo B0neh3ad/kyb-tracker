@@ -17,7 +17,14 @@ import {
 } from "lucide-react";
 import { api, Data, Top, Turtle, useApp } from "./ui";
 import { positionAt, type PathPoint } from "../lib/path";
-import { snap, stamp, trip, type Geo } from "../lib/trip";
+import {
+  currentPoint,
+  forgetSharing,
+  reportEvent,
+  ShareControl,
+  type AutoShare,
+} from "./auto-share";
+import { stamp, trip, type Geo } from "../lib/trip";
 let loading: Promise<any> | undefined;
 function sdk() {
   const key = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
@@ -71,10 +78,12 @@ export function useTrack(pin?: string) {
     sync();
     const timer = setInterval(sync, 60000);
     document.addEventListener("visibilitychange", sync);
+    if (!pin) window.addEventListener(reportEvent, sync);
     return () => {
       live = false;
       clearInterval(timer);
       document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener(reportEvent, sync);
     };
   }, [pin]);
   return { points: points ?? [], empty: points?.length === 0, error };
@@ -87,7 +96,9 @@ export function MapView({
   fitRoute = false,
   caption = "공유 전 미리보기",
   pick,
+  auto,
 }: {
+  auto?: AutoShare;
   points: Data[];
   past?: boolean;
   empty?: boolean;
@@ -300,7 +311,9 @@ export function MapView({
       >
         {wide ? <Shrink size={19} /> : <Expand size={19} />}
       </button>
+      {auto && <ShareControl auto={auto} />}
       {!wide &&
+        !auto &&
         (preview ? (
           <b className="route">{caption}</b>
         ) : past && !p ? (
@@ -470,20 +483,27 @@ export function MapView({
     </div>
   );
 }
-export function Tracker() {
+export function Tracker({ auto }: { auto?: AutoShare }) {
   const { arg } = useApp(),
     { points, empty, error } = useTrack(arg.pin);
   return (
     <>
-      <MapView points={points} past={!!arg.pin} empty={empty} />
+      <MapView
+        points={points}
+        past={!!arg.pin}
+        empty={empty}
+        auto={arg.pin ? undefined : auto}
+      />
       {error && <small className="notice">위치를 불러오지 못했습니다</small>}
     </>
   );
 }
-export function Report() {
-  const { now, run, toast, home } = useApp();
+export function Report({ automatic }: { automatic: boolean }) {
+  const { now, run, toast, home, me } = useApp();
   const [state, set] = useState<Data>({}),
     [point, preview] = useState<Data>(),
+    [locating, busy] = useState(false),
+    [issue, problem] = useState(""),
     [yes, consent] = useState(false);
   const refresh = async () => {
     set(await api("sharing"));
@@ -496,25 +516,17 @@ export function Report() {
   function locate() {
     preview(undefined);
     consent(false);
-    if (!navigator.geolocation) return toast("위치를 지원하지 않는 기기입니다");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords: c, timestamp }) => {
-        if (c.accuracy > 100)
-          return toast("정확도가 낮습니다. 야외에서 다시 시도해 주세요");
-        preview({
-          ...snap({ lat: c.latitude, lng: c.longitude }),
-          accuracy: c.accuracy,
-          observed: Math.floor(timestamp),
-          id: crypto.randomUUID(),
-        });
-      },
-      () => toast("위치를 가져올 수 없습니다. 위치 권한을 확인해 주세요"),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-    );
+    busy(true);
+    problem("");
+    currentPoint()
+      .then(preview)
+      .catch((e) => problem(e.message))
+      .finally(() => busy(false));
   }
   const action = (a: string, label: string) =>
     run(async () => {
       if (confirm(label + "하시겠어요?")) {
+        if (me) forgetSharing(me.id);
         await api(a);
         await refresh();
         toast("처리했습니다");
@@ -548,13 +560,27 @@ export function Report() {
           {trip(now).open ? (
             state.active ? (
               <>
-                <button className="soft" onClick={locate}>
+                <button className="soft" onClick={locate} disabled={locating}>
                   <LocateFixed />
-                  {point ? "다시 확인" : "내 위치 확인"}
+                  {locating
+                    ? "위치 확인 중…"
+                    : point
+                      ? "다시 확인"
+                      : "내 위치 확인"}
                 </button>
+                {issue && (
+                  <div role="alert" className="box peach text-sm">
+                    {issue}
+                  </div>
+                )}
                 <b>공유 방식</b>
                 <div className="box green">
-                  이번 위치만 공유 <small>1회 전송　약 100m 격자</small>
+                  {automatic ? "자동 공유가 켜져 있어요" : "이번 위치만 공유"}
+                  <small>
+                    {automatic
+                      ? "여기서 한 번 더 보고할 수 있어요. 자동 공유는 지도에서 끌 수 있어요."
+                      : "1회 전송　약 100m 격자"}
+                  </small>
                 </div>
                 <label className="row">
                   <input

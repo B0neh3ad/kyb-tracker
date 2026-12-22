@@ -282,6 +282,19 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await owner.send("report", { ...p, consent: true }, 403);
   await owner.send("report", { ...p, consent: "immediate" });
   assert.equal((await guest.send("track")).points[0].id, p.id);
+  const autoReport = {
+    ...p,
+    id: uuid(),
+    consent: "automatic-immediate",
+    ownerId: (await owner.state()).me.id,
+  };
+  await owner.send("report", { ...autoReport, ownerId: uuid() }, 403);
+  await owner.send("report", { ...autoReport, version: version - 1 }, 403);
+  for (const c of [member, guest, admin])
+    await c.send("report", autoReport, 403);
+  assert.equal((await owner.send("report", autoReport)).skipped, true);
+  assert.equal((await guest.send("track")).points.length, 1);
+  await owner.send("stop", { version: version - 1 }, 409);
   const published = (await owner.send("locationHistory")).items[0];
   assert.equal(published.id, p.id);
   assert.equal(published.visible, published.at);
@@ -297,6 +310,8 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   p.id = uuid();
   await owner.send("report", { ...p, consent: "immediate" });
   await owner.send("stop");
+  await owner.send("report", autoReport, 403);
+  await owner.send("resume", { version }, 409);
   assert.equal((await guest.send("track")).points[0].id, p.id);
   await owner.send("hide");
   assert.equal((await guest.send("track")).points.length, 0);

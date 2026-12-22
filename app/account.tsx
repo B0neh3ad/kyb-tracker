@@ -39,6 +39,7 @@ import {
   Data,
 } from "./ui";
 import { colors } from "../lib/trip";
+import { forgetSharing } from "./auto-share";
 import { Feed, useDiscussion } from "./social";
 import { Mine } from "./support";
 export async function verifyKey(extra = false) {
@@ -588,6 +589,7 @@ function Member() {
             className="row mx-auto mt-5 min-h-11 text-sm"
             onClick={() =>
               run(async () => {
+                if (owner) forgetSharing(me.id);
                 await api("logout");
                 await refresh();
                 home("트래커");

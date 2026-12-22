@@ -179,7 +179,12 @@ export async function location(c: Context, a: string, b: any) {
     return { items: items.slice(0, 50), more: items.length > 50, walks };
   }
   const state = await one(tx, sql`select * from kyb.sharing for update`);
-  if (a === "sharing") return state;
+  if (a === "sharing")
+    return {
+      ...state,
+      ownerId: c.me!.id,
+      canReport: trip(Date.now()).open && process.env.STOP_REPORTS !== "1",
+    };
   if (a === "deleteWalk") {
     const id = z.uuid().parse(b.id);
     const walk = await one(
@@ -210,6 +215,18 @@ export async function location(c: Context, a: string, b: any) {
     return;
   }
   if (a === "stop" || a === "hide" || a === "resume") {
+    if (b.version !== undefined)
+      check(
+        state.version === b.version,
+        "공유 상태가 변경됐습니다. 다시 확인하세요",
+        409,
+      );
+    // Revoke pending automatic reports without disabling manual reporting or GPX.
+    if (a === "stop" && b.automaticOnly === true) {
+      check(state.active && b.version === state.version);
+      await tx.execute(sql`update kyb.sharing set version=version+1`);
+      return audit(c, "stop");
+    }
     if (a !== "resume")
       await tx.execute(
         sql`update kyb.points set hidden=true where ${a === "hide"} or visible>now()`,
@@ -217,8 +234,13 @@ export async function location(c: Context, a: string, b: any) {
     await tx.execute(
       sql`update kyb.sharing set active=${a === "resume"},version=version+1`,
     );
-    return audit(c, a);
+    await audit(c, a);
+    return { version: state.version + 1 };
   }
+  const automatic =
+    a === "report" &&
+    b.consent === "automatic-immediate" &&
+    b.ownerId === c.me!.id;
   if (b.consent === true)
     check(
       false,
@@ -229,7 +251,7 @@ export async function location(c: Context, a: string, b: any) {
     (a === "report" || a === "importWalk") &&
       state.active &&
       state.version === b.version &&
-      b.consent === "immediate" &&
+      (b.consent === "immediate" || automatic) &&
       process.env.STOP_REPORTS !== "1",
     "공유 상태와 동의를 확인하세요",
   );
@@ -286,6 +308,14 @@ export async function location(c: Context, a: string, b: any) {
     );
   const gap = last ? now - +new Date(last.at) : Infinity,
     d = last ? distance(g, { lat: last.lat, lng: last.lng }) : 0;
+  // A refresh or a second visible tab may report the same location.
+  if (
+    automatic &&
+    last &&
+    (gap < 60000 ||
+      (d === 0 && gap <= sameCellCooldown && state.version === last.segment))
+  )
+    return { skipped: true };
   if (last)
     check(
       observed > +new Date(last.observed) &&
@@ -303,6 +333,6 @@ export async function location(c: Context, a: string, b: any) {
   await tx.execute(
     sql`insert into kyb.points(id,uid,consent,sharing_version,segment,observed,at,visible,lat,lng,meters) values(${id},${c.me!.id},2,${state.version},${state.version},${new Date(observed).toISOString()},${at},${at}::timestamptz,${g.lat},${g.lng},${(last?.meters || 0) + (step ?? 0)})`,
   );
-  await audit(c, a, id);
+  await audit(c, automatic ? "autoReport" : a, id);
   return { at };
 }
