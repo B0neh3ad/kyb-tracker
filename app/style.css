@@ -1107,6 +1107,7 @@ main:has(.inline-composer) .notice {
   font-size: 11px;
 }
 .marker img {
+  height: 58px;
   width: 58px;
   max-width: none;
 }
@@ -1328,7 +1329,7 @@ button.record-info:disabled {
   margin-inline: auto;
   max-width: 470px;
 }
-.journey-summary {
+.past-summary {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1337,8 +1338,27 @@ button.record-info:disabled {
   border-radius: 18px;
   bottom: 20px;
 }
-.journey-location {
+.journey-summary {
+  max-width: calc(100% - 132px);
+  height: 48px;
+  top: 14px;
+  border-radius: 16px;
+  line-height: 1.22;
+}
+.journey-summary.journey-location b {
+  font-size: 14px;
+}
+.journey-summary.journey-location small {
+  font-size: 11px;
+  color: #526f65;
+}
+.map-wide .journey-summary {
+  margin-top: env(safe-area-inset-top);
+}
+.past-summary .journey-location {
   flex: 1;
+}
+.journey-location {
   min-width: 0;
   flex-direction: column;
   align-items: flex-start;
@@ -1406,7 +1426,7 @@ button.record-info:disabled {
   color: var(--ink);
 }
 @media (max-width: 360px) {
-  .journey-summary {
+  .past-summary {
     left: 8px;
     right: 8px;
     padding: 10px;
@@ -1417,7 +1437,7 @@ button.record-info:disabled {
   .journey-location small {
     font-size: 11.5px;
   }
-  .journey-summary .primary {
+  .past-summary .primary {
     padding-inline: 10px;
   }
 }
@@ -1444,59 +1464,49 @@ button.record-info:disabled {
   color: var(--green);
   font-size: 14px;
 }
+.public-map {
+  --chat-bottom: 30px;
+  --chat-space: 0px;
+  --map-shift: clamp(0px, 550px + var(--chat-space) * 2 - 100%, 34%);
+  overflow: hidden;
+}
+.public-map.map-wide {
+  --chat-bottom: calc(30px + env(safe-area-inset-bottom));
+}
+.public-map:has(.auto-share) {
+  --chat-space: 54px;
+}
+.public-map:has(.recent-donor) .map-canvas {
+  top: calc(-1 * var(--map-shift));
+}
 .recent-donor {
   position: absolute;
-  top: 72px;
-  left: 14px;
+  left: 12px;
+  bottom: calc(var(--chat-bottom) + var(--chat-space));
   z-index: 5;
-  max-width: min(310px, 100% - 84px);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 9px;
+  max-width: min(318px, 100% - 82px);
+  max-height: calc(
+    50% + var(--map-shift) / 2 - var(--chat-bottom) - var(--chat-space) - 14px
+  );
+  overflow-y: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+  padding: 3px 4px;
   color: var(--ink);
-  filter: drop-shadow(0 3px 8px #113c3324);
+  filter: drop-shadow(0 2px 5px #123d3533);
 }
 .donor-row {
   display: flex;
-  gap: 10px;
+  gap: 9px;
   align-items: flex-start;
-}
-.recent-donor.expanded {
-  width: min(310px, 100% - 84px);
-  max-height: calc(100% - 182px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  padding-block: 2px;
-}
-.map:has(.auto-share) .recent-donor.expanded {
-  max-height: calc(100% - 234px);
-}
-.recent-donor.expanded .donation-bubble {
-  flex: 1;
-}
-.recent-donor.expanded .donation-bubble p {
-  overflow-y: visible;
-  max-height: none;
-}
-.donor-row + .donor-row {
-  margin-top: 10px;
-}
-.donor-row + .donor-row .bubble-head {
-  min-height: 29px;
-  font-size: 13px;
-  padding-right: 4px;
-}
-.donor-row + .donor-row .bubble-head b {
-  color: var(--ink);
-}
-.donor-row + .donor-row .bubble-head > span:not(.bubble-rank) {
-  margin-left: auto;
-  font-size: 12px;
-}
-.map-wide .recent-donor {
-  margin-top: env(safe-area-inset-top);
+  flex: none;
 }
 .recent-donor .avatar {
   outline: 2px solid white;
-  margin: 6px 0 0 2px;
+  margin-top: 2px;
 }
 .recent-donor .avatar img {
   width: 100%;
@@ -1505,62 +1515,42 @@ button.record-info:disabled {
   position: relative;
   min-width: 0;
   background: white;
-  border-radius: 15px;
-  padding: 2px 6px 10px 12px;
+  border-radius: 4px 15px 15px 15px;
+  padding: 8px 12px 9px;
   line-height: 1.35;
   font-size: 14px;
 }
 .donation-bubble::before {
   content: "";
   position: absolute;
-  top: 16px;
+  top: 7px;
   right: calc(100% - 1px);
-  border: 7px solid transparent;
-  border-right-color: white;
+  width: 8px;
+  height: 10px;
+  background: white;
+  clip-path: polygon(0 0, 100% 12%, 100% 100%);
 }
 .donation-bubble p {
   margin-top: 3px;
-  max-height: 4.05em;
-  overflow-y: auto;
-  padding-right: 6px;
   word-break: normal;
+  color: #172f28;
 }
 .bubble-head,
-.bubble-name,
 .bubble-rank {
   display: flex;
   align-items: center;
   gap: 5px;
 }
 .bubble-head {
-  font-size: 12px;
-  color: var(--green);
+  font-size: 12.5px;
   white-space: nowrap;
 }
-.bubble-head span {
-  font-weight: 650;
-}
-.bubble-head button {
-  color: #527066;
-  height: 30px;
-  width: 26px;
-  flex: none;
-}
-.bubble-head .bubble-toggle {
-  width: auto;
-  gap: 1px;
+.bubble-amount {
+  font-size: 12px;
+  font-weight: 700;
   color: var(--green);
-  font-weight: 750;
-}
-.bubble-toggle[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
-.bubble-head .bubble-next,
-.bubble-head:not(:has(.bubble-next)) button:last-child {
   margin-left: auto;
-}
-.bubble-name {
-  padding-right: 6px;
+  padding-left: 3px;
 }
 .bubble-rank {
   font-size: 11px;
@@ -1588,38 +1578,42 @@ button.record-info:disabled {
 .bubble-rank.place3 svg {
   color: #bc6d37;
 }
-.bubble-heart {
-  background: white;
-  font-size: 13px;
-  border-radius: 20px;
-  height: 36px;
-  padding-inline: 12px;
+.chat-toggle {
+  bottom: var(--chat-bottom);
+  color: var(--green);
 }
-.bubble-heart svg {
-  color: #ea674a;
+.chat-toggle[aria-expanded="true"] {
+  background: var(--green);
+  color: white;
 }
-.map:has(.recent-donor.expanded) .bridge-note {
-  display: none;
+.public-map:not(:has(.mapcard)) .locate {
+  bottom: var(--chat-bottom);
 }
-.map:has(.recent-donor) .bridge-note {
-  top: auto;
-  bottom: 112px;
+.public-map:has(.chat-toggle) .locate,
+.public-map:has(.auto-share) .locate {
+  bottom: calc(var(--chat-bottom) + 54px);
 }
-@media (max-height: 650px) {
-  .donation-bubble p {
-    max-height: 2.7em;
-  }
+.public-map:has(.chat-toggle) .auto-share {
+  right: 70px;
+  bottom: var(--chat-bottom);
+}
+.public-map:has(.chat-toggle) .auto-share > small {
+  right: 0;
+}
+.public-map:has(.auto-share > small) .recent-donor {
+  visibility: hidden;
 }
 @media (max-width: 360px) {
-  .bubble-head {
-    gap: 2px;
-    font-size: 11px;
-  }
-  .bubble-head button {
-    width: 23px;
+  .recent-donor {
+    gap: 6px;
   }
   .donation-bubble {
-    padding-inline: 9px 4px;
+    font-size: 13px;
+    padding: 6px 10px 7px;
+  }
+  .bubble-head {
+    gap: 4px;
+    font-size: 12px;
   }
 }
 .pending-badge {

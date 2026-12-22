@@ -435,7 +435,11 @@ try {
   );
   assert((await guest.locator(".map").boundingBox()).height >= 450);
   assert((await guest.locator(".journey-summary").boundingBox()).height < 85);
-  await guest.getByText("서울대 → 강릉").waitFor();
+  assert.doesNotMatch(
+    await guest.locator(".map").innerText(),
+    /서울대 → 강릉|응원하기/,
+  );
+  assert((await guest.locator(".journey-summary").boundingBox()).y < 90);
   await guest.screenshot({ path: ".local/screen-walk-guest.png" });
   await guest.getByRole("button", { name: "지도 전체 화면" }).click();
   assert.equal((await guest.locator(".map").boundingBox()).height, 568);
@@ -815,9 +819,14 @@ try {
         .getByText("한 걸음씩 강릉까지! 🐢")
         .waitFor();
       await page.locator(".recent-donor .avatar").waitFor();
-      await page.locator(".donation-bubble").getByText("최근 후원").waitFor();
+      assert.equal(await page.locator(".donation-bubble button").count(), 0);
+      assert.equal(
+        await page.getByText("최근 후원", { exact: true }).count(),
+        0,
+      );
       assert.equal(await page.locator(".marker .donation-bubble").count(), 0);
       await click("후원 응원 접기");
+      assert.equal(await page.locator(".recent-donor").count(), 0);
       await click("후원 응원 펼치기");
     }
     await snap("small-" + t);

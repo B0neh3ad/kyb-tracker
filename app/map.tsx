@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Crown,
-  ChevronDown,
   Layers,
   Maximize2,
   Clock3,
@@ -10,8 +9,6 @@ import {
   LocateFixed,
   Expand,
   Shrink,
-  Heart,
-  Flag,
   MapPin,
   EyeOff,
   X,
@@ -94,103 +91,60 @@ export function useTrack(pin?: string, withBubbles = false) {
   }, [pin, withBubbles]);
   return { bubbles, points: points ?? [], empty: points?.length === 0, error };
 }
-function DonationBubble({ items }: { items: Data[] }) {
-  const [index, choose] = useState(0);
-  const [mode, setMode] = useState<"single" | "list" | "hidden">("single");
-  const [paused, pause] = useState(false);
-  const count = items.length;
-  const first = items[0];
-  const expanded = mode === "list" && count > 1;
-  useEffect(() => choose(0), [first?.message, first?.nickname, first?.amount]);
-  useEffect(() => {
-    if (
-      count < 2 ||
-      mode !== "single" ||
-      paused ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    const timer = window.setTimeout(() => choose((n) => (n + 1) % count), 8000);
-    return () => window.clearTimeout(timer);
-  }, [count, mode, paused, index]);
-  if (!count) return null;
-  const toggle = () => {
-    choose(0);
-    pause(false);
-    setMode(expanded || count === 1 ? "single" : "list");
-  };
-  if (mode === "hidden")
-    return (
-      <div className="recent-donor">
-        <button
-          aria-label="후원 응원 펼치기"
-          className="bubble-heart"
-          onClick={toggle}
-        >
-          <Heart size={14} fill="currentColor" />
-          최근 후원
-        </button>
-      </div>
-    );
-  const visible = expanded ? items.slice(0, 3) : [items[index % count]];
+function DonationChat({
+  items,
+  expanded,
+  toggle,
+}: {
+  items: Data[];
+  expanded: boolean;
+  toggle: () => void;
+}) {
   return (
-    <div
-      className={"recent-donor" + (expanded ? " expanded" : "")}
-      onMouseEnter={() => pause(true)}
-      onMouseLeave={() => pause(false)}
-    >
-      {visible.map((item, i) => (
-        <div className="donor-row" key={i}>
-          <Avatar u={item} size={38} />
-          <section
-            className="donation-bubble"
-            aria-label={i === 0 ? "최근 후원" : "후원 응원"}
-          >
-            <div className="bubble-head">
-              {i === 0 &&
-                (count > 1 ? (
-                  <button
-                    className="bubble-toggle"
-                    aria-expanded={expanded}
-                    onClick={toggle}
-                  >
-                    최근 후원 <ChevronDown size={13} />
-                  </button>
-                ) : (
-                  <b>최근 후원</b>
-                ))}
-              {i !== 0 && <b className="truncate">{item.nickname}</b>}
-              {item.amount != null && <span>{money(item.amount)}</span>}
-              {!expanded && count > 1 && (
-                <button
-                  className="bubble-next"
-                  aria-label="다음 후원 응원"
-                  onClick={() => choose((index + 1) % count)}
-                >
-                  <ChevronRight size={16} />
-                </button>
-              )}
-              {i === 0 && (
-                <button
-                  aria-label="후원 응원 접기"
-                  onClick={() => setMode("hidden")}
-                >
-                  <X size={15} />
-                </button>
-              )}
-              {i !== 0 && <DonorRank rank={item.rank} />}
-            </div>
-            {i === 0 && (
-              <div className="bubble-name">
-                <b className="truncate">{item.nickname}</b>
-                <DonorRank rank={item.rank} />
+    <>
+      {expanded && (
+        <div className="recent-donor" role="list" aria-label="후원 응원">
+          {items.slice(0, 3).map((item, i) => (
+            <div className="donor-row" role="listitem" key={i}>
+              <Avatar u={item} size={34} />
+              <div className="donation-bubble">
+                <div className="bubble-head">
+                  <b className="truncate">{item.nickname}</b>
+                  <DonorRank rank={item.rank} />
+                  {item.amount != null && (
+                    <span className="bubble-amount">{money(item.amount)}</span>
+                  )}
+                </div>
+                <p>{item.message}</p>
               </div>
-            )}
-            <p key={item.message}>{item.message}</p>
-          </section>
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
+      )}
+      <button
+        className="round chat-toggle"
+        onClick={toggle}
+        aria-expanded={expanded}
+        aria-label={expanded ? "후원 응원 접기" : "후원 응원 펼치기"}
+      >
+        <svg
+          aria-hidden="true"
+          width="26"
+          height="26"
+          viewBox="0 0 28 28"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M14 24.5C11 22 2.2 15.9 2.2 9.5A6.5 6.5 0 0 1 14 5.7a6.5 6.5 0 0 1 11.8 3.8C25.8 15.9 17 22 14 24.5Z" />
+          <path
+            strokeWidth="1.65"
+            d="m8.9 9.4 2.5 8.1 2.6-8 2.6 8 2.5-8.1M7.8 12.5h12.4"
+          />
+        </svg>
+      </button>
+    </>
   );
 }
 function DonorRank({ rank }: { rank: number | null }) {
@@ -233,6 +187,7 @@ export function MapView({
   const browsing = timeline && time !== null;
   const selected = browsing ? positionAt(points as PathPoint[], time) : null;
   const [wide, expand] = useState(false);
+  const [showChat, setShowChat] = useState(true);
   const [retry, reload] = useState(0);
   const [failed, fail] = useState(false),
     [place, set] = useState(""),
@@ -253,8 +208,19 @@ export function MapView({
     if (!v || points.length < 2) return;
     const bounds = new v.m.LatLngBounds();
     points.forEach((p) => bounds.extend(new v.m.LatLng(p.lat, p.lng)));
-    const card = el.current?.parentElement?.querySelector(".mapcard");
-    v.map.setBounds(bounds, 75, 65, 28 + (card?.clientHeight || 0), 34);
+    const panel = el.current?.parentElement;
+    const chat = panel?.querySelector(".recent-donor");
+    const bottom =
+      chat && panel
+        ? panel.getBoundingClientRect().bottom -
+          chat.getBoundingClientRect().top
+        : panel?.querySelector(".mapcard")?.clientHeight || 0;
+    const offset =
+      panel && el.current
+        ? panel.getBoundingClientRect().top -
+          el.current.getBoundingClientRect().top
+        : 0;
+    v.map.setBounds(bounds, 75 + offset, 65, 28 + bottom, 34);
   }
   useEffect(() => {
     let live = true;
@@ -403,9 +369,29 @@ export function MapView({
         : times.find((x) => x > time!);
     if (t !== undefined) move(t);
   }
-  function center() {
-    view.current?.map.panTo(view.current.center);
-  }
+  const locationButton = p && !preview && !browsing && (
+    <button
+      className={
+        past ? "journey-location" : "route journey-location journey-summary"
+      }
+      aria-label="위치 확대"
+      onClick={() => {
+        const v = view.current;
+        if (!v) return;
+        v.map.setLevel(3);
+        v.map.setCenter(v.center);
+      }}
+    >
+      <b>
+        <span className={past ? "past-dot" : ""} />
+        {place || (past ? "당시 위치" : ended ? "마지막 위치" : "최근 위치")}
+      </b>
+      <small>
+        {past && "댓글 당시 "}
+        {stamp(p.at)} · 약 {(p.meters / 1000).toFixed(1)} km
+      </small>
+    </button>
+  );
   return (
     <div
       className={[
@@ -414,7 +400,7 @@ export function MapView({
         wide ? "map-wide" : "",
       ].join(" ")}
     >
-      <div ref={el} className="absolute inset-0" />
+      <div ref={el} className="map-canvas absolute inset-0" />
       {failed && (
         <div className="fallback">
           <Turtle size={55} />
@@ -445,32 +431,25 @@ export function MapView({
         {wide ? <Shrink size={19} /> : <Expand size={19} />}
       </button>
       {!!bubbles?.length && !browsing && !past && !preview && (
-        <DonationBubble items={bubbles} />
+        <DonationChat
+          items={bubbles}
+          expanded={showChat}
+          toggle={() => setShowChat((v) => !v)}
+        />
       )}
       {auto && <ShareControl auto={auto} />}
-      {!wide &&
-        !auto &&
-        (preview ? (
-          <b className="route">{caption}</b>
-        ) : past && !p ? (
-          <button className="route" onClick={() => home("트래커")}>
-            <ChevronLeft size={16} /> 현재 위치로
-          </button>
-        ) : (
-          !past && (
-            <b className="route">
-              {empty ? (
-                <>
-                  <MapPin size={14} /> 공개 위치 없음
-                </>
-              ) : (
-                <>
-                  <Flag size={14} /> 서울대 → 강릉
-                </>
-              )}
-            </b>
-          )
-        ))}
+      {!past && locationButton}
+      {!wide && preview && <b className="route">{caption}</b>}
+      {!wide && past && !p && (
+        <button className="route" onClick={() => home("트래커")}>
+          <ChevronLeft size={16} /> 현재 위치로
+        </button>
+      )}
+      {!wide && !preview && !past && !auto && empty && (
+        <b className="route">
+          <MapPin size={14} /> 공개 위치 없음
+        </b>
+      )}
       {!preview && points.some((p) => p.bridge) && (
         <small className="bridge-note">추정 구간</small>
       )}
@@ -578,41 +557,12 @@ export function MapView({
           )}
         </section>
       )}
-      {p && !preview && !browsing && !wide && (
-        <section className="mapcard journey-summary">
-          <button
-            className="journey-location"
-            aria-label="위치 확대"
-            onClick={() => {
-              center();
-              view.current?.map.setLevel(3);
-            }}
-          >
-            <b>
-              <span className={past ? "past-dot" : ""} />
-              {place ||
-                (past ? "당시 위치" : ended ? "마지막 위치" : "최근 위치")}
-            </b>
-            <small>
-              {past && "댓글 당시 "}
-              {stamp(p.at)} · 약 {(p.meters / 1000).toFixed(1)} km
-            </small>
-          </button>
-          <button
-            className="primary"
-            onClick={() => home(past ? "트래커" : "응원")}
-          >
-            {past ? (
-              <>
-                <LocateFixed size={17} />
-                {ended ? "마지막" : "현재"} 위치로
-              </>
-            ) : (
-              <>
-                <Heart size={17} />
-                응원하기
-              </>
-            )}
+      {past && p && !wide && (
+        <section className="mapcard past-summary">
+          {locationButton}
+          <button className="primary" onClick={() => home("트래커")}>
+            <LocateFixed size={17} />
+            {ended ? "마지막" : "현재"} 위치로
           </button>
         </section>
       )}
