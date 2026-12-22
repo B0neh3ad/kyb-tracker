@@ -64,6 +64,32 @@ async function click(name) {
 }
 const wait = (s) => page.getByText(s, { exact: true }).first().waitFor();
 const input = (name, v) => page.locator("input[name=" + name + "]").fill(v);
+async function checkFont(cached) {
+  await page.waitForFunction(
+    () =>
+      getComputedStyle(document.body).fontFamily.includes("Pretendard") &&
+      performance
+        .getEntriesByType("resource")
+        .filter((r) => r.name.endsWith(".woff2")).length >= 2,
+    null,
+    { timeout: 35000 },
+  );
+  const resources = await page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .filter(
+        (r) =>
+          r.name.includes("PretendardVariable") && r.name.endsWith(".woff2"),
+      )
+      .map((r) => ({ type: r.initiatorType, bytes: r.transferSize })),
+  );
+  // A cache-only probe must never transfer the font over the network.
+  assert(
+    resources.some((r) => r.type === "fetch" && !r.bytes),
+    JSON.stringify(resources),
+  );
+  assert.equal(resources.filter((r) => r.bytes > 0).length, cached ? 0 : 1);
+}
 const snap = async (n) => {
   await page.waitForTimeout(350);
   assert(
@@ -123,6 +149,7 @@ try {
   });
   await btn("트래커").waitFor();
   await wait("공개 위치 없음");
+  await checkFont(false);
   assert.equal(await btn("위치 공유").count(), 0);
   assert.equal(await page.locator(".mapcard").count(), 0);
   assert.equal(await btn("김용범 위치").count(), 0);
@@ -259,6 +286,7 @@ try {
   await db`update kyb.users set email_ciphertext=null,login=${name} where id=${saved.id}`;
   await page.reload();
   await menu();
+  await checkFont(true);
   await click("로그인 이메일 등록");
   await input("email", email);
   await input("password", "1");
@@ -578,10 +606,28 @@ try {
     await checkFrame(page.locator(".pick").nth(i), ratios[i]);
   await snap(7);
   await keyboard(page.locator("textarea"), "게시하기");
+  await page.evaluate(() => performance.clearResourceTimings());
   await click("게시하기");
   await wait("여정 기록");
   const strip = page.locator(".photos").first();
   await strip.waitFor();
+  // In an untouched carousel each original should finish before its neighbor
+  // starts. Thumbnail previews have separate URLs.
+  await strip.locator("img[src]").nth(5).waitFor();
+  await strip
+    .locator("img")
+    .last()
+    .evaluate((img) => img.decode());
+  const timings = await strip.locator("img").evaluateAll((images) =>
+    images.map((img) => {
+      const { startTime, responseEnd } = performance.getEntriesByName(
+        img.src,
+      )[0];
+      return { startTime, responseEnd };
+    }),
+  );
+  for (let i = 1; i < timings.length; i++)
+    assert(timings[i].startTime >= timings[i - 1].responseEnd);
   for (const i of [0, 1, 2, 3, 4, 5, 0]) {
     await strip.evaluate((el, n) => {
       el.scrollLeft = n * el.clientWidth;

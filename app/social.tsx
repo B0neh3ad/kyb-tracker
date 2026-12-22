@@ -71,12 +71,50 @@ function Photos({ item }: { item: Data }) {
   const [idx, set] = useState(0);
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const el = useRef<HTMLDivElement>(null);
+  const [seen, show] = useState(false);
+  const [active, activate] = useState(false);
+  // Start one full image at a time per visible post. A swipe changes which
+  // unfilled slot is closest. Keep completed slides mounted for the way back.
+  const photos: string[] = item.photos;
+  const next = seen
+    ? photos
+        .map((id, i) => ({ id, distance: Math.abs(i - idx) }))
+        .filter(({ id, distance }) => !ratios[id] && (active || !distance))
+        .sort((a, b) => a.distance - b.distance)[0]?.id
+    : undefined;
+  // On a slow swipe, show the existing thumbnail until the original is ready.
+  // Fast loads and the initial photo incur no extra request.
+  const [preview, setPreview] = useState<{ id: string; ratio: number }>();
+  const waiting = next && Object.keys(ratios).length ? next : undefined;
+  useEffect(() => {
+    if (!waiting) return;
+    const image = new Image();
+    const timer = setTimeout(() => {
+      image.onload = () =>
+        setPreview({ id: waiting, ratio: frameRatio(image) });
+      image.src = "/media/" + waiting + "?thumb";
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      image.onload = null;
+    };
+  }, [waiting]);
+  const thumbnail = preview?.id === next ? preview : undefined;
+  function ratio(id: string) {
+    return ratios[id] ?? (thumbnail?.id === id ? thumbnail.ratio : 4 / 3);
+  }
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) mark(item.id);
+        // Finish the cover if a layout shift moves this post offscreen.
+        if (entry.isIntersecting) {
+          mark(item.id);
+          show(true);
+        }
+        activate(entry.intersectionRatio >= 0.5);
       },
-      { threshold: 0.5 },
+      // Crossing the viewport edge starts the cover even on narrow phones.
+      { threshold: [0, 0.5] },
     );
     if (el.current) observer.observe(el.current);
     return () => observer.disconnect();
@@ -85,7 +123,7 @@ function Photos({ item }: { item: Data }) {
     <div ref={el} className="relative">
       <div
         className="photos"
-        style={{ aspectRatio: ratios[item.photos[idx]] ?? 4 / 3 }}
+        style={{ aspectRatio: ratio(photos[idx]) }}
         onScroll={(e) => {
           const n = e.currentTarget;
           if (n.clientWidth)
@@ -100,13 +138,21 @@ function Photos({ item }: { item: Data }) {
             );
         }}
       >
-        {item.photos.map((v: string) => (
+        {photos.map((v, i) => (
           <img
             key={v}
-            loading="lazy"
-            src={"/media/" + v}
+            fetchPriority={i === idx ? "high" : "low"}
+            src={ratios[v] || v === next ? "/media/" + v : undefined}
             alt="여정 사진"
-            style={{ aspectRatio: ratios[v] }}
+            style={{
+              aspectRatio: ratio(v),
+              opacity: ratios[v] || thumbnail?.id === v ? undefined : 0,
+              background:
+                thumbnail?.id === v
+                  ? `center / cover url("/media/${v}?thumb")`
+                  : undefined,
+            }}
+            onError={() => setRatios((prev) => ({ ...prev, [v]: 4 / 3 }))}
             onLoad={(event) => {
               const ratio = frameRatio(event.currentTarget);
               setRatios((prev) => ({ ...prev, [v]: ratio }));
@@ -362,6 +408,7 @@ export function Feed({
 }) {
   const { go, revision, now, toast } = useApp();
   const [items, set] = useState<Data[]>(),
+    [failed, fail] = useState(false),
     [more, next] = useState(false),
     [tick, update] = useState(0);
   const changed = () => update((v) => v + 1);
@@ -371,6 +418,7 @@ export function Feed({
   }
   useEffect(() => {
     let live = true;
+    fail(false);
     load()
       .then((v) => {
         if (live) {
@@ -378,7 +426,11 @@ export function Feed({
           next(v.length === 20);
         }
       })
-      .catch((e) => toast(e.message));
+      .catch((e) => {
+        if (!live) return;
+        fail(true);
+        toast(e.message);
+      });
     return () => {
       live = false;
     };
@@ -386,7 +438,15 @@ export function Feed({
   return (
     <div>
       {!items ? (
-        <div className="empty">불러오는 중</div>
+        <div className="empty">
+          {failed ? (
+            <button className="chip" onClick={changed}>
+              다시 시도
+            </button>
+          ) : (
+            "불러오는 중"
+          )}
+        </div>
       ) : !items.length ? (
         <div className="empty">
           <Turtle size={44} />

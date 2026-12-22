@@ -41,17 +41,19 @@ function reply(data: any) {
 function identity(req: NextRequest) {
   const cookie = req.cookies.get(key("visitor"))?.value || "";
   const [id, sig] = cookie.split(".");
+  const sessionCookie = req.cookies.get(key("session"))?.value;
   const visitor = id && digest("visitor" + id) === sig ? id : random();
   return {
     visitor,
-    token: digest(req.cookies.get(key("session"))?.value || ""),
+    token: digest(sessionCookie || ""),
+    hasSession: !!sessionCookie,
     csrf: digest("csrf" + visitor),
   };
 }
 export async function GET(req: NextRequest) {
   try {
-    const { visitor, token, csrf } = identity(req);
-    const u = await session(db(), token);
+    const { visitor, token, csrf, hasSession } = identity(req);
+    const u = hasSession ? await session(db(), token) : undefined;
     const me = u?.verified
       ? {
           id: u.id,
@@ -100,7 +102,7 @@ export async function POST(req: NextRequest) {
             ? "https://" + req.headers.get("host")
             : req.nextUrl.origin)),
     );
-    const { token, visitor, csrf } = identity(req);
+    const { token, visitor, csrf, hasSession } = identity(req);
     check(csrf === req.headers.get("x-csrf"));
     const photo = req.headers.get("content-type") === "image/jpeg";
     const raw = await req.arrayBuffer();
@@ -177,7 +179,7 @@ export async function POST(req: NextRequest) {
         await tx.execute(sql`delete from kyb.sessions where token=${token}`);
         return;
       }
-      const u = await session(tx, token);
+      const u = hasSession ? await session(tx, token) : undefined;
       const me = u?.verified ? u : undefined,
         owner = me?.role === "owner",
         admin = owner || me?.role === "admin";
