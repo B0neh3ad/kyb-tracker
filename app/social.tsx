@@ -529,7 +529,7 @@ function Composer({
             aria-label="비회원 이름"
             value={name}
             placeholder="이름"
-            maxLength={20}
+            maxLength={100}
             onChange={(e) => setName(e.target.value)}
           />
           <button type="button" className="chip" onClick={() => go("로그인")}>

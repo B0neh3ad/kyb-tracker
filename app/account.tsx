@@ -218,7 +218,7 @@ function Login() {
               <input
                 name="nickname"
                 autoComplete="nickname"
-                maxLength={20}
+                maxLength={100}
                 required
               />
             </label>
@@ -324,7 +324,7 @@ function Edit() {
           <input
             required
             value={u.nickname}
-            maxLength={20}
+            maxLength={100}
             onChange={(e) => set({ ...u, nickname: e.target.value })}
           />
         </label>

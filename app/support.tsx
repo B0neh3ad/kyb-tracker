@@ -326,7 +326,7 @@ function RequestForm({ manual }: { manual: boolean }) {
             <>
               <label>
                 후원자명
-                <input required name="donor" maxLength={20} />
+                <input required name="donor" maxLength={100} />
               </label>
               <label>
                 후원 신청 연결

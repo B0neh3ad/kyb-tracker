@@ -95,7 +95,9 @@ export async function donation(c: Context, a: string, b: any) {
       m = mode.parse(b.mode),
       sender = seal(field.parse(b.sender));
     const guestName =
-      guest && m === "named" ? alias(field.parse(b.guest_name)) : null;
+      guest && m === "named"
+        ? z.string().trim().min(1).max(20).parse(b.guest_name)
+        : null;
     if (b.version) {
       check(
         await one(

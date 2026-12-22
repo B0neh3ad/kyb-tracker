@@ -30,20 +30,8 @@ export function loginKey(action: string, b: any) {
     ? normalize(z.string().parse(b.name))
     : emailKey(address.parse(b.email));
 }
-export function alias(s: string, owner = false) {
-  const name = z
-    .string()
-    .trim()
-    .min(1)
-    .max(20)
-    .regex(/^[가-힣a-zA-Z0-9 _-]+$/)
-    .parse(s.normalize("NFKC"));
-  check(
-    owner || !/김용범|관리자|admin|owner/i.test(name.replace(/[ _-]/g, "")),
-    "다른 이름을 사용해 주세요",
-    400,
-  );
-  return name;
+export function alias(s: unknown) {
+  return z.string().trim().min(1).max(100).parse(s);
 }
 export async function session(tx: Tx, token: string) {
   return one(
@@ -165,7 +153,7 @@ export async function passkey({ me, tx, origin, token }: Context, b: any) {
     ),
   );
 }
-export async function profile({ me, tx, owner }: Context, b: any) {
+export async function profile({ me, tx }: Context, b: any) {
   check(me);
   const avatar = z.uuid().nullable().parse(b.avatar);
   if (avatar)
@@ -176,6 +164,6 @@ export async function profile({ me, tx, owner }: Context, b: any) {
       ),
     );
   await tx.execute(
-    sql`update kyb.users set nickname=${alias(b.nickname, owner)},bio=${z.string().max(60).parse(b.bio)},color=${z.enum(colors).parse(b.color)},named=${z.boolean().parse(b.named)},avatar=${avatar} where id=${me.id}`,
+    sql`update kyb.users set nickname=${alias(b.nickname)},bio=${z.string().max(60).parse(b.bio)},color=${z.enum(colors).parse(b.color)},named=${z.boolean().parse(b.named)},avatar=${avatar} where id=${me.id}`,
   );
 }

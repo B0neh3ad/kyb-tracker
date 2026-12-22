@@ -53,7 +53,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   async function signup(c: typeof member, role: string) {
     const name = uuid().slice(0, 18),
       body = {
-        nickname: name,
+        nickname: role === "member" ? "김용범" : name,
         email: name + "@example.test",
         password: pw,
         confirm: pw,
@@ -62,7 +62,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     assert.deepEqual(result, {});
     const { me } = await c.state();
     assert.equal(me.role, "member");
-    assert.equal(me.nickname, name);
+    assert.equal(me.nickname, body.nickname);
     const session = (await c.ctx.storageState()).cookies.find(
       (i) => i.name === "session",
     )!;
@@ -173,10 +173,12 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     id: oldCheer.id,
     body: "답글",
   });
-  await admin.send("profile", { ...data, nickname: "강릉 가자" });
+  const updatedName = "김용범 팬! 🐢 관리자 @admin owner ㅋㅋ 강릉까지";
+  await admin.send("profile", { ...data, nickname: updatedName });
   for (const item of [oldPost, oldComment, oldCheer, oldReply]) {
     const entry = (await guest.send("entry", item)).items[0];
-    assert.equal(entry.nickname, "강릉 가자");
+    assert.equal(entry.nickname, updatedName);
+    assert.equal(entry.verified, false);
     assert(!JSON.stringify(entry).includes(data.email));
   }
   for (const c of [member, guest, admin]) await c.send("report", {}, 403);
@@ -405,7 +407,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   );
   const hiddenComment = await guest.send("write", {
     kind: "cheer",
-    name: "산책",
+    name: "김용범!!! 🐢",
     body: "기록",
   });
   assert.equal(
@@ -536,12 +538,12 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     guest: true,
     id: guestId,
     mode: "named",
-    guest_name: "여행자" + uuid().slice(0, 6),
+    guest_name: "김용범 관리자★" + uuid().slice(0, 6),
   };
   await guest.send("mine", {}, 403);
   await guest.send("reviews", {}, 403);
   await guest.send("request", { ...guestBody, consent: false }, 403);
-  await guest.send("request", { ...guestBody, guest_name: "관리자" }, 400);
+  await guest.send("request", { ...guestBody, guest_name: "   " }, 400);
   await guest.send("request", guestBody);
   const guestItems = async () => (await guest.send("guestRequests")).items;
   assert.equal((await guestItems())[0].status, "pending");
