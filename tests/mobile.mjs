@@ -816,9 +816,10 @@ try {
     if (t === "트래커") {
       await page
         .locator(".donation-bubble")
+        .first()
         .getByText("한 걸음씩 강릉까지! 🐢")
         .waitFor();
-      await page.locator(".recent-donor .avatar").waitFor();
+      await page.locator(".recent-donor .avatar").first().waitFor();
       assert.equal(await page.locator(".donation-bubble button").count(), 0);
       assert.equal(
         await page.getByText("최근 후원", { exact: true }).count(),

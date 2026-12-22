@@ -173,6 +173,15 @@ async function insertWalk(
   await audit(c, "importWalk", points[0].id);
   return +inserted.n;
 }
+export async function pointNotes({ tx }: Context) {
+  return rows(
+    tx,
+    sql`select n.id,n.point,n.body,n.at
+    from kyb.point_notes n join kyb.points p on p.id=n.point
+    where not p.hidden and p.visible<=now()
+    order by n.at desc,n.id desc`,
+  );
+}
 export async function location(c: Context, a: string, b: any) {
   const { tx, owner } = c;
   if (a === "track") {
@@ -220,6 +229,19 @@ export async function location(c: Context, a: string, b: any) {
       ownerId: c.me!.id,
       canReport: trip(Date.now()).open && process.env.STOP_REPORTS !== "1",
     };
+  if (a === "deleteNote") {
+    const id = z.uuid().parse(b.id);
+    check(
+      await one(
+        tx,
+        sql`delete from kyb.point_notes n using kyb.points p
+      where n.id=${id} and p.id=n.point and p.uid=${c.me!.id} returning n.id`,
+      ),
+      "이미 삭제했거나 찾을 수 없는 한마디입니다",
+      404,
+    );
+    return audit(c, a, id);
+  }
   if (a === "deleteWalk") {
     const id = z.uuid().parse(b.id);
     const walk = await one(
@@ -272,6 +294,8 @@ export async function location(c: Context, a: string, b: any) {
     await audit(c, a);
     return { version: state.version + 1 };
   }
+  const writing = a === "pointNote";
+  if (writing) check(b.ownerId === c.me!.id);
   const automatic =
     a === "report" &&
     b.consent === "automatic-immediate" &&
@@ -283,7 +307,7 @@ export async function location(c: Context, a: string, b: any) {
       403,
     );
   check(
-    (a === "report" || a === "importWalk") &&
+    (a === "report" || a === "importWalk" || writing) &&
       state.active &&
       state.version === b.version &&
       (b.consent === "immediate" || automatic) &&
@@ -313,7 +337,12 @@ export async function location(c: Context, a: string, b: any) {
     await recalculate(c);
     return { count };
   }
-  const { id, lat, lng, observed } = z
+  const {
+    id: requestId,
+    lat,
+    lng,
+    observed,
+  } = z
     .object({
       id: z.uuid(),
       lat: z.number().min(33).max(39),
@@ -322,7 +351,24 @@ export async function location(c: Context, a: string, b: any) {
       observed: z.int(),
     })
     .parse(b);
-  if (await one(tx, sql`select id from kyb.points where id=${id}`)) return;
+  const text = writing ? z.string().trim().min(1).max(140).parse(b.body) : null;
+  const id = writing ? crypto.randomUUID() : requestId;
+  if (writing) {
+    if (
+      await one(
+        tx,
+        sql`select 1 from kyb.audit where action='pointNote' and target=${requestId}`,
+      )
+    )
+      return;
+  } else if (await one(tx, sql`select id from kyb.points where id=${id}`))
+    return;
+  const addNote = async (point: string) => {
+    await tx.execute(
+      sql`insert into kyb.point_notes(id,point,body) values(${requestId},${point},${text})`,
+    );
+    await audit(c, "pointNote", requestId);
+  };
   check(
     !(await one(
       tx,
@@ -343,6 +389,20 @@ export async function location(c: Context, a: string, b: any) {
     );
   const gap = last ? now - +new Date(last.at) : Infinity,
     d = last ? distance(g, { lat: last.lat, lng: last.lng }) : 0;
+  // A note and the automatic report may arrive together. Reuse the matching
+  // published position without creating a new segment or changing distance.
+  if (
+    writing &&
+    last &&
+    d === 0 &&
+    gap <= sameCellCooldown &&
+    last.uid === c.me!.id &&
+    last.segment === state.version &&
+    +new Date(last.visible) <= now
+  ) {
+    await addNote(last.id);
+    return { point: last.id };
+  }
   // A refresh or a second visible tab may report the same location.
   if (
     automatic &&
@@ -354,7 +414,7 @@ export async function location(c: Context, a: string, b: any) {
   if (last)
     check(
       observed > +new Date(last.observed) &&
-        gap >= 60000 &&
+        (writing || gap >= 60000) &&
         d < gap * 0.01 + 200 &&
         (d > 0 || gap > sameCellCooldown || state.version !== last.segment),
       "최근 보고와 중복되거나 이동 범위를 벗어났습니다",
@@ -368,6 +428,10 @@ export async function location(c: Context, a: string, b: any) {
   await tx.execute(
     sql`insert into kyb.points(id,uid,consent,sharing_version,segment,observed,at,visible,lat,lng,meters) values(${id},${c.me!.id},2,${state.version},${state.version},${new Date(observed).toISOString()},${at},${at}::timestamptz,${g.lat},${g.lng},${(last?.meters || 0) + (step ?? 0)})`,
   );
-  await audit(c, automatic ? "autoReport" : a, id);
+  await audit(c, automatic ? "autoReport" : "report", id);
+  if (writing) {
+    await addNote(id);
+    return { at, point: id };
+  }
   return { at };
 }

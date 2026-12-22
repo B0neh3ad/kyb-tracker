@@ -12,5 +12,8 @@ sleep 2
 kill -0 "$pid"
 node_modules/.bin/tsx --test tests/*.test.ts
 node tests/mobile.mjs
+if node --env-file-if-exists=.env.local -e 'process.exit(process.env.NEXT_PUBLIC_KAKAO_MAP_KEY ? 0 : 1)'; then
+  node tests/test-map.mjs
+fi
 node tests/guest-donation.mjs
 node scripts/gallery.mjs

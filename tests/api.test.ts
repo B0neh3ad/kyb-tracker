@@ -470,6 +470,69 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await owner.send("deleteWalk", { id: line[0].id });
   assert.deepEqual((await guest.send("track")).points, original);
   await owner.send("hide");
+  // Location notes are posted with a fresh fix and stay bound to that position.
+  await owner.send("resume");
+  const note = {
+    ...autoReport,
+    version: (await owner.send("sharing")).version,
+    consent: "immediate",
+    id: uuid(),
+    observed: Date.now(),
+    body: "첫 발걸음 🐢",
+  };
+  const readNotes = async () => guest.send("track", { notes: true });
+  for (const c of [guest, member, admin]) {
+    await c.send("pointNote", note, 403);
+    await c.send("deleteNote", { id: note.id }, 403);
+  }
+  await owner.send("pointNote", { ...note, consent: false }, 403);
+  const posted = await owner.send("pointNote", note);
+  const firstNote = await readNotes();
+  assert.equal(firstNote.points.length, 1);
+  assert.equal(firstNote.notes[0].point, posted.point);
+  assert.equal(firstNote.notes[0].body, note.body);
+  assert.deepEqual(Object.keys(firstNote.notes[0]).sort(), [
+    "at",
+    "body",
+    "id",
+    "point",
+  ]);
+  const another = {
+    ...note,
+    id: uuid(),
+    observed: Date.now(),
+    body: "같은 곳!",
+  };
+  await owner.send("pointNote", another);
+  const fresh = await guest.send("track", {
+    version: firstNote.version,
+    notes: true,
+  });
+  assert(fresh.unchanged);
+  assert.equal(fresh.notes.length, 2);
+  assert.equal(fresh.notes[0].point, posted.point);
+  await owner.send("deleteNote", { id: another.id });
+  assert.equal((await readNotes()).points.length, 1);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const moved = await owner.send("pointNote", {
+    ...note,
+    id: uuid(),
+    observed: Date.now(),
+    lat: note.lat + 0.001,
+    body: "조금 더 걸었다",
+  });
+  assert.notEqual(moved.point, posted.point);
+  assert.equal((await readNotes()).notes[1].point, posted.point);
+  await owner.send("deletePoint", { id: posted.point });
+  assert.equal((await readNotes()).notes.length, 1);
+  assert.equal(
+    (await sql`select id from kyb.point_notes where point=${posted.point}`)
+      .length,
+    0,
+  );
+  await owner.send("hide");
+  assert.equal((await readNotes()).notes.length, 0);
+  await owner.send("pointNote", { ...note, id: uuid() }, 403);
   const account = (
     await admin.send("account", {
       bank: "신한은행",

@@ -23,7 +23,7 @@ import {
 } from "../../lib/auth";
 import { requestLink, resetPassword, updateEmail } from "../../lib/reset";
 import { requireSender } from "../../lib/mail";
-import { location } from "../../lib/location";
+import { location, pointNotes } from "../../lib/location";
 import { content } from "../../lib/content";
 import { donation, mapDonations } from "../../lib/donation";
 import { operations } from "../../lib/operations";
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
             ? "suggest"
             : a === "like"
               ? "like"
-              : ["write", "upload", "request", "view"].includes(a)
+              : ["write", "upload", "request", "view", "pointNote"].includes(a)
                 ? a
                 : "";
     if (group) {
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
           ? 5
           : group === "suggest"
             ? 3
-            : group === "write" || group === "request"
+            : ["write", "request", "pointNote"].includes(group)
               ? 5
               : group === "auth"
                 ? 12
@@ -204,6 +204,8 @@ export async function POST(req: NextRequest) {
           "importWalk",
           "deleteWalk",
           "deletePoint",
+          "pointNote",
+          "deleteNote",
           "stop",
           "resume",
           "hide",
@@ -211,13 +213,13 @@ export async function POST(req: NextRequest) {
         ].includes(a)
       ) {
         const result = await location(c, a, b);
-        if (
-          a === "track" &&
-          b.bubbles === true &&
-          !b.pin &&
-          process.env.DONATIONS === "1"
-        )
-          return { ...result, bubbles: await mapDonations(c) };
+        if (a === "track" && !b.pin) {
+          const extra: { notes?: unknown; bubbles?: unknown } = {};
+          if (b.notes === true) extra.notes = await pointNotes(c);
+          if (b.bubbles === true && process.env.DONATIONS === "1")
+            extra.bubbles = await mapDonations(c);
+          return { ...result, ...extra };
+        }
         return result;
       }
       if (a === "upload") return upload(c, b);

@@ -15,6 +15,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { api, Avatar, Data, Top, Turtle, useApp, money } from "./ui";
+import { PointNotes, type TestNotes } from "./point-notes";
 import { positionAt, type PathPoint } from "../lib/path";
 import {
   currentPoint,
@@ -43,7 +44,8 @@ function sdk() {
     document.head.appendChild(el);
   }));
 }
-export function useTrack(pin?: string, withBubbles = false) {
+export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
+  const [notes, setNotes] = useState<Data[]>([]);
   const [bubbles, setBubbles] = useState<Data[]>([]);
   const [points, set] = useState<Data[]>(),
     [error, fail] = useState(false);
@@ -53,6 +55,7 @@ export function useTrack(pin?: string, withBubbles = false) {
       seq = 0;
     set(undefined);
     setBubbles([]);
+    setNotes([]);
     const sync = async () => {
       const i = ++seq;
       if (document.hidden) {
@@ -61,10 +64,16 @@ export function useTrack(pin?: string, withBubbles = false) {
         return;
       }
       try {
-        const data = await api("track", { pin, version, bubbles: withBubbles });
+        const data = await api("track", {
+          pin,
+          version,
+          bubbles: withBubbles,
+          notes: withNotes,
+        });
         if (!live || seq !== i) return;
         fail(false);
         if (withBubbles) setBubbles(data.bubbles || []);
+        if (withNotes) setNotes(data.notes || []);
         if (!data.unchanged) {
           version = data.version;
           set(data.points);
@@ -74,6 +83,7 @@ export function useTrack(pin?: string, withBubbles = false) {
           version = "";
           fail(true);
           setBubbles([]);
+          setNotes([]);
           set(undefined);
         }
       }
@@ -88,8 +98,14 @@ export function useTrack(pin?: string, withBubbles = false) {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener(reportEvent, sync);
     };
-  }, [pin, withBubbles]);
-  return { bubbles, points: points ?? [], empty: points?.length === 0, error };
+  }, [pin, withBubbles, withNotes]);
+  return {
+    notes,
+    bubbles,
+    points: points ?? [],
+    empty: points?.length === 0,
+    error,
+  };
 }
 function DonationChat({
   items,
@@ -159,16 +175,20 @@ function DonorRank({ rank }: { rank: number | null }) {
 export function MapView({
   points,
   bubbles,
+  notes,
   past = false,
   empty = false,
   preview = false,
   fitRoute = false,
   caption = "공유 전 미리보기",
   pick,
+  test,
   auto,
 }: {
+  test?: TestNotes & { controls: React.ReactNode };
   auto?: AutoShare;
   bubbles?: Data[];
+  notes?: Data[];
   points: Data[];
   past?: boolean;
   empty?: boolean;
@@ -177,6 +197,7 @@ export function MapView({
   caption?: string;
   pick?: (p: Geo) => void;
 }) {
+  const [noteMap, setNoteMap] = useState<Data | null>(null);
   const el = useRef<HTMLDivElement>(null),
     view = useRef<any>(null);
   const pickRef = useRef(pick);
@@ -232,6 +253,7 @@ export function MapView({
     const node = el.current!;
     node.replaceChildren();
     view.current = null;
+    setNoteMap(null);
     const observer = new ResizeObserver(() => {
       const v = view.current;
       if (!v) return;
@@ -250,6 +272,7 @@ export function MapView({
           level: p ? (preview ? 4 : 5) : 9,
         });
         view.current = { map, center, m };
+        if (!preview && !past) setNoteMap(view.current);
         if (fitRoute) fitAll();
         if (pickRef.current)
           m.event.addListener(map, "click", (e: any) =>
@@ -437,6 +460,16 @@ export function MapView({
           toggle={() => setShowChat((v) => !v)}
         />
       )}
+      {notes && !past && !preview && !browsing && (
+        <PointNotes
+          view={noteMap}
+          points={points}
+          notes={notes}
+          canWrite={!!auto || !!test}
+          test={test}
+        />
+      )}
+      {test?.controls}
       {auto && <ShareControl auto={auto} />}
       {!past && locationButton}
       {!wide && preview && <b className="route">{caption}</b>}
@@ -571,15 +604,17 @@ export function MapView({
 }
 export function Tracker({ auto }: { auto?: AutoShare }) {
   const { arg, donations } = useApp(),
-    { points, empty, error, bubbles } = useTrack(
+    { points, empty, error, bubbles, notes } = useTrack(
       arg.pin,
       donations && !arg.pin,
+      !arg.pin,
     );
   return (
     <>
       <MapView
         points={points}
         bubbles={bubbles}
+        notes={notes}
         past={!!arg.pin}
         empty={empty}
         auto={arg.pin ? undefined : auto}

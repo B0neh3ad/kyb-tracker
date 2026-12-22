@@ -16,6 +16,7 @@ import { App, Data, api, session, Turtle } from "./ui";
 import { usePendingDonations } from "./use-pending-donations";
 import { useKeyboard } from "./use-keyboard";
 import { trip, tabs } from "../lib/trip";
+import { TestMap } from "./test-map";
 import { LocationHistory, RouteDemo } from "./locations";
 import { WalkImport } from "./walk";
 import { useAutoShare } from "./auto-share";
@@ -265,6 +266,8 @@ export default function Page() {
                 <WalkImport />
               ) : page === "위치 기록 관리" && owner ? (
                 <LocationHistory />
+              ) : page === "테스트 지도" && me?.role === "admin" ? (
+                <TestMap key={me.id} />
               ) : page === "경로 테스트" && admin ? (
                 <RouteDemo />
               ) : [

@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { chromium } from "@playwright/test";
+
+const browser = await chromium.launch();
+const site = "http://localhost:3000";
+const page = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+  permissions: ["geolocation"],
+  geolocation: { latitude: 37.5, longitude: 127, accuracy: 9 },
+});
+page.setDefaultTimeout(10000);
+const errors = [];
+const calls = [];
+page.on("pageerror", (e) => errors.push(e.message));
+let role;
+const click = (name) =>
+  page.getByRole("button", { name, exact: true }).first().click();
+const link = page.getByText("테스트 지도", { exact: true });
+try {
+  await page.route(site + "/api", (route) => {
+    const req = route.request();
+    if (req.method() === "GET")
+      return route.fulfill({
+        json: {
+          csrf: "fixture",
+          me: role
+            ? { id: "abc", nickname: "test", email: "a@example.test", role }
+            : null,
+          now: Date.parse("2026-12-22T12:00:00+09:00"),
+        },
+      });
+    calls.push(req.postDataJSON().a);
+    return route.fulfill({
+      json: { points: [], items: [], count: 0, active: false },
+    });
+  });
+  for (role of [null, "member", "owner", "admin"]) {
+    await page.goto(site, { waitUntil: "domcontentloaded" });
+    await click("메뉴");
+    await click("설정");
+    await page.getByText("움직임 줄이기").waitFor();
+    assert.equal(await link.count(), +(role === "admin"));
+  }
+  calls.length = 0;
+  await link.click();
+  await click("경로 테스트");
+  await click("테스트 위치 추가");
+  await click("뒤로");
+  await page.getByLabel("테스트 경로 불러오기").selectOption({ index: 1 });
+  await page.locator(".marker").waitFor();
+  await click("한마디");
+  await page.getByLabel("한마디 내용").fill("비공개 한마디");
+  await click("한마디 보내기");
+  await page.locator(".current-note").waitFor();
+  await page.screenshot({ path: ".local/screen-test-map.png" });
+  await click("뒤로");
+  await link.click();
+  await page.locator(".current-note").click();
+  page.once("dialog", (d) => d.accept());
+  await click("한마디 삭제");
+  await page.locator(".current-note").waitFor({ state: "detached" });
+  await page.locator(".map-canvas").tap({ position: { x: 120, y: 240 } });
+  await page.locator(".report-dot").waitFor();
+  await click("위치 공유 테스트");
+  await page.waitForFunction(
+    () =>
+      JSON.parse(sessionStorage.getItem("kyb:test-map:v1:abc"))?.samples
+        ?.length === 3,
+  );
+  assert(
+    Math.abs(
+      (await page.evaluate(
+        () =>
+          JSON.parse(sessionStorage.getItem("kyb:test-map:v1:abc")).samples.at(
+            -1,
+          ).lat,
+      )) - 37.5,
+    ) < 0.001,
+  );
+  await click("공유 중지");
+  await click("마지막 지점 삭제");
+  page.once("dialog", (d) => d.accept());
+  await click("초기화");
+  await page.locator(".marker").waitFor({ state: "detached" });
+  assert.deepEqual(
+    calls.filter(
+      (a) => !["view", "track", "pendingDonations", "inbox"].includes(a),
+    ),
+    [],
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Private admin map, access, routes, notes, GPS and reset verified",
+  );
+} finally {
+  await browser.close();
+}

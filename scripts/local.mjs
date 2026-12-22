@@ -97,6 +97,17 @@ if (
     ),
   );
 }
+if (
+  !(await c.query("select to_regclass('kyb.point_notes') as notes")).rows[0]
+    .notes
+) {
+  await c.query(
+    fs.readFileSync(
+      "supabase/migrations/20261222054533_point_notes.sql",
+      "utf8",
+    ),
+  );
+}
 await c.end();
 console.log("Local PostgreSQL ready");
 for (const s of ["SIGINT", "SIGTERM"])

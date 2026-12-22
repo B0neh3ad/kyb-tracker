@@ -381,6 +381,15 @@ function SettingsPage() {
             document.documentElement.classList.toggle("reduce", v);
           }}
         />
+        {me?.role === "admin" && (
+          <Line onClick={() => go("테스트 지도")}>
+            <MapPin size={20} />
+            <div className="text-left">
+              <b>테스트 지도</b>
+              <small>관리자 전용 · 위치 공유, 한마디, 경로 테스트</small>
+            </div>
+          </Line>
+        )}
         {me && (
           <Line onClick={() => go("이메일 설정")}>
             <div className="text-left min-w-0">

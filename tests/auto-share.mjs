@@ -88,6 +88,22 @@ export async function testAutoShare(page, ctx, db) {
     await page.locator(".map .report-dot").nth(1).waitFor();
     await page.screenshot({ path: ".local/screen-sharing-dots.png" });
   }
+  await button("한마디").click();
+  await page.getByLabel("한마디 내용").fill("잠깐 쉬었다 가요!");
+  await button("한마디 보내기").click();
+  if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY) {
+    await page
+      .locator(".current-note")
+      .getByText("잠깐 쉬었다 가요!")
+      .waitFor();
+    assert.equal(await count(), 2);
+    await page.screenshot({ path: ".local/screen-point-note.png" });
+    await page.locator(".current-note").click();
+    page.once("dialog", (d) => d.accept());
+    await button("한마디 삭제").click();
+    await page.locator(".note-pin").waitFor({ state: "detached" });
+    assert.equal(await count(), 2);
+  }
   const stopped = page.waitForResponse(
     (r) =>
       r.url().endsWith("/api") &&
