@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import {
+  Crown,
   Layers,
   Maximize2,
   Clock3,
@@ -16,7 +16,7 @@ import {
   X,
   ChevronRight,
 } from "lucide-react";
-import { api, Data, Top, Turtle, useApp, money } from "./ui";
+import { api, Avatar, Data, Top, Turtle, useApp, money } from "./ui";
 import { positionAt, type PathPoint } from "../lib/path";
 import {
   currentPoint,
@@ -115,12 +115,9 @@ function DonationBubble({ items }: { items: Data[] }) {
   if (!item) return null;
   return (
     <div
-      className="donation-bubble"
+      className="recent-donor"
       onMouseEnter={() => pause(true)}
       onMouseLeave={() => pause(false)}
-      onMouseDown={(e) => e.stopPropagation()}
-      onTouchStart={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
     >
       {closed ? (
         <button
@@ -131,29 +128,42 @@ function DonationBubble({ items }: { items: Data[] }) {
             pause(false);
           }}
         >
-          <Heart size={15} fill="currentColor" />
+          <Heart size={14} fill="currentColor" />
+          최근 후원
         </button>
       ) : (
         <>
-          <div className="bubble-head">
-            <Heart size={13} fill="currentColor" />
-            <b className="truncate">
-              {item.amount === null ? "후원 응원" : item.nickname}
-            </b>
-            {item.amount !== null && <span>{money(item.amount)}</span>}
-            {count > 1 && (
+          <Avatar u={item} size={38} />
+          <section className="donation-bubble" aria-label="최근 후원">
+            <div className="bubble-head">
+              <b>최근 후원</b>
+              {item.amount != null && <span>{money(item.amount)}</span>}
+              {count > 1 && (
+                <button
+                  aria-label="다음 후원 응원"
+                  onClick={() => choose((index + 1) % count)}
+                >
+                  <ChevronRight size={16} />
+                </button>
+              )}
               <button
-                aria-label="다음 후원 응원"
-                onClick={() => choose((index + 1) % count)}
+                aria-label="후원 응원 접기"
+                onClick={() => collapse(true)}
               >
-                <ChevronRight size={16} />
+                <X size={15} />
               </button>
-            )}
-            <button aria-label="후원 응원 접기" onClick={() => collapse(true)}>
-              <X size={15} />
-            </button>
-          </div>
-          <p key={index}>{item.message}</p>
+            </div>
+            <div className="bubble-name">
+              <b className="truncate">{item.nickname}</b>
+              {item.rank >= 1 && item.rank <= 3 && (
+                <span className={"bubble-rank place" + item.rank}>
+                  <Crown size={12} fill="currentColor" />
+                  {item.rank}위
+                </span>
+              )}
+            </div>
+            <p key={index}>{item.message}</p>
+          </section>
         </>
       )}
     </div>
@@ -180,7 +190,6 @@ export function MapView({
   caption?: string;
   pick?: (p: Geo) => void;
 }) {
-  const [host, attach] = useState<HTMLElement | null>(null);
   const el = useRef<HTMLDivElement>(null),
     view = useRef<any>(null);
   const pickRef = useRef(pick);
@@ -223,7 +232,6 @@ export function MapView({
     toggle(false);
     const node = el.current!;
     node.replaceChildren();
-    attach(null);
     view.current = null;
     const observer = new ResizeObserver(() => {
       const v = view.current;
@@ -310,7 +318,6 @@ export function MapView({
             ? "<strong>댓글 당시</strong><i></i>"
             : '<img src="/turtle.svg" width="58" alt="김용범"/><i></i>';
           view.current.marker = marker;
-          if (!past && !preview) attach(marker);
           view.current.overlay = new m.CustomOverlay({
             map,
             position: center,
@@ -404,15 +411,9 @@ export function MapView({
       >
         {wide ? <Shrink size={19} /> : <Expand size={19} />}
       </button>
-      {bubbles?.length && !browsing && !past && !preview
-        ? host && p && !failed
-          ? createPortal(<DonationBubble items={bubbles} />, host)
-          : (empty || failed) && (
-              <div className="bubble-fallback">
-                <DonationBubble items={bubbles} />
-              </div>
-            )
-        : null}
+      {!!bubbles?.length && !browsing && !past && !preview && (
+        <DonationBubble items={bubbles} />
+      )}
       {auto && <ShareControl auto={auto} />}
       {!wide &&
         !auto &&

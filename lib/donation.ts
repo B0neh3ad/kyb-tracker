@@ -9,11 +9,23 @@ const mode = z.enum(["named", "anonymous", "private"]);
 export async function mapDonations({ tx }: Context) {
   return rows(
     tx,
-    sql`select r.map_message as message,
+    // Match kyb.ranking's grouping before expanding deposits. Guests can
+    // share a nickname, and donations without a message still count.
+    sql`with ranked as (
+      select array_agg(d.id) as deposits, rank() over (order by sum(d.amount) desc) as place
+      from kyb.deposits d left join kyb.requests r on r.id=d.request
+      where d.cancelled is null and d.mode!='private'
+      group by d.uid,d.donor,d.mode,r.guest
+    ), podium as (
+      select unnest(deposits) as deposit, place::int as rank from ranked where place<=3
+    )
+    select r.map_message as message,
     case when r.mode='named' then coalesce(u.nickname,r.guest_name,'익명') else '익명' end nickname,
-    case when r.mode!='private' then r.amount end amount
+    case when r.mode!='private' then r.amount end amount,
+    u.avatar, u.color, podium.rank
     from kyb.requests r join kyb.deposits d on d.request=r.id
-    left join kyb.users u on r.uid=u.id
+    left join kyb.users u on r.mode='named' and r.uid=u.id
+    left join podium on podium.deposit=d.id
     where r.status='approved' and d.cancelled is null and r.map_message is not null
     order by r.updated desc, r.id desc limit 20`,
   );

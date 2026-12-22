@@ -596,7 +596,6 @@ select {
   font-size: 14px;
 }
 .marker {
-  position: relative;
   flex-direction: column;
   gap: 4px;
 }
@@ -1445,61 +1444,66 @@ button.record-info:disabled {
   color: var(--green);
   font-size: 14px;
 }
-.bubble-fallback {
+.recent-donor {
   position: absolute;
-  left: 50%;
-  top: 43%;
-  z-index: 4;
+  top: 72px;
+  left: 14px;
+  z-index: 5;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  max-width: min(310px, 100% - 84px);
+  color: var(--ink);
+  filter: drop-shadow(0 3px 8px #113c3324);
+}
+.map-wide .recent-donor {
+  margin-top: env(safe-area-inset-top);
+}
+.recent-donor .avatar {
+  outline: 2px solid white;
+  margin: 6px 0 0 2px;
+}
+.recent-donor .avatar img {
+  width: 100%;
 }
 .donation-bubble {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  border-radius: 16px;
+  position: relative;
+  min-width: 0;
   background: white;
-  color: var(--ink);
-  width: min(250px, 100vw - 132px);
-  padding: 3px 9px 10px 13px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: keep-all;
-  text-align: left;
-  box-shadow:
-    0 3px 16px #113c3330,
-    0 0 0 1px #173e3110;
-  font:
-    600 14px/1.35 "Pretendard Variable",
-    sans-serif;
-  pointer-events: auto;
+  border-radius: 15px;
+  padding: 2px 6px 10px 12px;
+  line-height: 1.35;
+  font-size: 14px;
 }
-.donation-bubble::after {
+.donation-bubble::before {
   content: "";
   position: absolute;
-  top: calc(100% - 1px);
-  left: calc(50% - 8px);
-  border: 8px solid transparent;
-  border-top-color: white;
+  top: 16px;
+  right: calc(100% - 1px);
+  border: 7px solid transparent;
+  border-right-color: white;
 }
 .donation-bubble p {
-  max-height: clamp(2.7em, 50dvh - 253px, 5.4em);
+  margin-top: 3px;
+  max-height: 4.05em;
   overflow-y: auto;
-  padding-right: 4px;
+  padding-right: 6px;
+  word-break: normal;
 }
-.bubble-head {
+.bubble-head,
+.bubble-name,
+.bubble-rank {
   display: flex;
   align-items: center;
   gap: 5px;
+}
+.bubble-head {
   font-size: 12px;
   color: var(--green);
   white-space: nowrap;
 }
-.bubble-head > svg,
-.bubble-heart {
-  color: #ea674a;
-}
 .bubble-head span {
-  flex: none;
+  font-weight: 650;
 }
 .bubble-head button {
   color: #527066;
@@ -1510,31 +1514,66 @@ button.record-info:disabled {
 .bubble-head button:first-of-type {
   margin-left: auto;
 }
-.donation-bubble:has(.bubble-heart) {
-  padding: 0;
-  width: 34px;
-  border-radius: 50%;
+.bubble-name {
+  padding-right: 6px;
+}
+.bubble-rank {
+  font-size: 11px;
+  font-weight: 750;
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 9px;
+  gap: 3px;
+}
+.bubble-rank.place1 {
+  color: #926000;
+}
+.bubble-rank.place1 svg {
+  color: #d99b08;
+}
+.bubble-rank.place2 {
+  color: #536474;
+}
+.bubble-rank.place2 svg {
+  color: #899bac;
+}
+.bubble-rank.place3 {
+  color: #96481b;
+}
+.bubble-rank.place3 svg {
+  color: #bc6d37;
 }
 .bubble-heart {
-  width: 34px;
-  height: 34px;
+  background: white;
+  font-size: 13px;
+  border-radius: 20px;
+  height: 36px;
+  padding-inline: 12px;
 }
-
-@media (max-height: 760px) {
-  .map:has(.bubble-head) .bridge-note {
-    top: auto;
-    bottom: 112px;
+.bubble-heart svg {
+  color: #ea674a;
+}
+.map:has(.recent-donor) .bridge-note {
+  top: auto;
+  bottom: 112px;
+}
+@media (max-height: 650px) {
+  .donation-bubble p {
+    max-height: 2.7em;
   }
 }
 @media (max-width: 360px) {
   .bubble-head {
     gap: 2px;
+    font-size: 11px;
+  }
+  .bubble-head button {
+    width: 23px;
   }
   .donation-bubble {
-    padding-inline: 10px 6px;
+    padding-inline: 9px 4px;
   }
 }
-
 .pending-badge {
   position: absolute;
   right: -1px;

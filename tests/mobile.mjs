@@ -814,6 +814,9 @@ try {
         .locator(".donation-bubble")
         .getByText("한 걸음씩 강릉까지! 🐢")
         .waitFor();
+      await page.locator(".recent-donor .avatar").waitFor();
+      await page.locator(".donation-bubble").getByText("최근 후원").waitFor();
+      assert.equal(await page.locator(".marker .donation-bubble").count(), 0);
       await click("후원 응원 접기");
       await click("후원 응원 펼치기");
     }

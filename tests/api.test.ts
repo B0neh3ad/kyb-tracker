@@ -502,6 +502,9 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   );
   const bubbles = async () =>
     (await guest.send("track", { bubbles: true })).bubbles;
+  const avatar = uuid();
+  await sql`update kyb.users set avatar=${avatar} where id=${registered.id}`;
+  const podium = (rank: number) => (+rank <= 3 ? +rank : null);
   const memberMessage = "강릉까지 함께 걸어요 " + uuid().slice(0, 8);
   await member.send("request", { ...base, id, map_message: memberMessage });
   assert(!(await bubbles()).some((i: any) => i.message === memberMessage));
@@ -520,6 +523,9 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert.deepEqual(statuses.sort(), [200, 409]);
   assert.deepEqual((await bubbles())[0], {
     message: memberMessage,
+    avatar: null,
+    color: null,
+    rank: podium((await member.send("mine")).ranks[0].rank),
     nickname: "익명",
     amount: 70000,
   });
@@ -610,10 +616,22 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert.deepEqual((await bubbles())[0], {
     message: cheer,
     nickname: guestBody.guest_name,
+    avatar: null,
+    color: null,
+    rank: podium(
+      (await guest.send("support")).items.find(
+        (i: any) => i.nickname === guestBody.guest_name,
+      ).rank,
+    ),
     amount: 70000,
   });
   assert.equal((await guestItems())[0].status, "approved");
-  await other.send("request", { ...guestBody, id: uuid(), amount: 5000 });
+  await other.send("request", {
+    ...guestBody,
+    id: uuid(),
+    amount: 5000,
+    map_message: cheer,
+  });
   const [secondGuest] = (await other.send("guestRequests")).items;
   await admin.send("approve", {
     ...approval,
@@ -627,6 +645,16 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
       .filter((r: any) => r.nickname === guestBody.guest_name)
       .map((r: any) => +r.total),
     [70000, 5000],
+  );
+  const guestBubbles = (await bubbles()).filter(
+    (row: any) => row.nickname === guestBody.guest_name,
+  );
+  assert.deepEqual(
+    guestBubbles.map((row: any) => [row.amount, row.rank]),
+    ranks.items
+      .filter((row: any) => row.nickname === guestBody.guest_name)
+      .reverse()
+      .map((row: any) => [Number(row.total), podium(row.rank)]),
   );
   assert(!JSON.stringify(ranks).includes("secret-"));
   for (const row of (await admin.send("ledger")).items)
@@ -650,12 +678,37 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     message: cheer,
     nickname: "익명",
     amount: null,
+    avatar: null,
+    color: null,
+    rank: null,
   });
   const record = (await admin.send("ledger")).items.find(
     (i: any) => i.request === privateId,
   );
   await admin.send("void", { id: record.id, reason: "테스트 취소" });
   await other.ctx.dispose();
+  const publicRequest = uuid();
+  await member.send("request", {
+    ...base,
+    id: publicRequest,
+    mode: "named",
+    amount: 999999999,
+    map_message: memberMessage,
+  });
+  await admin.send("approve", {
+    id: publicRequest,
+    version: 1,
+    confirmed: true,
+  });
+  const named = (await bubbles())[0];
+  assert.equal(named.avatar, avatar);
+  assert.equal(named.rank, 1);
+  assert.equal(named.nickname, registered.nickname);
+  const memberDeposit = (await member.send("mine")).items.find(
+    (row: any) => row.id === publicRequest,
+  ).deposit;
+  await admin.send("void", { id: memberDeposit, reason: "테스트 취소" });
+  await sql`update kyb.users set avatar=null where id=${registered.id}`;
   const [stale] =
     await sql`insert into kyb.suggestions(category,body,checked) values('기타','expired',now()-interval '31 days') returning id`;
   const clientApi = await request.newContext({ baseURL });
