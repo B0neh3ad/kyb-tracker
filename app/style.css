@@ -1449,12 +1449,47 @@ button.record-info:disabled {
   top: 72px;
   left: 14px;
   z-index: 5;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
   max-width: min(310px, 100% - 84px);
   color: var(--ink);
   filter: drop-shadow(0 3px 8px #113c3324);
+}
+.donor-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.recent-donor.expanded {
+  width: min(310px, 100% - 84px);
+  max-height: calc(100% - 182px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  padding-block: 2px;
+}
+.map:has(.auto-share) .recent-donor.expanded {
+  max-height: calc(100% - 234px);
+}
+.recent-donor.expanded .donation-bubble {
+  flex: 1;
+}
+.recent-donor.expanded .donation-bubble p {
+  overflow-y: visible;
+  max-height: none;
+}
+.donor-row + .donor-row {
+  margin-top: 10px;
+}
+.donor-row + .donor-row .bubble-head {
+  min-height: 29px;
+  font-size: 13px;
+  padding-right: 4px;
+}
+.donor-row + .donor-row .bubble-head b {
+  color: var(--ink);
+}
+.donor-row + .donor-row .bubble-head > span:not(.bubble-rank) {
+  margin-left: auto;
+  font-size: 12px;
 }
 .map-wide .recent-donor {
   margin-top: env(safe-area-inset-top);
@@ -1511,7 +1546,17 @@ button.record-info:disabled {
   width: 26px;
   flex: none;
 }
-.bubble-head button:first-of-type {
+.bubble-head .bubble-toggle {
+  width: auto;
+  gap: 1px;
+  color: var(--green);
+  font-weight: 750;
+}
+.bubble-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.bubble-head .bubble-next,
+.bubble-head:not(:has(.bubble-next)) button:last-child {
   margin-left: auto;
 }
 .bubble-name {
@@ -1552,6 +1597,9 @@ button.record-info:disabled {
 }
 .bubble-heart svg {
   color: #ea674a;
+}
+.map:has(.recent-donor.expanded) .bridge-note {
+  display: none;
 }
 .map:has(.recent-donor) .bridge-note {
   top: auto;

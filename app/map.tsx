@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Crown,
+  ChevronDown,
   Layers,
   Maximize2,
   Clock3,
@@ -95,78 +96,110 @@ export function useTrack(pin?: string, withBubbles = false) {
 }
 function DonationBubble({ items }: { items: Data[] }) {
   const [index, choose] = useState(0);
-  const [closed, collapse] = useState(false);
+  const [mode, setMode] = useState<"single" | "list" | "hidden">("single");
   const [paused, pause] = useState(false);
   const count = items.length;
-  const item = items[index % count];
   const first = items[0];
+  const expanded = mode === "list" && count > 1;
   useEffect(() => choose(0), [first?.message, first?.nickname, first?.amount]);
   useEffect(() => {
     if (
       count < 2 ||
-      closed ||
+      mode !== "single" ||
       paused ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
     const timer = window.setTimeout(() => choose((n) => (n + 1) % count), 8000);
     return () => window.clearTimeout(timer);
-  }, [count, closed, paused, index]);
-  if (!item) return null;
-  return (
-    <div
-      className="recent-donor"
-      onMouseEnter={() => pause(true)}
-      onMouseLeave={() => pause(false)}
-    >
-      {closed ? (
+  }, [count, mode, paused, index]);
+  if (!count) return null;
+  const toggle = () => {
+    choose(0);
+    pause(false);
+    setMode(expanded || count === 1 ? "single" : "list");
+  };
+  if (mode === "hidden")
+    return (
+      <div className="recent-donor">
         <button
           aria-label="후원 응원 펼치기"
           className="bubble-heart"
-          onClick={() => {
-            collapse(false);
-            pause(false);
-          }}
+          onClick={toggle}
         >
           <Heart size={14} fill="currentColor" />
           최근 후원
         </button>
-      ) : (
-        <>
+      </div>
+    );
+  const visible = expanded ? items.slice(0, 3) : [items[index % count]];
+  return (
+    <div
+      className={"recent-donor" + (expanded ? " expanded" : "")}
+      onMouseEnter={() => pause(true)}
+      onMouseLeave={() => pause(false)}
+    >
+      {visible.map((item, i) => (
+        <div className="donor-row" key={i}>
           <Avatar u={item} size={38} />
-          <section className="donation-bubble" aria-label="최근 후원">
+          <section
+            className="donation-bubble"
+            aria-label={i === 0 ? "최근 후원" : "후원 응원"}
+          >
             <div className="bubble-head">
-              <b>최근 후원</b>
+              {i === 0 &&
+                (count > 1 ? (
+                  <button
+                    className="bubble-toggle"
+                    aria-expanded={expanded}
+                    onClick={toggle}
+                  >
+                    최근 후원 <ChevronDown size={13} />
+                  </button>
+                ) : (
+                  <b>최근 후원</b>
+                ))}
+              {i !== 0 && <b className="truncate">{item.nickname}</b>}
               {item.amount != null && <span>{money(item.amount)}</span>}
-              {count > 1 && (
+              {!expanded && count > 1 && (
                 <button
+                  className="bubble-next"
                   aria-label="다음 후원 응원"
                   onClick={() => choose((index + 1) % count)}
                 >
                   <ChevronRight size={16} />
                 </button>
               )}
-              <button
-                aria-label="후원 응원 접기"
-                onClick={() => collapse(true)}
-              >
-                <X size={15} />
-              </button>
-            </div>
-            <div className="bubble-name">
-              <b className="truncate">{item.nickname}</b>
-              {item.rank >= 1 && item.rank <= 3 && (
-                <span className={"bubble-rank place" + item.rank}>
-                  <Crown size={12} fill="currentColor" />
-                  {item.rank}위
-                </span>
+              {i === 0 && (
+                <button
+                  aria-label="후원 응원 접기"
+                  onClick={() => setMode("hidden")}
+                >
+                  <X size={15} />
+                </button>
               )}
+              {i !== 0 && <DonorRank rank={item.rank} />}
             </div>
-            <p key={index}>{item.message}</p>
+            {i === 0 && (
+              <div className="bubble-name">
+                <b className="truncate">{item.nickname}</b>
+                <DonorRank rank={item.rank} />
+              </div>
+            )}
+            <p key={item.message}>{item.message}</p>
           </section>
-        </>
-      )}
+        </div>
+      ))}
     </div>
+  );
+}
+function DonorRank({ rank }: { rank: number | null }) {
+  if (!rank || rank < 1 || rank > 3) return null;
+  return (
+    <span className={"bubble-rank place" + rank}>
+      <Crown size={12} fill="currentColor" />
+      {rank}위
+    </span>
   );
 }
 export function MapView({
