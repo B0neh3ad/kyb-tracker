@@ -201,10 +201,11 @@ export function MapView({
             });
         }
         let line: any[] = [];
-        for (let i = 0; i < points.length; i++) {
-          const point = points[i],
+        const route = points.filter((point) => !point.markerOnly);
+        for (let i = 0; i < route.length; i++) {
+          const point = route[i],
             position = pos(point);
-          if (i && (point.bridge || point.segment !== points[i - 1].segment)) {
+          if (i && (point.bridge || point.segment !== route[i - 1].segment)) {
             draw(line);
             if (point.bridge) draw([line.at(-1), position], true);
             line = [];
@@ -212,6 +213,21 @@ export function MapView({
           line.push(position);
         }
         draw(line);
+        const dots = new Map<string, Data>();
+        for (const point of points) {
+          if (point.report) dots.set(point.lat + "," + point.lng, point);
+        }
+        for (const point of dots.values()) {
+          const dot = document.createElement("span");
+          dot.className = "report-dot";
+          dot.title = stamp(point.at);
+          new m.CustomOverlay({
+            map,
+            position: pos(point),
+            content: dot,
+            zIndex: 1,
+          });
+        }
         if (p) {
           const marker = document.createElement("div");
           marker.className = past ? "marker past" : "marker";
@@ -223,6 +239,7 @@ export function MapView({
             map,
             position: center,
             content: marker,
+            zIndex: 2,
             yAnchor: 0.86,
           });
           if (cursor.current !== null) move(cursor.current);
@@ -329,7 +346,7 @@ export function MapView({
                 </>
               ) : (
                 <>
-                  <Flag size={14} /> 서울대 → 동해
+                  <Flag size={14} /> 서울대 → 강릉
                 </>
               )}
             </b>

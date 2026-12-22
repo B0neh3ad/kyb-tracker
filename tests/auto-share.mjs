@@ -84,6 +84,10 @@ export async function testAutoShare(page, ctx, db) {
   await visibility(false);
   assert.equal((await sent).status(), 200);
   assert.equal(await count(), 2);
+  if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY) {
+    await page.locator(".map .report-dot").nth(1).waitFor();
+    await page.screenshot({ path: ".local/screen-sharing-dots.png" });
+  }
   const stopped = page.waitForResponse(
     (r) =>
       r.url().endsWith("/api") &&

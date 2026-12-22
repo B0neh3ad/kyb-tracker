@@ -97,3 +97,23 @@ test("Overlapping GPX recordings never double-count time or reorder the latest p
   assert.equal(result.points.at(-1)?.at, two[2].at);
   assert.equal(joinWalks([]).points.length, 0);
 });
+
+test("Overlaid GPS reports remain selectable without distorting GPX interpolation", () => {
+  const [a, b, c] = pathFrom([
+    point(0, 37),
+    point(120, 37.002),
+    point(240, 37.004),
+  ]);
+  const mark = {
+    ...point(60, 37.09),
+    report: true,
+    markerOnly: true,
+    meters: 0,
+  };
+  const tied = { ...mark, at: b.at };
+  const points = [a, mark, b, tied, c];
+  assert.equal(positionAt(points, 60000)?.lat, mark.lat);
+  assert.equal(positionAt(points, 120000)?.lat, tied.lat);
+  for (const time of [30000, 90000, 150000])
+    assert.deepEqual(positionAt(points, time), positionAt([a, b, c], time));
+});

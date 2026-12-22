@@ -1,7 +1,12 @@
 import { distance, Geo } from "./trip";
 
 export type Sample = Geo & { id: string; at: string; segment: number };
-export type PathPoint = Sample & { meters: number; bridge?: boolean };
+export type PathPoint = Sample & {
+  meters: number;
+  bridge?: boolean;
+  report?: boolean;
+  markerOnly?: boolean;
+};
 // 9 km/h plus the combined rounding error of two 100 m grid cells.
 export function walkLimit(gapMs: number) {
   return (gapMs / 1000) * 2.5 + 150;
@@ -47,9 +52,15 @@ export function positionAt(points: PathPoint[], time: number) {
     if (Date.parse(points[middle].at) < time) lo = middle + 1;
     else hi = middle;
   }
-  const a = points[lo - 1],
+  if (points[lo] && Date.parse(points[lo].at) === time) {
+    while (points[lo + 1] && Date.parse(points[lo + 1].at) === time) lo++;
+    return { ...points[lo], estimated: false };
+  }
+  let left = lo - 1;
+  while (points[left]?.markerOnly) left--;
+  while (points[lo]?.markerOnly) lo++;
+  const a = points[left],
     b = points[lo];
-  if (b && Date.parse(b.at) === time) return { ...b, estimated: false };
   if (!a || !b || linkMeters(a, b) === null) return null;
   const ratio =
     (time - Date.parse(a.at)) / (Date.parse(b.at) - Date.parse(a.at));

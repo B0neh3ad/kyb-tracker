@@ -435,6 +435,7 @@ try {
   );
   assert((await guest.locator(".map").boundingBox()).height >= 450);
   assert((await guest.locator(".journey-summary").boundingBox()).height < 85);
+  await guest.getByText("서울대 → 강릉").waitFor();
   await guest.screenshot({ path: ".local/screen-walk-guest.png" });
   await guest.getByRole("button", { name: "지도 전체 화면" }).click();
   assert.equal((await guest.locator(".map").boundingBox()).height, 568);
@@ -793,7 +794,7 @@ try {
   await click("내 후원");
   await click("후원글 쓰기");
   await snap(23);
-  await page.locator("textarea").fill("동해까지 힘내세요");
+  await page.locator("textarea").fill("강릉까지 힘내세요");
   await page.getByRole("switch").click();
   await click("저장");
   await wait("저장했습니다");

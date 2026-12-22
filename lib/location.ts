@@ -6,9 +6,27 @@ import { snap, distance, trip, day } from "./trip";
 // Only suppress repeated reports within the same grid cell. This never splits a route.
 const sameCellCooldown = 15 * 60_000;
 export const visible = sql`not hidden and visible<=now()`;
-export const latest = sql`(select id from kyb.points where ${visible} order by at desc limit 1)`;
+export const latest = sql`(select id from kyb.points where ${visible} order by at desc,segment desc limit 1)`;
 // Never expose the owner's ID, consent or sharing state on public tracks.
-async function recordedPath(tx: Tx, records: Record<string, any>[]) {
+async function recordedPath(tx: Tx, all: Record<string, any>[]) {
+  // A workout owns the line across its time range, including its pauses.
+  // Reports stay at their measured positions and remain addressable by pinned comments.
+  const ranges = new Map<number, { from: string; to: string }>();
+  for (const row of all) {
+    if (row.segment >= 0) continue;
+    const batchId = Math.floor(-row.segment / block);
+    const range = ranges.get(batchId);
+    if (range) range.to = row.at;
+    else ranges.set(batchId, { from: row.at, to: row.at });
+  }
+  const windows = [...ranges.values()];
+  let windowIndex = 0;
+  const records = all.filter((row) => {
+    if (row.segment < 0) return true;
+    while (windowIndex < windows.length && windows[windowIndex].to < row.at)
+      windowIndex++;
+    return windowIndex === windows.length || row.at < windows[windowIndex].from;
+  });
   const candidates = new Set<number>();
   const samples: Sample[] = records.map(
     ({ id, lat, lng, segment, at, uid, sharing_version }, i) => {
@@ -43,13 +61,31 @@ async function recordedPath(tx: Tx, records: Record<string, any>[]) {
       )
         candidates.delete(i);
   }
-  return pathFrom(samples, candidates);
+  const route = pathFrom(samples, candidates);
+  let next = 0;
+  return all.map((row) => {
+    if (route[next]?.id === row.id) {
+      const point = route[next++];
+      return row.segment < 0 ? point : { ...point, report: true };
+    }
+    const prev = route[next - 1];
+    return {
+      id: row.id,
+      lat: row.lat,
+      lng: row.lng,
+      at: row.at,
+      report: true,
+      markerOnly: true,
+      segment: prev?.segment ?? 0,
+      meters: prev?.meters ?? 0,
+    };
+  });
 }
 
 async function recalculate({ tx }: Context) {
   const retained = await rows(
     tx,
-    sql`select id,at,lat,lng,segment,meters,uid,sharing_version from kyb.points where not hidden order by at`,
+    sql`select id,at,lat,lng,segment,meters,uid,sharing_version from kyb.points where not hidden order by at,segment`,
   );
   const changes = (await recordedPath(tx, retained)).flatMap((p, i) =>
     p.meters === retained[i].meters ? [] : [{ id: p.id, meters: p.meters }],
@@ -128,8 +164,7 @@ async function insertWalk(
   check(offset < 2147481600);
   await tx.execute(sql`insert into kyb.points(id,uid,consent,sharing_version,segment,observed,at,visible,lat,lng,meters)
     select f.id,${c.me!.id},2,${version},-(${offset}::int)-f.segment,f.at,f.at,${new Date(now).toISOString()}::timestamptz,f.lat,f.lng,0
-    from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as f(id uuid,at timestamptz,lat float8,lng float8,segment int)
-    where not exists(select 1 from kyb.points where not hidden and at=f.at)`);
+    from jsonb_to_recordset(${JSON.stringify(points)}::jsonb) as f(id uuid,at timestamptz,lat float8,lng float8,segment int)`);
   const inserted = await one(
     tx,
     sql`select count(*) n from kyb.points where ${batch}=${n} and segment<0`,
@@ -147,14 +182,14 @@ export async function location(c: Context, a: string, b: any) {
       tx,
       sql`select t.id,t.at,
       (select count(*) from kyb.points where ${visible} and at<=t.at) as n
-      from kyb.points t where ${visible} and (${target}::uuid is null or t.id=${target}) order by at desc limit 1`,
+      from kyb.points t where ${visible} and (${target}::uuid is null or t.id=${target}) order by at desc,segment desc limit 1`,
     );
     if (!p) return { points: [], version: "" };
     const version = p.id + ":" + p.n;
     if (version === b.version) return { unchanged: true };
     const samples = await rows(
       tx,
-      sql`select id,lat,lng,segment,at,uid,sharing_version from kyb.points where ${visible} and at<=${p.at} order by at`,
+      sql`select id,lat,lng,segment,at,uid,sharing_version from kyb.points where ${visible} and at<=${p.at} order by at,(id=${p.id}),segment`,
     );
     if (samples.at(-1)?.id !== p.id || samples.length !== Number(p.n))
       return { points: [], version: "" };
@@ -304,7 +339,7 @@ export async function location(c: Context, a: string, b: any) {
   const g = snap({ lat, lng }),
     last = await one(
       tx,
-      sql`select * from kyb.points where not hidden order by at desc limit 1`,
+      sql`select * from kyb.points where not hidden order by at desc,segment desc limit 1`,
     );
   const gap = last ? now - +new Date(last.at) : Infinity,
     d = last ? distance(g, { lat: last.lat, lng: last.lng }) : 0;

@@ -173,10 +173,10 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
     id: oldCheer.id,
     body: "답글",
   });
-  await admin.send("profile", { ...data, nickname: "동해 가자" });
+  await admin.send("profile", { ...data, nickname: "강릉 가자" });
   for (const item of [oldPost, oldComment, oldCheer, oldReply]) {
     const entry = (await guest.send("entry", item)).items[0];
-    assert.equal(entry.nickname, "동해 가자");
+    assert.equal(entry.nickname, "강릉 가자");
     assert(!JSON.stringify(entry).includes(data.email));
   }
   for (const c of [member, guest, admin]) await c.send("report", {}, 403);
@@ -418,6 +418,56 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert.equal((await guest.send("track")).points.length, 0);
   await guest.send("feed", { kind: "all" });
   await guest.send("feed", { id: post.id });
+  // A later workout can cover reports, even at exactly the same timestamp.
+  await owner.send("resume");
+  const overlayVersion = (await owner.send("sharing")).version;
+  const directId = uuid(),
+    automaticId = uuid();
+  const shift = (id: string, t: number) => {
+    const date = new Date(t);
+    return sql`update kyb.points set at=${date}, observed=${date}, visible=${date} where id=${id}`;
+  };
+  await owner.send("report", {
+    ...p,
+    version: overlayVersion,
+    id: directId,
+    observed: Date.now(),
+    consent: "immediate",
+  });
+  await shift(directId, t0 + 30000);
+  await owner.send("report", {
+    ...autoReport,
+    version: overlayVersion,
+    id: automaticId,
+    observed: Date.now(),
+    lat: p.lat + 0.001,
+  });
+  await shift(automaticId, t0 + 60000);
+  const original = (await guest.send("track")).points;
+  assert.equal(original.length, 2);
+  assert(original.every((i: any) => i.report && !i.markerOnly));
+  await owner.send("importWalk", { ...walk, version: overlayVersion });
+  const overlay = (await guest.send("track")).points;
+  assert.equal(overlay.length, 6);
+  const recorded = overlay.filter((i: any) => i.report);
+  const position = ({ id, lat, lng, at }: any) => ({ id, lat, lng, at });
+  assert.deepEqual(recorded.map(position), original.map(position));
+  assert(recorded.every((i: any) => i.markerOnly));
+  const line = overlay.filter((i: any) => !i.markerOnly);
+  const routeInfo = ({ lat, lng, segment, meters }: any) => ({
+    lat,
+    lng,
+    segment,
+    meters,
+  });
+  assert.deepEqual(line.map(routeInfo), track.map(routeInfo));
+  assert.equal(
+    (await guest.send("track", { pin: automaticId })).points.at(-1).id,
+    automaticId,
+  );
+  await owner.send("deleteWalk", { id: line[0].id });
+  assert.deepEqual((await guest.send("track")).points, original);
+  await owner.send("hide");
   const account = (
     await admin.send("account", {
       bank: "신한은행",

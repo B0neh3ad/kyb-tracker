@@ -92,7 +92,11 @@ export function useAutoShare(uid?: string) {
         generation === token &&
         !document.hidden &&
         localStorage.getItem(key) === stored;
-      setStatus((current) => (current === "active" ? "active" : "locating"));
+      setStatus((current) =>
+        current === "active" && event?.type !== shareNow
+          ? "active"
+          : "locating",
+      );
       setError("");
       try {
         // A direct tap starts GPS synchronously. Background timers must check
@@ -236,43 +240,38 @@ export function ShareControl({ auto }: { auto: AutoShare }) {
         }
       });
   }
+  const locating = auto.status === "locating";
+  const active = auto.status === "active";
+  const message = on ? auto.error : permissionError;
   return (
     <div className="auto-share">
+      {message && <small role="status">{message}</small>}
       <div className="row">
-        {(!on || auto.status === "failed") && (
-          <button disabled={stopping} onClick={on ? requestNow : start}>
+        <button
+          aria-label={active ? "지금 위치 공유" : "위치 공유"}
+          disabled={stopping || locating}
+          onClick={on ? requestNow : start}
+        >
+          {locating ? (
+            <LoaderCircle className="animate-spin" size={17} />
+          ) : (
             <LocateFixed size={17} />
-            위치 공유
-          </button>
-        )}
+          )}
+          <span>
+            {locating ? "확인 중" : active ? "지금 공유" : "위치 공유"}
+            {!on ? (
+              <small>접속 시 자동 공개</small>
+            ) : (
+              active && <small>자동 공유 중</small>
+            )}
+          </span>
+        </button>
         {on && (
           <button aria-label="자동 위치 공유 중지" onClick={stop}>
-            {auto.status === "locating" ? (
-              <>
-                <LoaderCircle className="animate-spin" size={16} />
-                위치 확인 중
-              </>
-            ) : auto.status === "active" ? (
-              "자동 공유 중"
-            ) : (
-              "중지"
-            )}
             <Pause size={15} fill="currentColor" />
           </button>
         )}
       </div>
-      {!on && !stopping && (
-        <small className="share-explainer">
-          {permissionError && (
-            <strong className="block mb-1">{permissionError}</strong>
-          )}
-          위치 공유를 누르면 이 브라우저에서 접속 시와 이용 중 약 1분마다 위치를
-          확인해 100m 단위로 즉시 공개합니다. 여정 후에도 기록이 남습니다.
-        </small>
-      )}
-      {auto.error && (
-        <small role="status">{auto.error} · 자동 재시도 예정</small>
-      )}
     </div>
   );
 }

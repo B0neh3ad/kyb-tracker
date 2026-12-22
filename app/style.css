@@ -1234,53 +1234,74 @@ button.record-info:disabled {
 .tracker-screen .notice {
   bottom: calc(152px + env(safe-area-inset-bottom));
 }
+.report-dot {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid white;
+  background: #074738;
+  box-shadow:
+    0 0 0 1px #07473888,
+    0 1px 4px #143d3240;
+}
 .auto-share {
   position: absolute;
-  top: 16px;
-  left: 66px;
-  max-width: calc(100% - 132px);
+  right: 16px;
+  bottom: 108px;
   z-index: 6;
 }
 .auto-share .row {
   background: var(--ink);
   gap: 0;
-  border-radius: 24px;
+  border-radius: 23px;
   box-shadow: 0 3px 12px #15382f29;
-  width: fit-content;
 }
 .auto-share button {
   color: white;
   font-size: 13px;
+  font-weight: 650;
   min-height: 44px;
-  padding: 0 12px;
-  gap: 5px;
+  padding-inline: 13px;
+  gap: 6px;
+  line-height: 1.25;
 }
 .auto-share button + button {
   border-left: 1px solid #ffffff50;
+  width: 40px;
 }
-.auto-share small {
-  color: #7a390e;
+.auto-share button small {
+  color: #c5f1dc;
+  font-size: 10px;
+  margin-top: 1px;
+}
+.auto-share > small {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  width: min(220px, calc(100vw - 48px));
+  color: #823400;
   background: white;
   border-radius: 12px;
-  padding: 6px 10px;
-  margin-top: 5px;
+  padding: 8px 10px;
   box-shadow: 0 3px 12px #15382f29;
-  width: min(260px, calc(100vw - 100px));
-  margin-left: -50px;
-  line-height: 1.5;
 }
-.auto-share .share-explainer {
-  color: var(--ink);
+.map:has(.locate) .auto-share > small {
+  right: 52px;
+  width: min(220px, calc(100vw - 88px));
 }
-.auto-share .share-explainer strong {
-  color: #9e4017;
+.map:has(.auto-share) .locate {
+  bottom: 162px;
 }
+.map:not(:has(.mapcard)) .auto-share,
 .map-wide .auto-share {
-  margin-top: env(safe-area-inset-top);
+  bottom: calc(32px + env(safe-area-inset-bottom));
 }
-.auto-share:has(small) ~ .bridge-note {
-  top: auto;
-  bottom: 115px;
+.map-wide:has(.auto-share) .locate {
+  bottom: calc(86px + env(safe-area-inset-bottom));
+}
+.map:has(.timeline-range) .auto-share {
+  bottom: calc(192px + env(safe-area-inset-bottom));
 }
 .map-size {
   left: 14px;

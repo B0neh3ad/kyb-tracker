@@ -2,7 +2,7 @@ import "pretendard/dist/web/variable/pretendardvariable.css";
 import "./style.css";
 export const metadata = {
   title: "김용범 트래커",
-  description: "서울대 → 동해 국토중장정",
+  description: "서울대 → 강릉 국토중장정",
   icons: { icon: "/turtle.svg" },
 };
 export const viewport = {
