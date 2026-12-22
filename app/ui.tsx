@@ -29,6 +29,7 @@ type Store = {
   refresh: () => Promise<any>;
   run: (f: () => Promise<any>) => Promise<void>;
   donations: boolean;
+  pending: { count: number; latest: number };
   now: number;
   revision: number;
   page: string;
@@ -56,6 +57,8 @@ export async function api(a: string, b: Data = {}, blob?: Blob) {
   });
   const data = await res.json();
   if (!res.ok) throw Error(data.error || "다시 시도해 주세요");
+  if (["request", "revise", "approve", "cancel"].includes(a))
+    window.dispatchEvent(new Event("kyb-donations-changed"));
   return data;
 }
 export function useData(a: string, b: Data = {}) {

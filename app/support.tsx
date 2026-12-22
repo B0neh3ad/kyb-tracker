@@ -48,8 +48,34 @@ function Badge({ item }: { item: Data }) {
     </span>
   );
 }
+function PendingList() {
+  const { pending, go } = useApp();
+  const { items } = useData("reviews", {
+    pendingOnly: true,
+    count: pending.count,
+    latest: pending.latest,
+  });
+  return (
+    <section className="pending-list">
+      <button onClick={() => go("후원 관리")}>
+        <b>검토 대기 {pending.count}건</b>
+        <span className="ml-auto">전체 보기</span>
+        <ChevronRight size={15} />
+      </button>
+      {items?.map((r: Data) => (
+        <button key={r.id} onClick={() => go("후원 검토", r)}>
+          <span className="truncate">
+            {r.sender || r.nickname || r.guest_name || "비회원"}
+          </span>
+          <b className="ml-auto">{money(r.amount)}</b>
+          <ChevronRight size={15} />
+        </button>
+      ))}
+    </section>
+  );
+}
 function Dashboard() {
-  const { go, me, toast, run, arg, admin } = useApp();
+  const { go, me, toast, run, arg, admin, pending } = useApp();
   const data = useData("support"),
     a = data.account;
   const [section, set] = useState(arg.section || "순위");
@@ -67,6 +93,7 @@ function Dashboard() {
               <HandHeart size={17} />내 후원
             </button>
           </div>
+          {admin && pending.count > 0 && <PendingList />}
           {section === "순위" &&
             (a ? (
               <div className="box green">
@@ -442,9 +469,11 @@ function RequestForm({ manual }: { manual: boolean }) {
   );
 }
 function Review() {
-  const { go } = useApp(),
+  const { go, pending } = useApp(),
     [filter, set] = useState("검토 대기");
-  const all = useData("reviews").items || [],
+  const all =
+      useData("reviews", { count: pending.count, latest: pending.latest })
+        .items || [],
     account = useData("support").account;
   const items = all.filter((r: Data) => status[r.status] === filter);
   return (

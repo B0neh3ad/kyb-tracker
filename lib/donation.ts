@@ -66,12 +66,22 @@ export async function donation(c: Context, a: string, b: any) {
       )),
     };
   }
+  if (a === "pendingDonations") {
+    check(admin);
+    // Compare timestamps as well as counts. New and resolved requests may cancel out.
+    return one(
+      tx,
+      sql`select count(*)::int as count,
+      (extract(epoch from max(updated))*1000000)::bigint as latest
+      from kyb.requests where status='pending'`,
+    );
+  }
   if (a === "reviews" || a === "ledger") {
     check(admin);
     const items = await rows(
       tx,
       a === "reviews"
-        ? sql`select r.id,r.uid,r.account,r.sender,r.amount,r.mode,r.guest_name,r.map_message,r.status,r.reason,r.at,r.version,u.nickname,u.avatar,u.color from kyb.requests r left join kyb.users u on r.uid=u.id where status!='cancelled' order by r.updated desc`
+        ? sql`select r.id,r.uid,r.account,r.sender,r.amount,r.mode,r.guest_name,r.map_message,r.status,r.reason,r.at,r.version,u.nickname,u.avatar,u.color from kyb.requests r left join kyb.users u on r.uid=u.id where ${b.pendingOnly ? sql`r.status='pending'` : sql`r.status!='cancelled'`} order by r.updated desc ${b.pendingOnly ? sql`limit 3` : sql``}`
         : sql`select d.*,u.nickname from kyb.deposits d left join kyb.users u on d.uid=u.id where cancelled is null order by d.at desc`,
     );
     return { items: items.map((i) => ({ ...i, sender: open(i.sender) })) };

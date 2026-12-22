@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useState, useRef, type UIEvent } from "react";
 import {
+  Bell,
+  X,
   Menu,
   CircleUserRound,
   Map,
@@ -11,6 +13,7 @@ import {
   Rows2,
 } from "lucide-react";
 import { App, Data, api, session, Turtle } from "./ui";
+import { usePendingDonations } from "./use-pending-donations";
 import { useKeyboard } from "./use-keyboard";
 import { trip, tabs } from "../lib/trip";
 import { LocationHistory, RouteDemo } from "./locations";
@@ -149,6 +152,10 @@ export default function Page() {
         mobile: matchMedia("(max-width: 760px)").matches,
       }).catch(() => {});
   }, [page, state.csrf]);
+  const { pending, banner, dismiss } = usePendingDonations(
+    admin && state.donations ? me.id : undefined,
+    page === "후원",
+  );
   const journey = trip(now);
   const auto = useAutoShare(owner && journey.open ? me.id : undefined);
   return (
@@ -164,6 +171,7 @@ export default function Page() {
         toast,
         refresh,
         donations: state.donations,
+        pending,
         now,
         revision,
         page,
@@ -300,6 +308,11 @@ export default function Page() {
                     (i !== 2 || state.donations) && (
                       <button
                         aria-label={t === "내 프로필" ? "프로필" : t}
+                        aria-description={
+                          t === "후원" && pending.count
+                            ? `검토 대기 ${pending.count}건`
+                            : undefined
+                        }
                         aria-current={page === t ? "page" : undefined}
                         className={page === t ? "current" : ""}
                         key={t}
@@ -307,6 +320,11 @@ export default function Page() {
                       >
                         <span>
                           <Icon size={23} aria-hidden="true" />
+                          {t === "후원" && pending.count > 0 && (
+                            <b aria-hidden="true" className="pending-badge">
+                              {pending.count > 99 ? "99+" : pending.count}
+                            </b>
+                          )}
                         </span>
                       </button>
                     )
@@ -315,6 +333,22 @@ export default function Page() {
               </nav>
             )}
           </>
+        )}
+        {banner && main && page !== "후원" && (
+          <aside className="pending-banner" aria-live="polite">
+            <button
+              onClick={() => {
+                dismiss();
+                home("후원");
+              }}
+            >
+              <Bell size={17} />
+              후원 신청 {pending.count}건<b>확인하기</b>
+            </button>
+            <button aria-label="후원 알림 닫기" onClick={dismiss}>
+              <X size={17} />
+            </button>
+          </aside>
         )}
         {message && (
           <div role="status" className="notice">

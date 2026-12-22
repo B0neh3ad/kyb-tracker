@@ -554,7 +554,23 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await guest.send("reviews", {}, 403);
   await guest.send("request", { ...guestBody, consent: false }, 403);
   await guest.send("request", { ...guestBody, guest_name: "   " }, 400);
+  for (const c of [guest, member]) {
+    await c.send("pendingDonations", {}, 403);
+    await c.send("reviews", { pendingOnly: true }, 403);
+  }
+  const pendingBefore = await admin.send("pendingDonations");
   await guest.send("request", guestBody);
+  const pendingAfter = await owner.send("pendingDonations");
+  assert.equal(pendingAfter.count, pendingBefore.count + 1);
+  assert.deepEqual(Object.keys(pendingAfter).sort(), ["count", "latest"]);
+  assert.deepEqual(await admin.send("pendingDonations"), pendingAfter);
+  const pendingItems = (await owner.send("reviews", { pendingOnly: true }))
+    .items;
+  assert.equal(pendingItems[0].id, guestId);
+  assert(
+    pendingItems.length <= 3 &&
+      pendingItems.every((i: any) => i.status === "pending"),
+  );
   const guestItems = async () => (await guest.send("guestRequests")).items;
   assert.equal((await guestItems())[0].status, "pending");
   assert(!JSON.stringify(await guestItems()).includes("secret-"));
@@ -573,12 +589,24 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   assert(!("guest" in review));
   await admin.send("revise", { id: guestId, version: 1, reason: "확인" });
   assert.equal((await guestItems())[0].reason, "확인");
+  assert.equal(
+    (await owner.send("pendingDonations")).count,
+    pendingBefore.count,
+  );
   const cheer = "힘내요! 🐢";
   await guest.send("request", { ...guestBody, version: 2, map_message: cheer });
   assert.equal((await guestItems())[0].map_message, cheer);
+  assert(
+    Number((await admin.send("pendingDonations")).latest) >
+      Number(pendingAfter.latest),
+  );
   const approval = { id: guestId, version: 3, confirmed: true };
   await admin.send("approve", approval);
   await admin.send("approve", approval, 409);
+  assert.equal(
+    (await admin.send("pendingDonations")).count,
+    pendingBefore.count,
+  );
   assert.deepEqual((await bubbles())[0], {
     message: cheer,
     nickname: guestBody.guest_name,

@@ -766,15 +766,20 @@ try {
   await click("후원 등록");
   await wait("검토 대기");
   await snap(26);
-  await back();
-  await menu();
-  await click("후원 관리");
-  await page.locator("button.line").first().click();
+  await page.locator("nav .pending-badge").waitFor();
+  await click("트래커");
+  await page.locator(".pending-banner button").first().click();
+  await page
+    .locator(".pending-list")
+    .getByText("테스트 후원자", { exact: true })
+    .click();
   await snap(29);
   page.once("dialog", (d) => d.accept("입금자명 확인"));
   await click("수정 요청");
-  await back();
-  await back();
+  await page
+    .locator(".pending-list")
+    .getByText("테스트 후원자", { exact: true })
+    .waitFor({ state: "detached" });
   await click("내 후원");
   await page.getByText("입금자명 확인").click();
   await snap(27);
