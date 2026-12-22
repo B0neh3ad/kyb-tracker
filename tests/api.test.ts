@@ -253,11 +253,11 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   const combined = (await guest.send("track")).points;
   assert.equal(combined.length, 6);
   assert.equal(combined[4].bridge, true);
-  assert.equal(combined[4].segment, combined[3].segment);
+  assert.notEqual(combined[4].segment, combined[3].segment);
   assert(combined[4].meters > combined[3].meters);
   await sql`insert into kyb.audit(uid,action,at) values(${(await owner.state()).me.id},'stop',${breakTime})`;
   const interrupted = (await guest.send("track")).points;
-  assert(!interrupted[4].bridge);
+  assert(interrupted[4].bridge);
   assert.notEqual(interrupted[4].segment, interrupted[3].segment);
   await owner.send("deleteWalk", { id: combined[4].id });
   assert.deepEqual((await guest.send("track")).points, track);
@@ -267,7 +267,7 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   await owner.send("importWalk", { ...nextWalk, version });
   const split = (await guest.send("track")).points;
   assert.equal(split.length, 6);
-  assert(!split[4].bridge);
+  assert(split[4].bridge);
   assert.notEqual(split[3].segment, split[4].segment);
   await owner.send("deleteWalk", { id: split[4].id });
   await owner.send("deleteWalk", { id: workout.id });

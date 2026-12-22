@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Trash2, MapPin, Plus } from "lucide-react";
 import { api, Choice, Data, Top, useApp } from "./ui";
 import { distance, snap, stamp } from "../lib/trip";
-import { pathFrom, Sample, walkLimit } from "../lib/path";
+import { pathFrom, Sample } from "../lib/path";
 import { MapView } from "./map";
 import { WalkImport } from "./walk";
 import {
@@ -235,7 +235,6 @@ export function RouteDemo() {
       ? snap({ lat: +lat, lng: +lng })
       : null;
   const meters = previous && candidate ? distance(previous, candidate) : null;
-  const limit = walkLimit(minutes * 60000);
   function add() {
     if (!candidate) return toast("국내 좌표를 입력하세요");
     const at = samples.length
@@ -348,22 +347,10 @@ export function RouteDemo() {
               </select>
             </label>
             {meters !== null && (
-              <small
-                aria-live="polite"
-                className={meters > limit ? "danger" : ""}
-              >
-                {meters === 0 ? (
-                  "같은 격자 안이라 새 선이 보이지 않아요."
-                ) : (
-                  <>
-                    직선거리 {(meters / 1000).toFixed(2)} km / {minutes}분 기준{" "}
-                    {(limit / 1000).toFixed(2)} km까지 연결
-                    <br />
-                    {meters > limit
-                      ? "도보 속도를 초과해 구간이 분리됩니다."
-                      : "이전 지점과 연결됩니다."}
-                  </>
-                )}
+              <small aria-live="polite">
+                {meters === 0
+                  ? "같은 격자 안이라 새 선이 보이지 않아요."
+                  : `직선거리 ${(meters / 1000).toFixed(2)} km · 이전 지점과 연결됩니다.`}
               </small>
             )}
             <button className="primary" onClick={add}>
@@ -378,13 +365,7 @@ export function RouteDemo() {
                 <RecordRow
                   key={p.id}
                   item={p}
-                  description={
-                    i === 0
-                      ? "시작"
-                      : points[i - 1].segment !== p.segment
-                        ? "구간 분리"
-                        : "연결"
-                  }
+                  description={i === 0 ? "시작" : "연결"}
                   remove={() => update(samples.filter((s) => s.id !== p.id))}
                 />
               ))}

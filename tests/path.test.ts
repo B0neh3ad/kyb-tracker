@@ -1,12 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  joinWalks,
-  walkLimit,
-  pathFrom,
-  positionAt,
-  linkMeters,
-} from "../lib/path";
+import { joinWalks, pathFrom, positionAt, linkMeters } from "../lib/path";
 const point = (seconds: number, lat: number, segment = 1) => ({
   id: String(seconds),
   lat,
@@ -29,43 +23,20 @@ test("Time interpolation uses elapsed time and does not add reports", () => {
   assert.equal(positionAt(points, 600001), null);
   assert.equal(points.length, 3);
 });
-test("An isolated report adds no distance. Removing it reconnects feasible endpoints only", () => {
+test("Distant reports connect across short intervals and sharing changes", () => {
   const a = point(0, 37),
-    b = point(300, 37.02),
-    c = point(600, 37.006);
+    b = point(60, 37.2, 2),
+    c = point(120, 37.21, 2);
   const route = pathFrom([a, b, c]);
-  assert.deepEqual(
-    route.map((x) => x.segment),
-    [0, 1, 2],
-  );
-  assert.equal(route.at(-1)?.meters, 0);
-  assert.equal(positionAt(route, 90000), null);
-  assert.equal(positionAt(route, 300000)?.estimated, false);
-  const clean = pathFrom([a, c]);
-  assert.equal(clean[1].meters, 667);
-  assert(positionAt(clean, 300000)?.estimated);
-  assert.equal(linkMeters(a, point(600, 37.006, 2)), null);
-});
-
-test("Long gaps use the same speed check, keeping explicit sharing boundaries", () => {
-  const a = point(0, 37);
-  for (const seconds of [901, 1200, 1800, 3600, 7200, 14400]) {
-    const meters = Math.floor(walkLimit(seconds * 1000));
-    const atLimit = point(seconds, 37 + meters / 111200);
-    const tooFast = point(seconds, 37 + (meters + 1) / 111200);
-    assert.equal(linkMeters(a, atLimit), meters);
-    assert.equal(linkMeters(a, tooFast), null);
-    assert.equal(linkMeters(a, { ...atLimit, segment: 2 }), null);
-    assert(positionAt(pathFrom([a, atLimit]), seconds * 500)?.estimated);
-    assert.equal(positionAt(pathFrom([a, tooFast]), seconds * 500), null);
-  }
-  assert.equal(walkLimit(3600000), 9150);
-  assert.equal(walkLimit(7200000), 18150);
+  assert.equal(route[1].meters, 22240);
+  assert.equal(route[2].meters, 23352);
+  assert.equal(positionAt(route, 30000)?.lat, 37.1);
+  assert.equal(pathFrom([a, c])[1].meters, 23352);
   assert.equal(linkMeters(a, a), null);
   assert.equal(linkMeters(a, point(-60, 37.005)), null);
 });
 
-test("GPX previews order workouts by time, bridge viable gaps and keep track breaks", () => {
+test("GPX previews bridge files and track breaks", () => {
   const first = [point(0, 37), point(60, 37.001)];
   const second = [
     point(1200, 37.02),
@@ -77,15 +48,14 @@ test("GPX previews order workouts by time, bridge viable gaps and keep track bre
     result.points.map((p) => p.lat),
     [37, 37.001, 37.02, 37.021, 37.022],
   );
-  assert.equal(result.bridges, 1);
+  assert.equal(result.bridges, 2);
   assert.equal(result.points[2].bridge, true);
-  assert.equal(result.points[4].meters, result.points[3].meters);
+  assert(result.points[4].meters > result.points[3].meters);
   assert.notEqual(result.points[4].segment, result.points[3].segment);
   assert.equal(result.points.at(-1)?.at, second[2].at);
-  const impossible = joinWalks([first, [point(120, 37.2), point(180, 37.201)]]);
-  assert.equal(impossible.separated, 1);
-  assert.equal(impossible.bridges, 0);
-  assert.equal(impossible.points.at(-1)?.meters, 222);
+  const distant = joinWalks([first, [point(120, 37.2), point(180, 37.201)]]);
+  assert.equal(distant.bridges, 1);
+  assert.equal(distant.points.at(-1)?.meters, 22351);
 });
 test("Overlapping GPX recordings never double-count time or reorder the latest point", () => {
   const one = [point(0, 37), point(60, 37.001), point(120, 37.002)];

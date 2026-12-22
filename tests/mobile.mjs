@@ -842,7 +842,7 @@ try {
   await click("테스트 위치 추가");
   await page.getByLabel("위도").fill("37.48");
   await click("테스트 위치 추가");
-  await wait("구간 분리");
+  await wait("연결");
   await page.getByLabel("위도").fill("37.464");
   await click("테스트 위치 추가");
   await snap("demo");

@@ -159,18 +159,10 @@ export function WalkImport({ test }: { test?: TestMode }) {
                   {stamp(points[0].at)} ~ {stamp(latest.at)}
                 </small>
               </div>
-              {(joined.bridges > 0 ||
-                joined.separated > 0 ||
-                joined.overlap) && (
+              {(joined.bridges > 0 || joined.overlap) && (
                 <div>
                   {joined.bridges > 0 && (
                     <small>주황색 점선은 기록 사이의 추정 경로입니다.</small>
-                  )}
-                  {joined.separated > 0 && (
-                    <small>
-                      도보 속도를 넘거나 기록이 끊긴 {joined.separated}곳은
-                      연결하지 않았어요.
-                    </small>
                   )}
                   {test && joined.overlap && (
                     <small>

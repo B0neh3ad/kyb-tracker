@@ -583,10 +583,7 @@ export function MapView({
               </small>
             </>
           ) : (
-            <small>
-              도보 속도를 벗어났거나 서로 다른 공유 구간 사이에서는 위치를
-              추정하지 않습니다.
-            </small>
+            <small>이 시각의 위치를 확인할 수 없어요.</small>
           )}
         </section>
       )}

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { Context, one, rows, check, audit, type Tx } from "./db";
+import { Context, one, rows, check, audit } from "./db";
 import { pathFrom, linkMeters, type Sample } from "./path";
 import { snap, distance, trip, day } from "./trip";
 // Only suppress repeated reports within the same grid cell. This never splits a route.
@@ -8,7 +8,7 @@ const sameCellCooldown = 15 * 60_000;
 export const visible = sql`not hidden and visible<=now()`;
 export const latest = sql`(select id from kyb.points where ${visible} order by at desc,segment desc limit 1)`;
 // Never expose the owner's ID, consent or sharing state on public tracks.
-async function recordedPath(tx: Tx, all: Record<string, any>[]) {
+function recordedPath(all: Record<string, any>[]) {
   // A workout owns the line across its time range, including its pauses.
   // Reports stay at their measured positions and remain addressable by pinned comments.
   const ranges = new Map<number, { from: string; to: string }>();
@@ -27,41 +27,17 @@ async function recordedPath(tx: Tx, all: Record<string, any>[]) {
       windowIndex++;
     return windowIndex === windows.length || row.at < windows[windowIndex].from;
   });
-  const candidates = new Set<number>();
-  const samples: Sample[] = records.map(
-    ({ id, lat, lng, segment, at, uid, sharing_version }, i) => {
-      const prev = records[i - 1];
-      if (
-        prev &&
-        prev.uid === uid &&
-        segment < 0 &&
-        prev.segment < 0 &&
-        sharing_version != null &&
-        sharing_version === prev.sharing_version &&
-        Math.floor(-segment / block) !== Math.floor(-prev.segment / block)
-      )
-        candidates.add(i);
-      return { id, lat, lng, segment, at };
-    },
+  // A sharing version guards writes. All visible reports share one line,
+  // including those recorded after a pause or browser change.
+  const route = pathFrom(
+    records.map(({ id, lat, lng, segment, at }) => ({
+      id,
+      lat,
+      lng,
+      at,
+      segment: segment < 0 ? segment : 0,
+    })),
   );
-  // Two workouts may have been recorded across a stop and uploaded together later.
-  if (candidates.size) {
-    const stops = await rows(
-      tx,
-      sql`select uid,at from kyb.audit where action in ('stop','hide','resume') and at between ${samples[0].at} and ${samples.at(-1)!.at}`,
-    );
-    for (const i of candidates)
-      if (
-        stops.some(
-          ({ uid, at }) =>
-            uid === records[i].uid &&
-            samples[i - 1].at <= at &&
-            at <= samples[i].at,
-        )
-      )
-        candidates.delete(i);
-  }
-  const route = pathFrom(samples, candidates);
   let next = 0;
   return all.map((row) => {
     if (route[next]?.id === row.id) {
@@ -85,9 +61,9 @@ async function recordedPath(tx: Tx, all: Record<string, any>[]) {
 async function recalculate({ tx }: Context) {
   const retained = await rows(
     tx,
-    sql`select id,at,lat,lng,segment,meters,uid,sharing_version from kyb.points where not hidden order by at,segment`,
+    sql`select id,at,lat,lng,segment,meters from kyb.points where not hidden order by at,segment`,
   );
-  const changes = (await recordedPath(tx, retained)).flatMap((p, i) =>
+  const changes = recordedPath(retained).flatMap((p, i) =>
     p.meters === retained[i].meters ? [] : [{ id: p.id, meters: p.meters }],
   );
   if (changes.length)
@@ -96,7 +72,7 @@ async function recalculate({ tx }: Context) {
 }
 
 // Regular reports use nonnegative sharing versions. Each Apple workout
-// reserves one block of negative segment IDs so pauses stay disconnected
+// reserves one block of negative segment IDs to distinguish recorded stretches
 // and the owner can remove the workout as one unit.
 const block = 2048;
 const batch = sql`((-segment) / ${block}::int)`;
@@ -196,15 +172,15 @@ export async function location(c: Context, a: string, b: any) {
       from kyb.points t where ${visible} and (${target}::uuid is null or t.id=${target}) order by at desc,segment desc limit 1`,
     );
     if (!p) return { points: [], version: "" };
-    const version = p.id + ":" + p.n;
+    const version = "continuous:" + p.id + ":" + p.n;
     if (version === b.version) return { unchanged: true };
     const samples = await rows(
       tx,
-      sql`select id,lat,lng,segment,at,uid,sharing_version from kyb.points where ${visible} and at<=${p.at} order by at,(id=${p.id}),segment`,
+      sql`select id,lat,lng,segment,at from kyb.points where ${visible} and at<=${p.at} order by at,(id=${p.id}),segment`,
     );
     if (samples.at(-1)?.id !== p.id || samples.length !== Number(p.n))
       return { points: [], version: "" };
-    return { version, points: await recordedPath(tx, samples) };
+    return { version, points: recordedPath(samples) };
   }
   check(owner);
   if (a === "locationHistory") {
@@ -418,17 +394,16 @@ export async function location(c: Context, a: string, b: any) {
   if (
     automatic &&
     last &&
-    (gap < 60000 ||
-      (d === 0 && gap <= sameCellCooldown && state.version === last.segment))
+    d === 0 &&
+    gap <= sameCellCooldown &&
+    state.version === last.segment
   )
     return { skipped: true };
   if (last)
     check(
       observed > +new Date(last.observed) &&
-        (writing || gap >= 60000) &&
-        d < gap * 0.01 + 200 &&
         (d > 0 || gap > sameCellCooldown || state.version !== last.segment),
-      "최근 보고와 중복되거나 이동 범위를 벗어났습니다",
+      "최근 보고와 중복되거나 이전에 측정된 위치입니다",
       400,
     );
 
