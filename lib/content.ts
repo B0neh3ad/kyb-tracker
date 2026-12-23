@@ -125,9 +125,23 @@ export async function content(c: Context, a: string, b: any) {
           sql`select id from kyb.entries where parent=${id} and id=${reply} and not hidden`,
         )),
     );
-  return one(
+  const postId =
+    post && b.postId !== undefined ? z.uuid().parse(b.postId) : null;
+  const photoIds = sql`array(select jsonb_array_elements_text(${JSON.stringify(photos)}::jsonb)::uuid)`;
+  const inserted = await one(
     tx,
-    sql`insert into kyb.entries(kind,uid,guest,name,body,photos,parent,reply,deposit,point,published)
- values(${kind},${me?.id || null},${me ? null : actor},${me ? null : alias(b.name)},${body},array(select jsonb_array_elements_text(${JSON.stringify(photos)}::jsonb)::uuid) ,${thanks ? null : id},${reply},${thanks ? id : null},${post && b.noPin ? sql`null` : latest},${!thanks || b.published === true}) returning id`,
+    sql`insert into kyb.entries(id,kind,uid,guest,name,body,photos,parent,reply,deposit,point,published)
+ values(${postId ?? sql`default`},${kind},${me?.id || null},${me ? null : actor},${me ? null : alias(b.name)},${body},${photoIds},${thanks ? null : id},${reply},${thanks ? id : null},${post && b.noPin ? sql`null` : latest},${!thanks || b.published === true}) on conflict(id) do nothing returning id`,
   );
+  if (inserted) return inserted;
+  // Only acknowledge a retry by the original author with the same content.
+  // Never overwrite an existing entry or move its location on a retry.
+  const prior =
+    postId &&
+    (await one(
+      tx,
+      sql`select id from kyb.entries where id=${postId} and kind='post' and uid=${me!.id} and body=${body} and photos=${photoIds} and not hidden`,
+    ));
+  check(prior, "이미 등록된 내역입니다", 409);
+  return prior;
 }

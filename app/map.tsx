@@ -167,7 +167,8 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
       }
       try {
         const data = await api("track", {
-          pin,
+          // The writer only needs the latest public timestamp. Other pins are UUIDs.
+          ...(pin === "latest" ? { latestOnly: true } : { pin }),
           version,
           bubbles: withBubbles,
           notes: withNotes,
@@ -177,7 +178,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
         if (withBubbles) setBubbles(data.bubbles || []);
         if (withNotes) setNotes(data.notes || []);
         if (!data.unchanged) {
-          version = data.version;
+          version = data.version ?? "";
           set(data.points);
         }
       } catch {

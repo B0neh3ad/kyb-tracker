@@ -163,6 +163,14 @@ export async function pointNotes({ tx }: Context) {
 export async function location(c: Context, a: string, b: any) {
   const { tx, owner } = c;
   if (a === "track") {
+    // The post editor only shows the timestamp of the last public report.
+    if (b.latestOnly === true && !b.pin) {
+      const points = await rows(
+        tx,
+        sql`select at from kyb.points where ${visible} order by at desc,segment desc limit 1`,
+      );
+      return { points };
+    }
     const target = b.pin ? z.uuid().parse(b.pin) : null;
     // A removal can change a path even when the last point is unchanged.
     const p = await one(

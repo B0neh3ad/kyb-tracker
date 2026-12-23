@@ -326,11 +326,32 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   });
   await sql`update kyb.points set at=at-interval '14 minutes',visible=visible-interval '14 minutes' where id=${p.id}`;
   assert.equal((await guest.send("track")).points[0].lat, snap(p).lat);
+  const latest = await guest.send("track", { latestOnly: true });
+  assert.deepEqual(latest.points, [
+    { at: (await guest.send("track")).points.at(-1).at },
+  ]);
   const post = await admin.send("write", {
     kind: "post",
     photos: [],
     body: "test",
   });
+  // A different author cannot claim an existing post as a successful retry.
+  await owner.send(
+    "write",
+    { kind: "post", photos: [], body: "test", postId: post.id },
+    409,
+  );
+  const own = await owner.send("write", {
+    kind: "post",
+    photos: [],
+    body: "원본",
+    noPin: true,
+  });
+  await owner.send(
+    "write",
+    { kind: "post", photos: [], body: "수정", postId: own.id },
+    409,
+  );
   const comment = await guest.send("write", {
     kind: "comment",
     id: post.id,
