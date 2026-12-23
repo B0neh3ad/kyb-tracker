@@ -6,25 +6,45 @@ export type PathPoint = Sample & {
   bridge?: boolean;
   report?: boolean;
   markerOnly?: boolean;
+  // Interior vertices on the incoming link, never independent GPS reports.
+  via?: Geo[];
 };
-export function linkMeters(a: Sample, b: Sample) {
-  return Date.parse(b.at) > Date.parse(a.at) ? distance(a, b) : null;
+export function linkMeters(a: Sample, b: Sample, via?: Geo[]) {
+  if (!(Date.parse(b.at) > Date.parse(a.at))) return null;
+  let from: Geo = a,
+    meters = 0;
+  for (const v of via ?? []) {
+    meters += distance(from, v);
+    from = v;
+  }
+  return meters + distance(from, b);
 }
 
 // Segment changes indicate estimated links between GPS recordings. Keep the
 // boundary for GPX export/import, but include the link in distance and time.
-export function pathFrom(samples: Sample[]): PathPoint[] {
+export function pathFrom<T extends Sample>(
+  samples: T[],
+  connect?: (a: T, b: T) => Geo[] | undefined,
+): PathPoint[] {
   let meters = 0,
     segment = 0;
   return samples.map((p, i) => {
     const prev = samples[i - 1];
     if (prev) {
-      const step = linkMeters(prev, p);
+      const via = connect?.(prev, p);
+      const step = linkMeters(prev, p, via);
       meters += step ?? 0;
-      if (prev.segment !== p.segment || step === null) {
-        segment++;
-        if (step) return { ...p, meters, segment, bridge: true };
-      }
+      const boundary = prev.segment !== p.segment || step === null;
+      if (boundary) segment++;
+      if (step && via)
+        return {
+          ...p,
+          meters,
+          segment,
+          via,
+          ...(boundary ? { bridge: true } : {}),
+        };
+      if (step && boundary) return { ...p, meters, segment, bridge: true };
     }
     return { ...p, meters, segment };
   });
@@ -50,10 +70,27 @@ export function positionAt(points: PathPoint[], time: number) {
   if (!a || !b || linkMeters(a, b) === null) return null;
   const ratio =
     (time - Date.parse(a.at)) / (Date.parse(b.at) - Date.parse(a.at));
+  const travel = (b.meters - a.meters) * ratio;
+  let from: Geo = a,
+    to: Geo = b,
+    fraction = ratio;
+  if (b.via) {
+    let remaining = travel;
+    for (const v of [...b.via, b]) {
+      const length = distance(from, v);
+      if (length && remaining <= length) {
+        to = v;
+        fraction = remaining / length;
+        break;
+      }
+      remaining -= length;
+      from = v;
+    }
+  }
   return {
-    lat: a.lat + (b.lat - a.lat) * ratio,
-    lng: a.lng + (b.lng - a.lng) * ratio,
-    meters: Math.round(a.meters + (b.meters - a.meters) * ratio),
+    lat: from.lat + (to.lat - from.lat) * fraction,
+    lng: from.lng + (to.lng - from.lng) * fraction,
+    meters: Math.round(a.meters + travel),
     estimated: true,
   };
 }

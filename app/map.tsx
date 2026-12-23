@@ -440,7 +440,11 @@ export function MapView({
     const v = view.current;
     if (!v || points.length < 2) return;
     const bounds = new v.m.LatLngBounds();
-    points.forEach((p) => bounds.extend(new v.m.LatLng(p.lat, p.lng)));
+    for (const point of points) {
+      bounds.extend(new v.m.LatLng(point.lat, point.lng));
+      for (const bend of point.via ?? [])
+        bounds.extend(new v.m.LatLng(bend.lat, bend.lng));
+    }
     if (v.projection) {
       for (const vertex of v.projection.getPath()) bounds.extend(vertex);
     }
@@ -585,11 +589,12 @@ export function MapView({
     for (let i = 0; i < route.length; i++) {
       const point = route[i],
         position = pos(point);
+      const bends = point.via?.map((v: Geo) => pos(v)) ?? [];
       if (i && (point.bridge || point.segment !== route[i - 1].segment)) {
         draw(line);
-        if (point.bridge) draw([line.at(-1), position], true);
+        if (point.bridge) draw([line.at(-1), ...bends, position], true);
         line = [];
-      }
+      } else line.push(...bends);
       line.push(position);
     }
     draw(line);
@@ -948,8 +953,8 @@ export function MapView({
                 {(selected.meters / 1000).toFixed(2)} km
               </strong>
               <small>
-                연결된 두 지점 사이를 일정한 속도로 걸었다고 가정한 추정
-                경로입니다.
+                지점 사이는 도보 경로나 직선을 따라 일정한 속도로 이동했다고
+                추정해요.
               </small>
             </>
           ) : (
