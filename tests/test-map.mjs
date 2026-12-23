@@ -91,8 +91,11 @@ try {
   page.once("dialog", (d) => d.accept());
   await click("한마디 삭제");
   await page.locator(".current-note").waitFor({ state: "detached" });
-  await page.locator(".map-canvas").tap({ position: { x: 120, y: 240 } });
+  // The imported manual sample is also a report. Tapping adds a second one.
   await page.locator(".report-dot").waitFor();
+  await page.locator(".map-canvas").tap({ position: { x: 120, y: 240 } });
+  await page.locator(".report-dot").nth(1).waitFor();
+  assert.equal(await page.locator(".report-dot").count(), 2);
   await click("위치 공유 테스트");
   await page.waitForFunction(
     () =>
