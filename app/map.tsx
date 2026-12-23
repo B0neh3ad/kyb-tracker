@@ -1019,25 +1019,27 @@ export function MapView({
         >
           <button
             type="button"
+            role="switch"
             aria-label="활동 지점 표시"
-            aria-pressed={showWaypoints}
+            aria-checked={showWaypoints}
             onClick={() => {
               localStorage.kybWaypointVisibility = showWaypoints ? "off" : "on";
               setShowWaypoints(!showWaypoints);
             }}
           >
-            <MapPin size={15} /> 활동 지점
+            <MapPin size={15} aria-hidden="true" />
           </button>
           <button
             type="button"
+            role="switch"
             aria-label="한마디 표시"
-            aria-pressed={showNotes}
+            aria-checked={showNotes}
             onClick={() => {
               localStorage.kybNoteVisibility = showNotes ? "off" : "on";
               setShowNotes(!showNotes);
             }}
           >
-            <MessageCircle size={15} /> 한마디
+            <MessageCircle size={15} aria-hidden="true" />
           </button>
         </div>
       )}
