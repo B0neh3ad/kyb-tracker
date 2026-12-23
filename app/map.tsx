@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Crown,
   Layers,
@@ -11,6 +12,7 @@ import {
   Shrink,
   MapPin,
   MessageCircle,
+  SlidersHorizontal,
   EyeOff,
   X,
   ChevronRight,
@@ -372,12 +374,86 @@ function watchGestures(view: Data) {
   };
 }
 
+function MapDisplayMenu({
+  showWaypoints,
+  showNotes,
+  setShowWaypoints,
+  setShowNotes,
+}: {
+  showWaypoints: boolean;
+  showNotes: boolean;
+  setShowWaypoints: (show: boolean) => void;
+  setShowNotes: (show: boolean) => void;
+}) {
+  const details = useRef<HTMLDetailsElement>(null);
+  const summary = useRef<HTMLElement>(null);
+  useEffect(() => {
+    function closeOutside(event: PointerEvent) {
+      const menu = details.current;
+      if (menu?.open && !menu.contains(event.target as Node)) menu.open = false;
+    }
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, []);
+
+  return (
+    <details
+      className="map-display-menu"
+      ref={details}
+      onBlur={(event) => {
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          event.currentTarget.open = false;
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !event.currentTarget.open) return;
+        event.preventDefault();
+        event.currentTarget.open = false;
+        summary.current?.focus();
+      }}
+    >
+      <summary ref={summary} aria-label="지도 표시 설정" title="지도 표시 설정">
+        <SlidersHorizontal size={19} aria-hidden="true" />
+      </summary>
+      <div className="map-display-controls" role="group" aria-label="지도 표시">
+        <button
+          type="button"
+          role="switch"
+          aria-label="활동 지점 표시"
+          aria-checked={showWaypoints}
+          onClick={() => {
+            localStorage.kybWaypointVisibility = showWaypoints ? "off" : "on";
+            setShowWaypoints(!showWaypoints);
+          }}
+        >
+          <MapPin size={15} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          role="switch"
+          aria-label="한마디 표시"
+          aria-checked={showNotes}
+          onClick={() => {
+            localStorage.kybNoteVisibility = showNotes ? "off" : "on";
+            setShowNotes(!showNotes);
+          }}
+        >
+          <MessageCircle size={15} aria-hidden="true" />
+        </button>
+      </div>
+    </details>
+  );
+}
+
 export function MapView({
   points,
   journey,
   bubbles,
   notes,
   waypoints,
+  displayHost,
   liveTracker = false,
   past = false,
   empty = false,
@@ -394,6 +470,7 @@ export function MapView({
   bubbles?: Data[];
   notes?: Data[];
   waypoints?: string[];
+  displayHost?: HTMLElement | null;
   points: Data[];
   journey?: Journey | null;
   liveTracker?: boolean;
@@ -481,7 +558,11 @@ export function MapView({
   useEffect(() => {
     if (!wide) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("dialog[open]"))
+      if (
+        !event.defaultPrevented &&
+        event.key === "Escape" &&
+        !document.querySelector("dialog[open]")
+      )
         expand(false);
     };
     window.addEventListener("keydown", escape);
@@ -972,6 +1053,11 @@ export function MapView({
       {location}
     </button>
   );
+  const displayMenu = (
+    <MapDisplayMenu
+      {...{ showWaypoints, showNotes, setShowWaypoints, setShowNotes }}
+    />
+  );
   return (
     <div
       className={[
@@ -1011,38 +1097,11 @@ export function MapView({
       >
         {wide ? <Shrink size={19} /> : <Expand size={19} />}
       </button>
-      {liveTracker && p && !browsing && !failed && (
-        <div
-          className="map-display-controls"
-          role="group"
-          aria-label="지도 표시"
-        >
-          <button
-            type="button"
-            role="switch"
-            aria-label="활동 지점 표시"
-            aria-checked={showWaypoints}
-            onClick={() => {
-              localStorage.kybWaypointVisibility = showWaypoints ? "off" : "on";
-              setShowWaypoints(!showWaypoints);
-            }}
-          >
-            <MapPin size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            role="switch"
-            aria-label="한마디 표시"
-            aria-checked={showNotes}
-            onClick={() => {
-              localStorage.kybNoteVisibility = showNotes ? "off" : "on";
-              setShowNotes(!showNotes);
-            }}
-          >
-            <MessageCircle size={15} aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      {liveTracker &&
+        !browsing &&
+        (wide
+          ? displayMenu
+          : displayHost && createPortal(displayMenu, displayHost))}
       {!!bubbles?.length && !browsing && !past && !preview && (
         <DonationChat
           items={bubbles}
@@ -1213,7 +1272,13 @@ export function MapView({
     </div>
   );
 }
-export function Tracker({ auto }: { auto?: AutoShare }) {
+export function Tracker({
+  auto,
+  displayHost,
+}: {
+  auto?: AutoShare;
+  displayHost: HTMLElement | null;
+}) {
   const { arg, donations } = useApp(),
     {
       points,
@@ -1234,6 +1299,7 @@ export function Tracker({ auto }: { auto?: AutoShare }) {
         bubbles={bubbles}
         notes={notes}
         waypoints={waypoints}
+        displayHost={displayHost}
         liveTracker={!arg.pin}
         past={!!arg.pin}
         empty={empty}

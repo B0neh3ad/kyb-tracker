@@ -35,9 +35,9 @@ function JourneyBar({
   if (!endpoints) return track;
   return (
     <span className="journey-route-bar" aria-hidden="true">
-      <SnuGate size={15} />
+      <SnuGate className="journey-start" size={15} />
+      <Flag className="journey-finish" size={15} />
       {track}
-      <Flag size={15} />
     </span>
   );
 }

@@ -59,6 +59,7 @@ export default function Page() {
     owner = me?.role === "owner",
     admin = owner || me?.role === "admin";
   const [headerHidden, hideHeader] = useState(false);
+  const [displayHost, setDisplayHost] = useState<HTMLDivElement | null>(null);
   const scroll = useRef<{ panel: HTMLElement; y: number } | null>(null);
   function resetHeader() {
     scroll.current = null;
@@ -320,6 +321,9 @@ export default function Page() {
                     </button>
                   </div>
                 )}
+                {page === "트래커" && !arg.pin && (
+                  <div className="map-display-slot" ref={setDisplayHost} />
+                )}
                 <button
                   className="menu-trigger"
                   aria-label="메뉴"
@@ -335,7 +339,10 @@ export default function Page() {
               key={page + stack.length + (arg.id || "") + (arg.pin || "")}
             >
               {page === "트래커" ? (
-                <Tracker auto={owner && journey.open ? auto : undefined} />
+                <Tracker
+                  auto={owner && journey.open ? auto : undefined}
+                  displayHost={displayHost}
+                />
               ) : page === "내 위치 보고" && owner ? (
                 <Report automatic={auto.status !== "off"} />
               ) : page === "걷기 기록 가져오기" && owner ? (

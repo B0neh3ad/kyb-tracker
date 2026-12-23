@@ -1662,7 +1662,7 @@ button.record-info:disabled {
 .journey-card-progress {
   grid-column: 1 / -1;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 6px;
   color: var(--green);
   font-size: 10px;
@@ -1671,18 +1671,28 @@ button.record-info:disabled {
   padding-bottom: 4px;
 }
 .journey-card-progress > .journey-route-bar {
-  flex: 1;
-}
-.journey-route-bar {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
   min-width: 0;
   color: var(--green);
 }
+.journey-start,
+.journey-finish {
+  grid-row: 1;
+  margin-bottom: -1px;
+}
+.journey-start {
+  grid-column: 1;
+}
+.journey-finish {
+  grid-column: 3;
+  transform: scaleX(-1);
+}
 .journey-route-bar > .journey-bar {
-  flex: 1;
-  min-width: 0;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-inline: 1px 2px;
   overflow: hidden;
 }
 .journey-card-progress .journey-bar,
@@ -1902,25 +1912,58 @@ button.record-info:disabled {
   border-top: 3px dashed #c2621c;
 }
 .journey-card:has(.journey-card-progress) ~ .bridge-note {
-  top: 84px;
+  top: 88px;
+}
+.tracker-screen > header:has(.map-display-slot) {
+  position: relative;
+  z-index: 8;
+  gap: 6px;
+}
+.map-display-slot {
+  flex: none;
+  width: 38px;
+}
+.map-display-menu {
+  position: relative;
+}
+.map-display-menu > summary {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  list-style: none;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.map-display-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.map-display-menu[open] > summary {
+  color: var(--green);
+  background: var(--light);
+}
+.map-wide > .map-display-menu {
+  position: absolute;
+  z-index: 6;
+  top: calc(184px + env(safe-area-inset-top));
+  right: 16px;
+  width: 44px;
+}
+.map-wide .map-display-menu > summary {
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 4px 18px #16382e29;
 }
 .map-display-controls {
   position: absolute;
-  z-index: 5;
-  top: 88px;
-  left: 14px;
+  top: calc(100% + 5px);
+  right: 0;
   display: flex;
   gap: 4px;
-  padding-inline: 4px;
+  padding-inline: 5px;
   border-radius: 22px;
   background: white;
-  box-shadow: 0 2px 10px #16382e29;
-}
-.map:has(.bridge-note) .map-display-controls {
-  top: 118px;
-}
-.map-wide .map-display-controls {
-  margin-top: env(safe-area-inset-top);
+  box-shadow: 0 4px 18px #16382e29;
 }
 .map-display-controls [role="switch"] {
   position: relative;
