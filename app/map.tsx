@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import {
   Crown,
   Layers,
@@ -14,7 +14,16 @@ import {
   X,
   ChevronRight,
 } from "lucide-react";
-import { api, Avatar, Data, Top, Turtle, useApp, money } from "./ui";
+import {
+  api,
+  Avatar,
+  Data,
+  Top,
+  Turtle,
+  useApp,
+  useDeviceReducedMotion,
+  money,
+} from "./ui";
 import { PointNotes, type TestNotes } from "./point-notes";
 import { positionAt, type PathPoint } from "../lib/path";
 import {
@@ -296,6 +305,37 @@ function turtleMarker(enabled: boolean) {
   </svg>`;
 }
 
+// Let Kakao move its own overlays during a gesture. Resume from wall time
+// after the last zoom step or the end of the drag, without replaying ticks.
+function watchGestures(view: Data) {
+  const { map, m } = view;
+  let timer: ReturnType<typeof setTimeout>;
+  const start = () => {
+    clearTimeout(timer);
+    view.manual = true;
+    view.interacting = true;
+  };
+  const end = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      view.interacting = false;
+    }, 150);
+  };
+  const listeners = [
+    ["dragstart", start],
+    ["dragend", end],
+    ["zoom_start", start],
+    ["zoom_changed", end],
+  ] as const;
+  for (const [name, handler] of listeners)
+    m.event.addListener(map, name, handler);
+  return () => {
+    clearTimeout(timer);
+    for (const [name, handler] of listeners)
+      m.event.removeListener(map, name, handler);
+  };
+}
+
 export function MapView({
   points,
   bubbles,
@@ -355,16 +395,7 @@ export function MapView({
     };
   });
   const enabled = animate || forecast;
-  const [reduced, setReduced] = useState(
-    () => enabled && matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
-  useEffect(() => {
-    if (!enabled) return;
-    const media = matchMedia("(prefers-reduced-motion: reduce)");
-    const change = () => setReduced(media.matches);
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
-  }, [enabled]);
+  const reduced = useDeviceReducedMotion();
   const walk = useMemo(
     () => (forecast ? recentWalk(points as PathPoint[]) : null),
     [forecast, points],
@@ -373,31 +404,20 @@ export function MapView({
   const [routes, setRoutes] = useState<Routes | null>(null);
   const eligible = active && forecastAge(walk, now) !== null;
   useEffect(() => {
-    if (!eligible || routes || !activeMap) return;
-    const { m, map } = activeMap;
+    if (!eligible || routes) return;
+    // Load alongside the SDK and tiles, only for an eligible forecast.
     let live = true;
-    function load() {
-      cleanup();
-      import("../lib/walk-routes")
-        .then((mod) => {
-          if (live) setRoutes(mod);
-        })
-        .catch(() => {
-          // Keep the recorded position on chunk failure. Retry on the next report.
-        });
-    }
-    function cleanup() {
-      clearTimeout(timer);
-      m.event.removeListener(map, "tilesloaded", load);
-    }
-    // Cached tiles may already have fired tilesloaded before the effect runs.
-    const timer = setTimeout(load, 3000);
-    m.event.addListener(map, "tilesloaded", load);
+    import("../lib/walk-routes")
+      .then((mod) => {
+        if (live) setRoutes(mod);
+      })
+      .catch(() => {
+        // Keep the recorded position on chunk failure. Retry on the next report.
+      });
     return () => {
       live = false;
-      cleanup();
     };
-  }, [eligible, routes, activeMap, walk]);
+  }, [eligible, routes, walk]);
   const plan = useMemo(
     () =>
       eligible && routes ? routes.planWalk(points as PathPoint[], walk) : null,
@@ -438,6 +458,10 @@ export function MapView({
         : 0;
     v.map.setBounds(bounds, 75 + offset, 65, 28 + bottom, 34);
   }
+  // Keep the live SDK instance, camera and map type across report updates.
+  // Previews and test maps still start at the selected point.
+  const mapSource = liveTracker ? !!p : p;
+  const latestPoint = useEffectEvent(() => p);
   useEffect(() => {
     let live = true;
     set("");
@@ -451,6 +475,7 @@ export function MapView({
     setActiveMap(null);
     // Wait for the initial center, even if the SDK is already cached.
     if (pending) return;
+    let stopGestures: (() => void) | undefined;
     let stopWatching: (() => void) | undefined;
     let stopPriorities: (() => void) | undefined;
     const observer = new ResizeObserver(() => {
@@ -464,19 +489,22 @@ export function MapView({
     sdk()
       .then((m) => {
         if (!live) return;
-        const pos = (v: any) => new m.LatLng(v.lat, v.lng);
-        const center = p ? pos(p) : new m.LatLng(37.46, 126.952);
+        const point = latestPoint();
+        const center = point
+          ? new m.LatLng(point.lat, point.lng)
+          : new m.LatLng(37.46, 126.952);
         // Choose the initial viewport once. Subsequent ticks must not undo a pan.
         const map = new m.Map(node, {
           center,
-          level: p ? (preview ? 4 : 5) : 9,
+          level: point ? (preview ? 4 : 5) : 9,
         });
         view.current = { map, center, m, initialCenter: map.getCenter() };
         stopPriorities = prioritizeTiles(node, map, m.event);
         stopWatching = watchTiles(node, (blank) =>
           fail(blank ? "tiles" : null),
         );
-        if (!preview && !past) setActiveMap(view.current);
+        if (liveTracker) stopGestures = watchGestures(view.current);
+        setActiveMap(view.current);
         if (fitRoute) fitAll();
         if (pickRef.current)
           m.event.addListener(map, "click", (e: any) =>
@@ -485,84 +513,6 @@ export function MapView({
               lng: e.latLng.getLng(),
             }),
           );
-        function draw(path: any[], bridge = false) {
-          if (path.length === 1 && points.length > 1)
-            new m.CustomOverlay({
-              map,
-              position: path[0],
-              content: '<span class="isolated"></span>',
-            });
-          if (path.length < 2) return;
-          const paints = bridge
-            ? ([[5, "#c2621c"]] as const)
-            : ([
-                [11, "#fff"],
-                [7, "#117a51"],
-              ] as const);
-          for (const [weight, color] of paints)
-            new m.Polyline({
-              map,
-              path,
-              strokeWeight: weight,
-              strokeColor: color,
-              strokeOpacity: 1,
-              strokeStyle: bridge ? "shortdash" : "solid",
-            });
-        }
-        let line: any[] = [];
-        const route = points.filter((point) => !point.markerOnly);
-        for (let i = 0; i < route.length; i++) {
-          const point = route[i],
-            position = pos(point);
-          if (i && (point.bridge || point.segment !== route[i - 1].segment)) {
-            draw(line);
-            if (point.bridge) draw([line.at(-1), position], true);
-            line = [];
-          }
-          line.push(position);
-        }
-        draw(line);
-        const dots = new Map<string, Data>();
-        for (const point of points) {
-          if (point.report || (forecast && point === p))
-            dots.set(point.lat + "," + point.lng, point);
-        }
-        for (const point of dots.values()) {
-          const dot = document.createElement("span");
-          dot.className = "report-dot";
-          dot.title = stamp(point.at);
-          new m.CustomOverlay({
-            map,
-            position: pos(point),
-            content: dot,
-            zIndex: 1,
-          });
-        }
-        if (p) {
-          const marker = document.createElement("div");
-          marker.className = past ? "marker past" : "marker";
-          marker.innerHTML = past
-            ? "<strong>댓글 당시</strong><i></i>"
-            : turtleMarker(animate && open) + "<i></i>";
-          view.current.marker = marker;
-          view.current.overlay = new m.CustomOverlay({
-            map,
-            position: center,
-            content: marker,
-            zIndex: 2,
-            yAnchor: 0.86,
-          });
-          if (cursor.current !== null) move(cursor.current);
-          if (!preview)
-            new m.services.Geocoder().coord2RegionCode(
-              p.lng,
-              p.lat,
-              (r: any[]) => {
-                if (live && r?.length)
-                  set(r[0].address_name.split(" ").slice(-2).join(" "));
-              },
-            );
-        }
       })
       .catch(() => {
         if (!live) return;
@@ -571,12 +521,128 @@ export function MapView({
       });
     return () => {
       live = false;
+      stopGestures?.();
       stopPriorities?.();
       stopWatching?.();
       observer.disconnect();
       node.replaceChildren();
     };
-  }, [p, past, fitRoute, retry, pending, preview, open, animate, forecast]);
+  }, [mapSource, liveTracker, past, fitRoute, retry, pending, preview]);
+
+  useEffect(() => {
+    const v = activeMap;
+    if (!v || v !== view.current || !p) return;
+    const { m, map } = v;
+    let live = true;
+    const layers: { setMap(map: null): void }[] = [];
+    function add<T extends { setMap(map: null): void }>(layer: T) {
+      layers.push(layer);
+      return layer;
+    }
+    const pos = (point: Data) => new m.LatLng(point.lat, point.lng);
+    const center = pos(p);
+    v.center = center;
+    set("");
+    if (
+      liveTracker &&
+      !v.manual &&
+      cursor.current === null &&
+      !map.getBounds().contain(center)
+    ) {
+      map.setCenter(center);
+      v.initialCenter = map.getCenter();
+    }
+    function draw(path: any[], bridge = false) {
+      if (path.length === 1 && points.length > 1)
+        add(
+          new m.CustomOverlay({
+            map,
+            position: path[0],
+            content: '<span class="isolated"></span>',
+          }),
+        );
+      if (path.length < 2) return;
+      const paints = bridge
+        ? ([[5, "#c2621c"]] as const)
+        : ([
+            [11, "#fff"],
+            [7, "#117a51"],
+          ] as const);
+      for (const [weight, color] of paints)
+        add(
+          new m.Polyline({
+            map,
+            path,
+            strokeWeight: weight,
+            strokeColor: color,
+            strokeOpacity: 1,
+            strokeStyle: bridge ? "shortdash" : "solid",
+          }),
+        );
+    }
+    let line: any[] = [];
+    const route = points.filter((point) => !point.markerOnly);
+    for (let i = 0; i < route.length; i++) {
+      const point = route[i],
+        position = pos(point);
+      if (i && (point.bridge || point.segment !== route[i - 1].segment)) {
+        draw(line);
+        if (point.bridge) draw([line.at(-1), position], true);
+        line = [];
+      }
+      line.push(position);
+    }
+    draw(line);
+    const dots = new Map<string, Data>();
+    for (const point of points) {
+      if (point.report || (forecast && point === p))
+        dots.set(point.lat + "," + point.lng, point);
+    }
+    for (const point of dots.values()) {
+      const dot = document.createElement("span");
+      dot.className = "report-dot";
+      dot.title = stamp(point.at);
+      add(
+        new m.CustomOverlay({
+          map,
+          position: pos(point),
+          content: dot,
+          zIndex: 1,
+        }),
+      );
+    }
+
+    const marker = document.createElement("div");
+    marker.className = past ? "marker past" : "marker";
+    marker.innerHTML = past
+      ? "<strong>댓글 당시</strong><i></i>"
+      : turtleMarker(animate && open) + "<i></i>";
+    v.marker = marker;
+    v.overlay = add(
+      new m.CustomOverlay({
+        map,
+        position: center,
+        content: marker,
+        zIndex: 2,
+        yAnchor: 0.86,
+      }),
+    );
+    if (cursor.current !== null) move(cursor.current);
+    if (!preview)
+      new m.services.Geocoder().coord2RegionCode(p.lng, p.lat, (r: any[]) => {
+        if (live && r?.length)
+          set(r[0].address_name.split(" ").slice(-2).join(" "));
+      });
+
+    return () => {
+      live = false;
+      for (const layer of layers) layer.setMap(null);
+      v.projection?.setMap(null);
+      if (!animate) v.forecastPin?.setMap(null);
+      v.projection = v.forecastPin = v.overlay = v.forecastCenter = null;
+      v.vertices = v.plan = null;
+    };
+  }, [activeMap, p, liveTracker, preview, past, open, animate, forecast]);
 
   // Only move the display overlay. Never feed a prediction back into the
   // route, notes, geocoder, distance counter or time slider.
@@ -591,6 +657,7 @@ export function MapView({
       if (!animate) v.forecastPin.setMap(null);
       else if (!browsing) v.overlay.setPosition(v.center);
       if (
+        !v.manual &&
         v.forecastCenter &&
         !browsing &&
         v.map.getCenter().equals(v.forecastCenter) &&
@@ -604,7 +671,7 @@ export function MapView({
       v.plan = null;
       v.vertices = null;
     }
-    if (!estimate || !plan) return;
+    if (!estimate || !plan || v.interacting) return;
     if (v.projection && estimate.stopped && v.atLimit) return;
     v.atLimit = estimate.stopped;
     const position = new v.m.LatLng(estimate.lat, estimate.lng);
@@ -612,6 +679,7 @@ export function MapView({
       // A delayed forecast can be kilometres from the last report. Only
       // bring it into view if the visitor hasn't panned or zoomed meanwhile.
       if (
+        !v.manual &&
         v.map.getLevel() === 5 &&
         v.map.getCenter().equals(v.initialCenter) &&
         !v.map.getBounds().contain(position)

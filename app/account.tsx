@@ -33,6 +33,7 @@ import {
   Password,
   api,
   useApp,
+  useDeviceReducedMotion,
   useData,
   avatarPhoto,
   money,
@@ -368,6 +369,9 @@ function Edit() {
 function SettingsPage() {
   const { admin, run, toast, me, go } = useApp();
   const [reduced, set] = useState(localStorage.reduce === "1");
+  const deviceReduced = useDeviceReducedMotion();
+  const blocked = reduced || deviceReduced;
+  const reason = blocked ? "motion-restriction" : undefined;
   const [forecast, setForecast] = useState(localStorage.kybForecast === "1");
   const [walking, setWalking] = useState(localStorage.kybWalk === "1");
   return (
@@ -385,7 +389,9 @@ function SettingsPage() {
         />
         <Switch
           label="캐릭터 걷기"
-          value={walking}
+          disabled={blocked}
+          describedBy={reason}
+          value={!blocked && walking}
           set={(v) => {
             setWalking(v);
             localStorage.kybWalk = v ? "1" : "0";
@@ -393,13 +399,25 @@ function SettingsPage() {
         />
         <Switch
           label="예상 진행 경로 표시"
-          value={forecast}
+          disabled={blocked}
+          describedBy={reason}
+          value={!blocked && forecast}
           set={(v) => {
             setForecast(v);
             localStorage.kybForecast = v ? "1" : "0";
           }}
         />
-        {forecast && (
+        {blocked && (
+          <small id={reason} role="status">
+            {reduced && deviceReduced
+              ? "앱의 ‘움직임 줄이기’와 기기의 ‘동작 줄이기’가 모두 켜져 있어요. 둘 다 끄면"
+              : reduced
+                ? "위의 ‘움직임 줄이기’를 끄면"
+                : "기기 설정에서 ‘동작 줄이기’를 끄면"}{" "}
+            캐릭터 걷기와 예상 진행 경로 표시가 이전 설정으로 돌아와요.
+          </small>
+        )}
+        {!blocked && forecast && (
           <small>
             마지막 기록부터 최대 24시간 동안 예상 이동을 주황색 점선으로
             표시해요. 밤에는 이동 거리를 더하지 않아요. 기록이 오래될수록 실제
@@ -407,10 +425,10 @@ function SettingsPage() {
             따라가요.
           </small>
         )}
-        {(walking || forecast) && (
+        {!blocked && (walking || forecast) && (
           <small>
-            밤 11시부터 오전 10시까지(한국 시간) 또는 움직임 줄이기를 켜면
-            걷기와 예상 경로 표시가 멈춰요.
+            밤 11시부터 오전 10시까지(한국 시간)는 걷기와 예상 경로 표시가
+            멈춰요.
           </small>
         )}
         {me?.role === "admin" && (
