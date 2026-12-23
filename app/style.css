@@ -1632,11 +1632,6 @@ button.record-info:disabled {
 .public-map {
   --chat-bottom: 30px;
   --chat-space: 0px;
-  --map-shift: clamp(
-    0px,
-    550px + var(--chat-space) * 2 - 100%,
-    min(34%, 100% - 468px)
-  );
   overflow: hidden;
 }
 .public-map.map-wide {
@@ -1645,34 +1640,35 @@ button.record-info:disabled {
 .public-map:has(.auto-share) {
   --chat-space: 54px;
 }
-/* Keep the Kakao viewport stable while chat rows mount and unmount. */
-.public-map:has(.chat-toggle) .map-canvas {
-  top: calc(-1 * var(--map-shift));
-}
+/* Rotate a single overlay without resizing or recentering the map. */
 .recent-donor {
   position: absolute;
   left: 12px;
   bottom: calc(var(--chat-bottom) + var(--chat-space));
   z-index: 5;
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 9px;
-  max-width: min(318px, 100% - 82px);
-  max-height: calc(
-    50% + var(--map-shift) / 2 - var(--chat-bottom) - var(--chat-space) - 14px
-  );
-  overflow-y: auto;
-  scrollbar-width: none;
-  overscroll-behavior: contain;
+  max-width: min(300px, 100% - 82px);
   padding: 3px 4px;
   color: var(--ink);
+  pointer-events: none;
   filter: drop-shadow(0 2px 5px #123d3533);
 }
 .donor-row {
   display: flex;
   gap: 9px;
   align-items: flex-start;
-  flex: none;
+}
+.donor-row[data-rotating] {
+  animation: donor-fade 6s ease-in-out;
+}
+@keyframes donor-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  95% {
+    opacity: 1;
+  }
 }
 .recent-donor .avatar {
   outline: 2px solid white;
@@ -1701,6 +1697,11 @@ button.record-info:disabled {
   clip-path: polygon(0 0, 100% 12%, 100% 100%);
 }
 .donation-bubble p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   margin-top: 3px;
   word-break: normal;
   color: #172f28;
@@ -1774,7 +1775,7 @@ button.record-info:disabled {
   visibility: hidden;
 }
 @media (max-width: 360px) {
-  .recent-donor {
+  .donor-row {
     gap: 6px;
   }
   .donation-bubble {

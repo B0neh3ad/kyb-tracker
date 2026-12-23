@@ -438,17 +438,16 @@ function RequestForm({ manual }: { manual: boolean }) {
                 maxLength={60}
                 placeholder="강릉까지 힘내세요! 🐢"
               />
-              <small className="mt-2">
-                입금 확인 후 지도에{" "}
-                {mode === "named"
-                  ? "닉네임과 금액을 함께"
-                  : mode === "anonymous"
-                    ? "익명으로 금액과 함께"
-                    : "이름과 금액 없이"}{" "}
-                표시해요. 비워두면 말풍선이 뜨지 않아요.
-              </small>
             </label>
           )}
+          <small>
+            {mode === "named"
+              ? "지도에 공개 이름과 금액이 표시돼요."
+              : mode === "anonymous"
+                ? "지도에 익명으로 금액이 표시돼요."
+                : "지도에 익명으로 표시되고 금액은 숨겨져요."}
+            {!manual && " 응원 한마디를 비워도 후원은 표시돼요."}
+          </small>
           <small className="row">
             <Lock size={15} />
             입금자명은 관리자만 확인합니다.

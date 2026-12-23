@@ -223,6 +223,41 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
     retry: () => retry((n) => n + 1),
   };
 }
+function RecentDonor({ items }: { items: Data[] }) {
+  const [index, setIndex] = useState(0);
+  const count = Math.min(items.length, 3);
+  useEffect(() => {
+    if (count < 2) return;
+    const timer = window.setInterval(
+      () => setIndex((i) => (i + 1) % count),
+      6000,
+    );
+    return () => window.clearInterval(timer);
+  }, [count]);
+  const item = items[index];
+  return (
+    <div className="recent-donor" role="group" aria-label="최근 후원">
+      <div
+        key={index}
+        className="donor-row"
+        data-rotating={count > 1 || undefined}
+      >
+        <Avatar u={item} size={32} />
+        <div className="donation-bubble">
+          <div className="bubble-head">
+            <b className="truncate">{item.nickname}</b>
+            <DonorRank rank={item.rank} />
+            {item.amount != null && (
+              <span className="bubble-amount">{money(item.amount)}</span>
+            )}
+          </div>
+          {item.message && <p>{item.message}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function DonationChat({
   items,
   expanded,
@@ -234,25 +269,7 @@ function DonationChat({
 }) {
   return (
     <>
-      {expanded && (
-        <div className="recent-donor" role="list" aria-label="후원 응원">
-          {items.slice(0, 3).map((item, i) => (
-            <div className="donor-row" role="listitem" key={i}>
-              <Avatar u={item} size={34} />
-              <div className="donation-bubble">
-                <div className="bubble-head">
-                  <b className="truncate">{item.nickname}</b>
-                  <DonorRank rank={item.rank} />
-                  {item.amount != null && (
-                    <span className="bubble-amount">{money(item.amount)}</span>
-                  )}
-                </div>
-                <p>{item.message}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {expanded && <RecentDonor key={JSON.stringify(items)} items={items} />}
       <button
         className="round chat-toggle"
         onClick={toggle}

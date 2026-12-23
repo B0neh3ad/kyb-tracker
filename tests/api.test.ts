@@ -593,6 +593,11 @@ test("auth, privacy, timeline, discussion, ledger", async (t) => {
   );
   const bubbles = async () =>
     (await guest.send("track", { bubbles: true })).bubbles;
+  const manualBubble = (await bubbles())[0];
+  assert.equal(manualBubble.message, null);
+  assert.equal(manualBubble.nickname, "익명");
+  assert.equal(manualBubble.amount, 70000);
+  assert.equal(manualBubble.avatar, null);
   const avatar = uuid();
   await sql`update kyb.users set avatar=${avatar} where id=${registered.id}`;
   const podium = (rank: number) => (+rank <= 3 ? +rank : null);

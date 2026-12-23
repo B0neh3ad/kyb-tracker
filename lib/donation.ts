@@ -20,14 +20,14 @@ export async function mapDonations({ tx }: Context) {
       select unnest(deposits) as deposit, place::int as rank from ranked where place<=3
     )
     select r.map_message as message,
-    case when r.mode='named' then coalesce(u.nickname,r.guest_name,'익명') else '익명' end nickname,
-    case when r.mode!='private' then r.amount end amount,
+    case when d.mode='named' then coalesce(u.nickname,d.donor,'익명') else '익명' end nickname,
+    case when d.mode!='private' then d.amount end amount,
     u.avatar, u.color, podium.rank
-    from kyb.requests r join kyb.deposits d on d.request=r.id
-    left join kyb.users u on r.mode='named' and r.uid=u.id
+    from kyb.deposits d left join kyb.requests r on r.id=d.request
+    left join kyb.users u on d.mode='named' and d.uid=u.id
     left join podium on podium.deposit=d.id
-    where r.status='approved' and d.cancelled is null and r.map_message is not null
-    order by r.updated desc, r.id desc limit 20`,
+    where d.cancelled is null and (d.request is null or r.status='approved')
+    order by coalesce(r.updated,d.at) desc, d.id desc limit 3`,
   );
 }
 export async function donation(c: Context, a: string, b: any) {
