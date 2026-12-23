@@ -1,0 +1,166 @@
+// Offline only. Input: one saved walking result per day (22.json … 30.json).
+// Keep only route geometry. No tracker samples, POI details or credentials.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+
+const source = process.argv[2];
+if (!source) throw Error("Usage: node scripts/pack-walk.mjs <directory>");
+const days = Array.from(
+  { length: 9 },
+  (_, i) =>
+    JSON.parse(readFileSync(join(source, 22 + i + ".json"), "utf8")).routes,
+);
+const east = 88000,
+  north = 111195;
+function distance(a, b) {
+  return Math.hypot(
+    (a.x - b.x) * north * Math.cos(((a.y + b.y) * Math.PI) / 360),
+    (a.y - b.y) * north,
+  );
+}
+function deviation(p, a, b) {
+  const x = (p.x - a.x) * east,
+    y = (p.y - a.y) * north,
+    dx = (b.x - a.x) * east,
+    dy = (b.y - a.y) * north;
+  const f = Math.max(
+    0,
+    Math.min(1, (x * dx + y * dy) / (dx * dx + dy * dy || 1)),
+  );
+  return Math.hypot(x - f * dx, y - f * dy);
+}
+// Simplify between mandatory stops, preserving the original distance along bends.
+function simplify(points, i, j, out) {
+  let max = 3,
+    split;
+  for (let k = i + 1; k < j; k++) {
+    const d = deviation(points[k], points[i], points[j]);
+    if (d > max) {
+      max = d;
+      split = k;
+    }
+  }
+  if (split) {
+    simplify(points, i, split, out);
+    simplify(points, split, j, out);
+  } else out.push(points[j]);
+}
+// Printable 5-bit varints for E5 coordinate deltas and decimetres.
+function encode(value) {
+  let n = value < 0 ? -2 * value - 1 : 2 * value,
+    s = "";
+  while (n >= 32) {
+    s += String.fromCharCode(95 + (n % 32));
+    n = Math.floor(n / 32);
+  }
+  return s + String.fromCharCode(63 + n);
+}
+function pack(routes, primary) {
+  const p = [],
+    stops = [];
+  for (const route of routes) {
+    for (const leg of route.legs) {
+      for (const step of leg.steps) {
+        if (!step.path) continue;
+        for (const pair of step.path.trim().split(/\s+/)) {
+          const [x, y] = pair.split(",").map(Number);
+          assert(x > 127 && x < 130 && y > 37 && y < 39);
+          const last = p.at(-1);
+          const gap = last ? distance(last, { x, y }) : 0;
+          if (last && gap < 0.1) continue;
+          p.push({ x, y, m: (last?.m ?? 0) + gap });
+        }
+      }
+      stops.push(p.length - 1);
+    }
+  }
+  assert(p.length > 1);
+  // Pin the intermediate landmarks used in the replay to the nearest route vertex.
+  if (primary) {
+    for (const [x, y] of [
+      [127.2816, 37.529],
+      [127.29512, 37.52245],
+      [127.30987, 37.55479],
+      [127.329015, 37.54602],
+      [127.3727, 37.52597],
+      [127.44322, 37.51392],
+      [127.47389, 37.50616],
+      [127.4919, 37.49284],
+      [127.54687, 37.46877],
+    ]) {
+      let best = 0;
+      for (let i = 1; i < p.length; i++)
+        if (distance(p[i], { x, y }) < distance(p[best], { x, y })) best = i;
+      stops.push(best);
+    }
+  }
+  const kept = [p[0]],
+    anchors = [];
+  let prev = 0;
+  for (const end of [...new Set(stops)].sort((a, b) => a - b)) {
+    // Add intermediate forward targets through sparsely named rural stretches.
+    if (primary && p[prev].x >= 127.59) {
+      const pieces = Math.ceil((p[end].m - p[prev].m) / 5000);
+      const first = prev;
+      for (let j = 1; j < pieces; j++) {
+        const at = p[first].m + ((p[end].m - p[first].m) * j) / pieces;
+        let i = prev + 1;
+        while (i < end && p[i].m < at) i++;
+        if (i >= end) break;
+        simplify(p, prev, i, kept);
+        anchors.push(kept.length - 1);
+        prev = i;
+      }
+    }
+    simplify(p, prev, end, kept);
+    anchors.push(kept.length - 1);
+    prev = end;
+  }
+  const data = [],
+    blocks = [];
+  let x = 0,
+    y = 0,
+    m = 0;
+  for (const point of kept) {
+    const nx = Math.round(point.x * 1e5),
+      ny = Math.round(point.y * 1e5),
+      nm = Math.round(point.m * 10);
+    data.push(encode(nx - x) + encode(ny - y) + encode(nm - m));
+    x = nx;
+    y = ny;
+    m = nm;
+  }
+  // Bounding boxes overlap by one vertex, so every segment belongs to a block.
+  for (let i = 0; i < kept.length - 1; i += 32) {
+    const slice = kept.slice(i, i + 33);
+    const xs = slice.map((p) => Math.round(p.x * 1e5)),
+      ys = slice.map((p) => Math.round(p.y * 1e5));
+    blocks.push([
+      Math.min(...xs),
+      Math.min(...ys),
+      Math.max(...xs),
+      Math.max(...ys),
+    ]);
+  }
+  return { data: data.join(""), blocks, anchors: primary ? anchors : [] };
+}
+const main = pack(
+  days.map((routes) => routes.find((r) => r.summary.option === "reco")),
+  true,
+);
+const alternatives = days.flatMap((routes) =>
+  routes
+    .filter((r) => r.summary.option !== "reco")
+    .map((route) => pack([route], false)),
+);
+const json = JSON.stringify([main, ...alternatives]);
+writeFileSync(new URL("../lib/walk-data.json", import.meta.url), json + "\n");
+console.log(
+  main.anchors.length,
+  "anchors,",
+  alternatives.length,
+  "alternatives,",
+  json.length,
+  "bytes before compression",
+);

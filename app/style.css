@@ -1120,10 +1120,117 @@ main:has(.inline-composer) .notice {
   white-space: nowrap;
   font-size: 11px;
 }
-.marker img {
+.marker img,
+.marker svg {
   height: 58px;
   width: 58px;
   max-width: none;
+  stroke-width: 4.8;
+}
+/* One stride in the turtle's 160-unit viewBox. Only the character moves. */
+.walking .marker {
+  --stride: 1.12s;
+}
+.walking .front-leg {
+  transform-origin: 70px 116px;
+  animation: front-step var(--stride) linear infinite;
+}
+.walking .rear-leg {
+  transform-origin: 53px 115px;
+  animation: rear-step var(--stride) linear infinite;
+}
+.walking .walker {
+  animation: walk-bob calc(var(--stride) / 2) ease-in-out infinite;
+}
+.walking .head {
+  transform-origin: 92px 99px;
+  animation: walk-nod var(--stride) ease-in-out infinite;
+}
+.walking .stride-arm {
+  transform-origin: 94px 104px;
+  animation: arm-swing var(--stride) ease-in-out infinite;
+}
+.walking .pole {
+  transform-origin: 135px 105px;
+  animation: pole-swing var(--stride) ease-in-out infinite;
+}
+@keyframes front-step {
+  0%,
+  100% {
+    transform: translate(-3px, -1px) rotate(5deg);
+  }
+  25% {
+    transform: translate(-6px, -13px) rotate(48deg);
+  }
+  50% {
+    transform: translate(-6px, -4px) rotate(95deg);
+  }
+  75% {
+    transform: translate(-8px, -17px) rotate(58deg);
+  }
+}
+@keyframes rear-step {
+  0%,
+  100% {
+    transform: translate(2px, 1px) rotate(2deg);
+  }
+  25% {
+    transform: translate(8px, -11px) rotate(-25deg);
+  }
+  50% {
+    transform: translate(24px, 7px) rotate(-86deg);
+  }
+  75% {
+    transform: translate(17px, -5px) rotate(-42deg);
+  }
+}
+@keyframes walk-bob {
+  0%,
+  100% {
+    transform: translateY(3px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+@keyframes walk-nod {
+  0%,
+  100% {
+    transform: rotate(2deg);
+  }
+  50% {
+    transform: rotate(-2deg);
+  }
+}
+@keyframes arm-swing {
+  0%,
+  100% {
+    transform: translateX(-13px) rotate(3deg);
+  }
+  25% {
+    transform: translateX(-4px) rotate(-7deg);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-3px) rotate(5deg);
+  }
+}
+@keyframes pole-swing {
+  0%,
+  100% {
+    transform: rotate(16deg);
+  }
+  25% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: translateY(5px) rotate(-9deg);
+  }
+  75% {
+    transform: rotate(1deg);
+  }
 }
 .notice {
   pointer-events: none;
@@ -1178,6 +1285,45 @@ input.timeline-range[type="range"] {
   border: none;
   cursor: pointer;
 }
+.forecast-pin,
+.marker.projected {
+  position: relative;
+}
+.forecast-pin {
+  pointer-events: none;
+}
+.forecast-pin i {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 3px solid white;
+  background: #e87925;
+  border-radius: 50%;
+}
+.forecast-pin span {
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(100% + 6px);
+}
+.marker.projected span {
+  bottom: 100%;
+}
+.forecast-pin span,
+.marker.projected span {
+  position: absolute;
+  white-space: nowrap;
+  background: #923f10;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 1px 4px #0002;
+}
+.marker.west svg {
+  transform: scaleX(-1);
+}
+.marker.projected i,
 .marker.estimated i {
   background: #e87925;
   box-shadow: 0 0 0 12px #e8792538;
