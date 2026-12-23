@@ -1645,15 +1645,10 @@ button.record-info:disabled {
   font-size: 16px;
 }
 .journey-open {
-  grid-column: 1 / -1;
-  display: block;
-  width: 100%;
-  border-top: 1px solid var(--line);
-  padding: 6px 0 11px;
-  font-weight: 730;
-  line-height: 1.28;
+  left: 14px;
+  top: 70px;
+  color: var(--green);
 }
-.journey-open strong,
 .journey-dialog strong {
   color: var(--green);
   font-weight: 800;
@@ -1668,23 +1663,6 @@ button.record-info:disabled {
 }
 .journey-bar span {
   background: var(--green);
-}
-.journey-open .journey-bar {
-  margin-top: 4px;
-}
-.journey-extra {
-  display: flex;
-  justify-content: space-between;
-  gap: 4px;
-  flex-wrap: wrap;
-  margin-top: 8px;
-  color: #526f65;
-  font-size: 11px;
-  font-weight: 600;
-}
-.journey-extra b {
-  color: var(--ink);
-  font-size: 12px;
 }
 .journey-dialog {
   position: fixed;
@@ -1813,12 +1791,6 @@ button.record-info:disabled {
     gap: 6px;
   }
 }
-.journey-card ~ .bridge-note {
-  left: 12px;
-  max-width: 48px;
-  flex-direction: column;
-  font-size: 11px;
-}
 @media (max-width: 357px) {
   .journey-card {
     padding-inline: 8px;
@@ -1834,15 +1806,6 @@ button.record-info:disabled {
   .weather-button svg {
     width: 15px;
     height: 15px;
-  }
-}
-@media (max-height: 490px) {
-  .journey-open .journey-extra,
-  .journey-open .journey-bar {
-    display: none;
-  }
-  .journey-open {
-    padding: 4px 0;
   }
 }
 .past-summary .journey-location {
@@ -1897,6 +1860,9 @@ button.record-info:disabled {
   content: "";
   width: 19px;
   border-top: 3px dashed #c2621c;
+}
+.journey-open ~ .bridge-note {
+  left: 66px;
 }
 .map-wide .bridge-note {
   margin-top: env(safe-area-inset-top);
@@ -2291,18 +2257,6 @@ button.record-info:disabled {
   color: var(--green);
   padding: 1px 6px;
   font-size: 12px;
-}
-/* On short screens the journey card occupies the space above the marker. */
-@media (max-height: 800px) {
-  .public-map:has(.journey-card) .current-note {
-    top: 24px;
-    bottom: auto;
-  }
-  .public-map:has(.journey-card) .current-note::after {
-    top: auto;
-    bottom: calc(100% - 1px);
-    transform: translateX(-50%) rotate(180deg);
-  }
 }
 @media (max-height: 720px) {
   .current-note {

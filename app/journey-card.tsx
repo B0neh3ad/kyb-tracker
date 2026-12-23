@@ -86,34 +86,16 @@ export function JourneyCard({
   const speed = currentSpeed(forecast, now);
   const speedLabel = speed === null ? "—" : speed.toFixed(1) + "km/h";
   return (
-    <div className="route journey-card">
-      {children}
+    <>
+      <div className="route journey-card">{children}</div>
       <button
-        className="journey-open"
+        type="button"
+        className="round journey-open"
+        aria-label="여정 상세 보기"
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
-        <span className="row gap-1">
-          <Flag size={14} />
-          전체 여정
-          <strong className="ml-auto">{overall}</strong>
-          <ChevronRight size={15} />
-        </span>
-        {km !== null && <JourneyBar value={overall} />}
-        {(showDaily || showSpeed) && (
-          <span className="journey-extra">
-            {showDaily && (
-              <span>
-                {date} <b>{dailyPercent}</b>
-              </span>
-            )}
-            {showSpeed && (
-              <span>
-                속도 <b>{speedLabel}</b>
-              </span>
-            )}
-          </span>
-        )}
+        <Flag size={18} />
       </button>
       <dialog
         ref={dialog}
@@ -195,6 +177,6 @@ export function JourneyCard({
           )}
         </section>
       </dialog>
-    </div>
+    </>
   );
 }
