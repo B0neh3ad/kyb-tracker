@@ -23,7 +23,8 @@ import {
 } from "../../lib/auth";
 import { requestLink, resetPassword, updateEmail } from "../../lib/reset";
 import { requireSender } from "../../lib/mail";
-import { location, pointNotes } from "../../lib/location";
+import { latest, location, pointNotes } from "../../lib/location";
+import { weatherAt } from "../../lib/weather";
 import { content } from "../../lib/content";
 import { donation, mapDonations } from "../../lib/donation";
 import { operations } from "../../lib/operations";
@@ -152,6 +153,15 @@ export async function POST(req: NextRequest) {
       if (auth) await limit("login:" + loginKey(a, b), 8, 60);
       await limit(group + ":visitor:" + visitor, n, ttl);
       await limit(group + ":ip:" + ip, local() ? 1000 : n * 4, ttl);
+    }
+    if (a === "weather") {
+      // Never accept coordinates or look up an archived or hidden report.
+      const p = await one(
+        db(),
+        sql`select id,lat,lng from kyb.points where id=${latest}`,
+      );
+      if (!p || p.id !== b.point) return reply({ weather: null });
+      return reply({ weather: await weatherAt({ lat: p.lat, lng: p.lng }) });
     }
     if (a === "forgot") {
       requireSender();

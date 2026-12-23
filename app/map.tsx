@@ -27,6 +27,7 @@ import {
 import { PointNotes, type TestNotes } from "./point-notes";
 import { positionAt, type PathPoint } from "../lib/path";
 import { JourneyCard } from "./journey-card";
+import { WeatherButton } from "./weather";
 import type { Journey } from "../lib/journey";
 import {
   currentPoint,
@@ -918,8 +919,9 @@ export function MapView({
       </b>
       <small>
         {past && "댓글 당시 "}
-        {stamp(p.at)} · {journey ? "기록" : "약"} {(p.meters / 1000).toFixed(1)}{" "}
-        km
+        {stamp(p.at)} ·{" "}
+        {journey ? <span className="record-label">기록 </span> : "약 "}
+        {(p.meters / 1000).toFixed(1)} km
       </small>
     </button>
   );
@@ -985,6 +987,9 @@ export function MapView({
         (journey ? (
           <JourneyCard journey={journey} now={now} showSpeed={showSpeed}>
             {locationButton}
+            {liveTracker && p.id && (
+              <WeatherButton key={p.id} point={p.id} place={place} now={now} />
+            )}
           </JourneyCard>
         ) : (
           locationButton
