@@ -374,6 +374,8 @@ function SettingsPage() {
   const reason = blocked ? "motion-restriction" : undefined;
   const [forecast, setForecast] = useState(localStorage.kybForecast === "1");
   const [walking, setWalking] = useState(localStorage.kybWalk === "1");
+  const [daily, setDaily] = useState(localStorage.kybDaily !== "0");
+  const [speed, setSpeed] = useState(localStorage.kybSpeed !== "0");
   return (
     <>
       <Top title="설정" />
@@ -431,6 +433,22 @@ function SettingsPage() {
             멈춰요.
           </small>
         )}
+        <Switch
+          label="오늘 진행률 표시"
+          value={daily}
+          set={(v) => {
+            setDaily(v);
+            localStorage.kybDaily = v ? "1" : "0";
+          }}
+        />
+        <Switch
+          label="현재 예상 속도 표시"
+          value={speed}
+          set={(v) => {
+            setSpeed(v);
+            localStorage.kybSpeed = v ? "1" : "0";
+          }}
+        />
         {me?.role === "admin" && (
           <Line onClick={() => go("테스트 지도")}>
             <MapPin size={20} />

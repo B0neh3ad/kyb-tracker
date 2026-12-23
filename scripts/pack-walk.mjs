@@ -58,6 +58,7 @@ function encode(value) {
 }
 function pack(routes, primary) {
   const p = [],
+    dayEnds = [],
     stops = [];
   for (const route of routes) {
     for (const leg of route.legs) {
@@ -74,6 +75,7 @@ function pack(routes, primary) {
       }
       stops.push(p.length - 1);
     }
+    dayEnds.push(Math.round(p.at(-1).m * 10) / 10);
   }
   assert(p.length > 1);
   // Pin the intermediate landmarks used in the replay to the nearest route vertex.
@@ -143,7 +145,12 @@ function pack(routes, primary) {
       Math.max(...ys),
     ]);
   }
-  return { data: data.join(""), blocks, anchors: primary ? anchors : [] };
+  return {
+    data: data.join(""),
+    blocks,
+    anchors: primary ? anchors : [],
+    dayEnds: primary ? dayEnds : undefined,
+  };
 }
 const main = pack(
   days.map((routes) => routes.find((r) => r.summary.option === "reco")),

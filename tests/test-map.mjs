@@ -204,6 +204,21 @@ try {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.locator(".walking .marker.projected").waitFor();
   console.log("Motion settings, early forecast and live map reuse verified");
+  const badge = page.locator(".projected span");
+  assert.match(await badge.innerText(), /km\/h$/);
+  for (const walking of [true, false]) {
+    await click("메뉴");
+    await click("설정");
+    if (walking) await motion("현재 예상 속도 표시").click();
+    else await motion("캐릭터 걷기").click();
+    await click("뒤로");
+    await click("뒤로");
+    await page
+      .locator(walking ? ".marker.projected" : ".forecast-pin")
+      .waitFor();
+    assert.equal(await badge.innerText(), "예상 위치");
+  }
+  console.log("Speed preference verified on both forecast markers");
   assert.deepEqual(errors, []);
   console.log(
     "Private admin map, access, routes, notes, GPS and reset verified",

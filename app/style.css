@@ -152,6 +152,7 @@ main[data-header-hidden] header.top:has(+ .scroll) {
   font-size: 16px;
 }
 .journey-day {
+  display: block;
   margin-left: auto;
   background: var(--light);
   color: var(--green);
@@ -1520,6 +1521,190 @@ button.record-info:disabled {
 .map-wide .journey-summary {
   margin-top: env(safe-area-inset-top);
 }
+.journey-card {
+  top: 14px;
+  display: block;
+  width: min(206px, 100% - 132px);
+  height: auto;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.map-wide .journey-card {
+  margin-top: env(safe-area-inset-top);
+}
+.journey-card .journey-summary {
+  position: static;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  gap: 2px;
+}
+.journey-open {
+  display: block;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: 6px 0 11px;
+  font-weight: 730;
+  line-height: 1.28;
+}
+.journey-open strong,
+.journey-dialog strong {
+  color: var(--green);
+  font-weight: 800;
+  font-size: 19px;
+}
+.journey-bar,
+.journey-bar span {
+  display: block;
+  height: 6px;
+  border-radius: 8px;
+  background: var(--line);
+}
+.journey-bar span {
+  background: var(--green);
+}
+.journey-open .journey-bar {
+  margin-top: 4px;
+}
+.journey-extra {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  color: #526f65;
+  font-size: 11px;
+  font-weight: 600;
+}
+.journey-extra b {
+  color: var(--ink);
+  font-size: 12px;
+}
+.journey-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(420px, 100% - 32px);
+  max-height: calc(
+    100dvh - 2 *
+      max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom))
+  );
+  overflow-y: auto;
+  border-radius: 22px;
+  box-shadow: 0 16px 48px #08282030;
+  color: var(--ink);
+  font-size: 14px;
+  background: white;
+  overscroll-behavior: contain;
+}
+.journey-dialog::backdrop {
+  background: #08282066;
+}
+.journey-dialog section {
+  padding: 0 clamp(16px, 5vw, 22px) 22px;
+}
+.journey-dialog-title {
+  position: sticky;
+  top: 0;
+  padding-top: 12px;
+  background: white;
+}
+.journey-dialog-title button {
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+}
+.journey-dialog strong {
+  font-size: 32px;
+}
+.journey-dialog .journey-bar,
+.journey-dialog .journey-bar span {
+  height: 9px;
+}
+.journey-leg {
+  width: 100%;
+  min-height: 44px;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  font-weight: 700;
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--light);
+}
+.journey-leg svg {
+  color: var(--green);
+}
+.itinerary-dialog {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.itinerary-dialog .journey-dialog-title {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.itinerary-dialog .journey-dialog-title span {
+  color: var(--green);
+  font-weight: 700;
+}
+.itinerary-dialog li {
+  display: grid;
+  grid-template-columns: 48px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 8px;
+  margin-inline: -8px;
+  line-height: 1.4;
+}
+.itinerary-dialog li + li {
+  border-top: 1px solid var(--line);
+}
+.itinerary-dialog li div b,
+.itinerary-dialog li small {
+  font-size: 12px;
+}
+.itinerary-dialog li[aria-current] {
+  border-radius: 12px;
+  background: var(--light);
+  color: var(--green);
+  font-weight: 700;
+}
+.itinerary-dialog li[aria-current],
+.itinerary-dialog li[aria-current] + li {
+  border-color: transparent;
+}
+.itinerary-dialog li[aria-current] small {
+  color: inherit;
+}
+@media (max-width: 370px) {
+  .itinerary-dialog li {
+    font-size: 13px;
+    gap: 6px;
+  }
+}
+.journey-card ~ .bridge-note {
+  left: 12px;
+  max-width: 48px;
+  flex-direction: column;
+  font-size: 11px;
+}
+@media (max-width: 360px) {
+  .journey-card {
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 490px) {
+  .journey-open .journey-extra,
+  .journey-open .journey-bar {
+    display: none;
+  }
+  .journey-open {
+    padding: 4px 0;
+  }
+}
 .past-summary .journey-location {
   flex: 1;
 }
@@ -1966,6 +2151,18 @@ button.record-info:disabled {
   color: var(--green);
   padding: 1px 6px;
   font-size: 12px;
+}
+/* On short screens the journey card occupies the space above the marker. */
+@media (max-height: 800px) {
+  .public-map:has(.journey-card) .current-note {
+    top: 24px;
+    bottom: auto;
+  }
+  .public-map:has(.journey-card) .current-note::after {
+    top: auto;
+    bottom: calc(100% - 1px);
+    transform: translateX(-50%) rotate(180deg);
+  }
 }
 @media (max-height: 720px) {
   .current-note {

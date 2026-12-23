@@ -26,6 +26,8 @@ import {
 } from "./ui";
 import { PointNotes, type TestNotes } from "./point-notes";
 import { positionAt, type PathPoint } from "../lib/path";
+import { JourneyCard } from "./journey-card";
+import type { Journey } from "../lib/journey";
 import {
   currentPoint,
   forgetSharing,
@@ -157,6 +159,7 @@ function watchTiles(node: HTMLElement, failed: (value: boolean) => void) {
 
 export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
   const [attempt, retry] = useState(0);
+  const [journey, setJourney] = useState<Journey | null>(null);
   const [notes, setNotes] = useState<Data[]>([]);
   const [bubbles, setBubbles] = useState<Data[]>([]);
   const [points, set] = useState<Data[]>(),
@@ -191,6 +194,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
         if (!data.unchanged) {
           version = data.version ?? "";
           set(data.points);
+          setJourney(data.journey ?? null);
         }
       } catch {
         if (live && seq === i) {
@@ -214,6 +218,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
     };
   }, [pin, withBubbles, withNotes, attempt]);
   return {
+    journey,
     notes,
     bubbles,
     pending: !points && !error,
@@ -355,6 +360,7 @@ function watchGestures(view: Data) {
 
 export function MapView({
   points,
+  journey,
   bubbles,
   notes,
   liveTracker = false,
@@ -373,6 +379,7 @@ export function MapView({
   bubbles?: Data[];
   notes?: Data[];
   points: Data[];
+  journey?: Journey | null;
   liveTracker?: boolean;
   past?: boolean;
   empty?: boolean;
@@ -401,7 +408,7 @@ export function MapView({
   const { home, now } = useApp();
   const p = points.at(-1),
     { ended, open } = trip(now);
-  const [{ animate, forecast }] = useState(() => {
+  const [{ animate, forecast, showSpeed }] = useState(() => {
     const live =
       liveTracker &&
       typeof window !== "undefined" &&
@@ -409,6 +416,7 @@ export function MapView({
     return {
       animate: live && localStorage.kybWalk === "1",
       forecast: live && localStorage.kybForecast === "1",
+      showSpeed: typeof window !== "undefined" && localStorage.kybSpeed !== "0",
     };
   });
   const enabled = animate || forecast;
@@ -448,7 +456,8 @@ export function MapView({
   useEffect(() => {
     if (!wide) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") expand(false);
+      if (event.key === "Escape" && !document.querySelector("dialog[open]"))
+        expand(false);
     };
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
@@ -477,7 +486,14 @@ export function MapView({
         ? panel.getBoundingClientRect().top -
           el.current.getBoundingClientRect().top
         : 0;
-    v.map.setBounds(bounds, 75 + offset, 65, 28 + bottom, 34);
+    const top = panel?.querySelector(".journey-card")?.clientHeight;
+    v.map.setBounds(
+      bounds,
+      (top ? top + 24 : 75) + offset,
+      65,
+      28 + bottom,
+      34,
+    );
   }
   // Keep the live SDK instance, camera and map type across report updates.
   // Previews and test maps still start at the selected point.
@@ -499,12 +515,18 @@ export function MapView({
     let stopGestures: (() => void) | undefined;
     let stopWatching: (() => void) | undefined;
     let stopPriorities: (() => void) | undefined;
+    // Kakao can already report a different center by the time a resize is
+    // observed. Remember the last pan/zoom at the previous viewport size.
+    let width = node.clientWidth,
+      height = node.clientHeight;
     const observer = new ResizeObserver(() => {
       const v = view.current;
       if (!v) return;
-      const position = v.map.getCenter();
+      const position = v.viewportCenter;
       v.map.relayout();
       v.map.setCenter(position);
+      width = node.clientWidth;
+      height = node.clientHeight;
     });
     observer.observe(node);
     sdk()
@@ -519,7 +541,22 @@ export function MapView({
           center,
           level: point ? (preview ? 4 : 5) : 9,
         });
-        view.current = { map, center, m, initialCenter: map.getCenter() };
+        const viewportCenter = map.getCenter();
+        view.current = {
+          map,
+          center,
+          m,
+          initialCenter: viewportCenter,
+          viewportCenter,
+        };
+        m.event.addListener(map, "center_changed", () => {
+          if (
+            live &&
+            node.clientWidth === width &&
+            node.clientHeight === height
+          )
+            view.current.viewportCenter = map.getCenter();
+        });
         stopPriorities = prioritizeTiles(node, map, m.event);
         stopWatching = watchTiles(node, (blank) =>
           fail(blank ? "tiles" : null),
@@ -652,8 +689,9 @@ export function MapView({
     if (cursor.current !== null) move(cursor.current);
     if (!preview)
       new m.services.Geocoder().coord2RegionCode(p.lng, p.lat, (r: any[]) => {
-        if (live && r?.length)
-          set(r[0].address_name.split(" ").slice(-2).join(" "));
+        const address = r?.[0]?.address_name;
+        if (live && typeof address === "string")
+          set(address.split(" ").slice(-2).join(" "));
       });
 
     return () => {
@@ -750,13 +788,14 @@ export function MapView({
         : estimate.kind === "alternative"
           ? "대체 경로 예상"
           : "예상";
-    const text =
-      label +
-      " · " +
-      (estimate.stopped ? "예측 한도" : estimate.speed.toFixed(1) + " km/h");
+    const text = showSpeed
+      ? label +
+        " · " +
+        (estimate.stopped ? "예측 한도" : estimate.speed.toFixed(1) + " km/h")
+      : "예상 위치";
     if (v.badge.textContent !== text) v.badge.textContent = text;
     v.forecastPin.setPosition(position);
-  }, [activeMap, animate, forecast, browsing, plan, estimate]);
+  }, [activeMap, animate, forecast, showSpeed, browsing, plan, estimate]);
   function move(t: number | null) {
     cursor.current = t;
     seek(t);
@@ -800,7 +839,8 @@ export function MapView({
       </b>
       <small>
         {past && "댓글 당시 "}
-        {stamp(p.at)} · 약 {(p.meters / 1000).toFixed(1)} km
+        {stamp(p.at)} · {journey ? "기록" : "약"} {(p.meters / 1000).toFixed(1)}{" "}
+        km
       </small>
     </button>
   );
@@ -861,7 +901,15 @@ export function MapView({
       )}
       {test?.controls}
       {auto && <ShareControl auto={auto} />}
-      {!past && locationButton}
+      {!past &&
+        locationButton &&
+        (journey ? (
+          <JourneyCard journey={journey} now={now} showSpeed={showSpeed}>
+            {locationButton}
+          </JourneyCard>
+        ) : (
+          locationButton
+        ))}
       {!wide && preview && <b className="route">{caption}</b>}
       {!wide && past && !p && (
         <button className="route" onClick={() => home("트래커")}>
@@ -993,15 +1041,13 @@ export function MapView({
 }
 export function Tracker({ auto }: { auto?: AutoShare }) {
   const { arg, donations } = useApp(),
-    { points, pending, empty, error, retry, bubbles, notes } = useTrack(
-      arg.pin,
-      donations && !arg.pin,
-      !arg.pin,
-    );
+    { points, pending, empty, error, retry, bubbles, notes, journey } =
+      useTrack(arg.pin, donations && !arg.pin, !arg.pin);
   return (
     <>
       <MapView
         points={points}
+        journey={journey}
         bubbles={bubbles}
         notes={notes}
         liveTracker={!arg.pin}
