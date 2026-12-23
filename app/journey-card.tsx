@@ -20,15 +20,16 @@ function JourneyBar({ value }: { value: string }) {
 export function JourneyCard({
   journey,
   now,
+  showSpeed,
   children,
 }: {
   journey: Journey;
   now: number;
+  showSpeed: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [showDaily] = useState(() => localStorage.kybDaily !== "0");
-  const [showSpeed] = useState(() => localStorage.kybSpeed !== "0");
   const { km, total, daily, goal, leg, forecast, at } = journey;
   const time = Date.parse(at);
   const date =

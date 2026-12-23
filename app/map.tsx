@@ -408,7 +408,7 @@ export function MapView({
   const { home, now } = useApp();
   const p = points.at(-1),
     { ended, open } = trip(now);
-  const [{ animate, forecast }] = useState(() => {
+  const [{ animate, forecast, showSpeed }] = useState(() => {
     const live =
       liveTracker &&
       typeof window !== "undefined" &&
@@ -416,6 +416,7 @@ export function MapView({
     return {
       animate: live && localStorage.kybWalk === "1",
       forecast: live && localStorage.kybForecast === "1",
+      showSpeed: typeof window !== "undefined" && localStorage.kybSpeed !== "0",
     };
   });
   const enabled = animate || forecast;
@@ -787,13 +788,14 @@ export function MapView({
         : estimate.kind === "alternative"
           ? "대체 경로 예상"
           : "예상";
-    const text =
-      label +
-      " · " +
-      (estimate.stopped ? "예측 한도" : estimate.speed.toFixed(1) + " km/h");
+    const text = showSpeed
+      ? label +
+        " · " +
+        (estimate.stopped ? "예측 한도" : estimate.speed.toFixed(1) + " km/h")
+      : "예상 위치";
     if (v.badge.textContent !== text) v.badge.textContent = text;
     v.forecastPin.setPosition(position);
-  }, [activeMap, animate, forecast, browsing, plan, estimate]);
+  }, [activeMap, animate, forecast, showSpeed, browsing, plan, estimate]);
   function move(t: number | null) {
     cursor.current = t;
     seek(t);
@@ -902,7 +904,7 @@ export function MapView({
       {!past &&
         locationButton &&
         (journey ? (
-          <JourneyCard journey={journey} now={now}>
+          <JourneyCard journey={journey} now={now} showSpeed={showSpeed}>
             {locationButton}
           </JourneyCard>
         ) : (
