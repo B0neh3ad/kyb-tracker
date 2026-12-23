@@ -2330,63 +2330,65 @@ button.record-info:disabled {
   margin-top: 7px;
   font-size: 12px;
 }
-.note-history {
-  max-height: 34dvh;
-  overflow: auto;
-}
-.note-history article {
-  padding: 9px 0 0;
-  border-top: 1px solid var(--line);
-}
-.note-history p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 .map:has(.note-panel) :is(.auto-share, .recent-donor, .chat-toggle, .locate) {
   visibility: hidden;
 }
-.note-pin {
+.note-anchor {
+  width: 0;
+  height: 0;
+}
+.note-popover {
   position: absolute;
-  bottom: 9px;
   left: 0;
-  transform: translateX(-50%);
-  background: white;
+  bottom: var(--note-gap, 9px);
+  width: max-content;
+  transform: translateX(calc(-50% + var(--note-shift, 0px)));
   color: var(--ink);
+  filter: drop-shadow(0 2px 3px #102a2340) drop-shadow(0 4px 10px #102a2326);
+  --note-tail: clamp(12px, 50% - var(--note-shift, 0px), 100% - 12px);
+}
+.note-popover[data-below="true"] {
+  top: var(--note-gap, 9px);
+  bottom: auto;
+}
+.note-popover::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: var(--note-tail);
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: white;
+  pointer-events: none;
+}
+.note-popover[data-below="true"]::after {
+  top: auto;
+  bottom: calc(100% - 1px);
+  border-top-color: transparent;
+  border-bottom-color: white;
+}
+.note-pin {
+  background: white;
   min-width: 32px;
   height: 32px;
   padding: 0 8px;
   gap: 5px;
   font: 700 12px/1.4 var(--app-font);
   border-radius: 15px;
-  filter: drop-shadow(0 2px 3px #102a2340) drop-shadow(0 4px 10px #102a2326);
-}
-.note-pin::after {
-  content: "";
-  position: absolute;
-  top: calc(100% - 1px);
-  left: 50%;
-  transform: translateX(-50%);
-  border: 6px solid transparent;
-  border-top-color: white;
 }
 .current-note {
-  bottom: 87px;
-  padding: 10px 16px;
+  padding: 7px 12px;
   height: auto;
-  max-width: min(264px, 100vw - 136px);
+  max-width: min(212px, 100vw - 32px);
   width: max-content;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.4;
   letter-spacing: -0.02em;
-  border-radius: 20px;
-}
-.current-note::after {
-  border-width: 10px 9px 0;
 }
 .current-note span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   white-space: pre-line;
   overflow-wrap: anywhere;
   word-break: keep-all;
@@ -2397,21 +2399,74 @@ button.record-info:disabled {
   background: #e1f4e7;
   color: var(--green);
   padding: 1px 6px;
+  font-size: 11px;
+}
+.note-expanded {
+  box-sizing: border-box;
+  width: min(224px, 100vw - 32px);
+  background: white;
+  border-radius: 15px;
+  padding: 4px 10px 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  transform-origin: var(--note-tail) bottom;
+}
+.note-popover[data-below="true"] .note-expanded {
+  transform-origin: var(--note-tail) top;
+}
+.note-expanded-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
   font-size: 12px;
 }
-@media (max-height: 720px) {
-  .current-note {
-    bottom: 82px;
-    padding: 8px 12px;
-    font-size: 15px;
-  }
-  .current-note span {
-    -webkit-line-clamp: 2;
+.note-expanded-head button {
+  width: 30px;
+  height: 30px;
+  margin-right: -4px;
+}
+.note-history {
+  max-height: min(124px, 30dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.note-history article + article {
+  margin-top: 5px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.note-history p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note-history .row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 6px;
+}
+.note-history small {
+  color: #526f65;
+  font-size: 10px;
+  white-space: nowrap;
+}
+.note-history button {
+  min-height: 29px;
+  font-size: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce) .note-expanded {
+    animation: note-expand 200ms ease-out both;
   }
 }
-@media (max-height: 570px) {
-  .current-note span {
-    -webkit-line-clamp: 1;
+@keyframes note-expand {
+  from {
+    opacity: 0.35;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 [data-keyboard] .note-panel {

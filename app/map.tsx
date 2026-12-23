@@ -27,7 +27,7 @@ import {
   useDeviceReducedMotion,
   money,
 } from "./ui";
-import { PointNotes, type TestNotes } from "./point-notes";
+import { markerMovedEvent, PointNotes, type TestNotes } from "./point-notes";
 import { positionAt, type PathPoint } from "../lib/path";
 import { JourneyCard } from "./journey-card";
 import { WeatherButton } from "./weather";
@@ -652,6 +652,7 @@ export function MapView({
           map,
           center,
           m,
+          canvas: node,
           initialCenter: viewportCenter,
           viewportCenter,
         };
@@ -775,6 +776,7 @@ export function MapView({
       }),
     );
     if (cursor.current !== null) move(cursor.current);
+    v.canvas.dispatchEvent(new Event(markerMovedEvent));
     if (!preview)
       new m.services.Geocoder().coord2RegionCode(p.lng, p.lat, (r: any[]) => {
         const address = r?.[0]?.address_name;
@@ -917,7 +919,10 @@ export function MapView({
       v.badge.remove();
       v.marker.classList.remove("projected", "west");
       if (!animate) v.forecastPin.setMap(null);
-      else if (!browsing) v.overlay.setPosition(v.center);
+      else if (!browsing) {
+        v.overlay.setPosition(v.center);
+        v.canvas.dispatchEvent(new Event(markerMovedEvent));
+      }
       if (
         !v.manual &&
         v.forecastCenter &&
@@ -997,6 +1002,7 @@ export function MapView({
       : "예상 위치";
     if (v.badge.textContent !== text) v.badge.textContent = text;
     v.forecastPin.setPosition(position);
+    if (animate) v.canvas.dispatchEvent(new Event(markerMovedEvent));
   }, [activeMap, animate, forecast, showSpeed, browsing, plan, estimate]);
   function move(t: number | null) {
     cursor.current = t;
