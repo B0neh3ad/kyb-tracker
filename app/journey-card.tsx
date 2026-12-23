@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Flag, X } from "lucide-react";
+import { ChevronRight, CircleHelp, Flag, X } from "lucide-react";
+import { departure } from "../lib/itinerary";
 import type { Journey } from "../lib/journey";
 import { ItineraryButton } from "./itinerary-button";
 import { currentSpeed, walkingHours } from "../lib/walk-estimate";
@@ -14,6 +15,50 @@ function JourneyBar({ value }: { value: string }) {
     <span className="journey-bar" aria-hidden="true">
       <span style={{ width: value }} />
     </span>
+  );
+}
+
+function SpeedHelp() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="speed-help"
+        aria-label="예상 속도 계산 방법"
+        aria-describedby="speed-tip"
+        onPointerEnter={(e) => {
+          if (e.pointerType === "mouse") setOpen(true);
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType === "mouse") setOpen(false);
+        }}
+        onFocus={(e) => {
+          if (e.currentTarget.matches(":focus-visible")) setOpen(true);
+        }}
+        onBlur={() => setOpen(false)}
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse") return;
+          e.preventDefault();
+          e.currentTarget.focus();
+          setOpen(!open);
+        }}
+        onClick={(e) => {
+          if (e.detail === 0) setOpen(true);
+        }}
+        onKeyDown={(e) => {
+          if (open && e.key === "Escape") {
+            e.preventDefault();
+            setOpen(false);
+          }
+        }}
+      >
+        <CircleHelp size={16} />
+      </button>
+      <span id="speed-tip" role="tooltip" hidden={!open}>
+        최근 공개 위치의 이동 거리와 시간으로 추정해요.
+      </span>
+    </>
   );
 }
 
@@ -102,7 +147,7 @@ export function JourneyCard({
               </div>
               <JourneyBar value={overall} />
               <small className="row justify-between mt-2 mb-4">
-                <span>관악</span>
+                <span>{departure}</span>
                 <span>안목해변까지 {(total - km).toFixed(1)} km</span>
               </small>
             </>
@@ -134,24 +179,20 @@ export function JourneyCard({
           )}
           {showSpeed && (
             <>
-              <div className="row justify-between mt-4">
-                현재 예상 속도<b>{speedLabel}</b>
+              <div className="row relative mt-4">
+                현재 예상 속도
+                {speed !== null && <SpeedHelp />}
+                <b className="ml-auto">{speedLabel}</b>
               </div>
-              <small>
-                {speed !== null
-                  ? "최근 공개 위치의 이동 거리와 시간으로 추정해요."
-                  : trip(now).open && !walkingHours(now)
+              {speed === null && (
+                <small>
+                  {trip(now).open && !walkingHours(now)
                     ? "밤 11시부터 오전 10시까지는 속도를 예측하지 않아요."
                     : "현재 속도를 추정할 수 없어요."}
-              </small>
+                </small>
+              )}
             </>
           )}
-          <small className="mt-4 pt-3 border-t">
-            {stamp(at)} 공개 위치 기준 · 진행률은 예상 이동 제외
-            <br />
-            전체 진행률은 계획 경로상의 위치로 계산해요. 둘째 날은 25 km로
-            가정했어요.
-          </small>
         </section>
       </dialog>
     </div>

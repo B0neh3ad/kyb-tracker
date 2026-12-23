@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { itinerary, total } from "../lib/itinerary";
+import { departure, itinerary, total } from "../lib/itinerary";
 import { day, start } from "../lib/trip";
 
 function dateLabel(index: number) {
@@ -65,7 +65,7 @@ export function ItineraryButton({
                 </button>
               </div>
               <div className="row justify-between">
-                <b>관악 → 안목해변</b>
+                <b>{departure} → 안목해변</b>
                 <span>
                   {itinerary.length}일 · {total.toFixed(1)} km
                 </span>
