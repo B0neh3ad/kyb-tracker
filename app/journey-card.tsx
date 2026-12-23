@@ -1,6 +1,8 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Flag, X } from "lucide-react";
 import type { Journey } from "../lib/journey";
+import { ItineraryButton } from "./itinerary-button";
+import { currentSpeed, walkingHours } from "../lib/walk-estimate";
 import { day, stamp, start, trip } from "../lib/trip";
 
 function percent(km: number | null, goal: number) {
@@ -27,7 +29,7 @@ export function JourneyCard({
   const dialog = useRef<HTMLDialogElement>(null);
   const [showDaily] = useState(() => localStorage.kybDaily !== "0");
   const [showSpeed] = useState(() => localStorage.kybSpeed !== "0");
-  const { km, total, daily, goal, leg, speed, recorded, from, at } = journey;
+  const { km, total, daily, goal, leg, forecast, at } = journey;
   const time = Date.parse(at);
   const date =
     Math.floor((time - start) / day) === Math.floor((now - start) / day)
@@ -35,7 +37,8 @@ export function JourneyCard({
       : stamp(at).slice(0, 5);
   const overall = percent(km, total);
   const dailyPercent = percent(daily, goal);
-  const average = speed === null ? "—" : speed.toFixed(1) + " km/h";
+  const speed = currentSpeed(forecast, now);
+  const speedLabel = speed === null ? "—" : speed.toFixed(1) + " km/h";
   return (
     <div className="route journey-card">
       {children}
@@ -60,7 +63,7 @@ export function JourneyCard({
             )}
             {showSpeed && (
               <span>
-                {!showDaily && date + " "}평균 <b>{average}</b>
+                예상 <b>{speedLabel}</b>
               </span>
             )}
           </span>
@@ -103,10 +106,13 @@ export function JourneyCard({
               </small>
             </>
           )}
-          <b className="journey-leg row gap-2">
+          <ItineraryButton now={now} className="journey-leg row gap-2">
             <Flag size={15} />
-            {trip(time).label}　{leg}
-          </b>
+            <span>
+              {trip(time).label}　{leg}
+            </span>
+            <ChevronRight className="ml-auto" size={16} />
+          </ItineraryButton>
           {showDaily && (
             <>
               <div className="row justify-between mt-4">
@@ -128,22 +134,19 @@ export function JourneyCard({
           {showSpeed && (
             <>
               <div className="row justify-between mt-4">
-                {date} 평균 속도<b>{average}</b>
+                현재 예상 속도<b>{speedLabel}</b>
               </div>
               <small>
-                {speed === null ? (
-                  "기록이 두 번 이상 쌓이면 표시해요."
-                ) : (
-                  <>
-                    {stamp(from, true)}–{stamp(at, true)} · 휴식 포함 · 기록{" "}
-                    {recorded.toFixed(2)} km
-                  </>
-                )}
+                {speed !== null
+                  ? "최근 공개 위치의 이동 거리와 시간으로 추정해요."
+                  : trip(now).open && !walkingHours(now)
+                    ? "밤 11시부터 오전 10시까지는 속도를 예측하지 않아요."
+                    : "현재 속도를 추정할 수 없어요."}
               </small>
             </>
           )}
           <small className="mt-4 pt-3 border-t">
-            {stamp(at)} 공개 위치 기준 · 예상 이동 제외
+            {stamp(at)} 공개 위치 기준 · 진행률은 예상 이동 제외
             <br />
             전체 진행률은 계획 경로상의 위치로 계산해요. 둘째 날은 25 km로
             가정했어요.

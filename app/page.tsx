@@ -19,6 +19,7 @@ import { useKeyboard } from "./use-keyboard";
 import { trip, tabs } from "../lib/trip";
 import { loadFont, useCachedFont } from "./typography";
 import { useAutoShare } from "./auto-share";
+import { ItineraryButton } from "./itinerary-button";
 import { Tracker, Report, prepareMap } from "./map";
 import { Account } from "./account";
 import { Social } from "./social";
@@ -241,10 +242,10 @@ export default function Page() {
                     {auto.status === "failed" ? "공유 확인" : "공유 중"}
                   </button>
                 ) : (
-                  <b className="journey-day">
+                  <ItineraryButton now={now} className="journey-day">
                     {journey.label}
                     {journey.ended && <span>여정 종료</span>}
-                  </b>
+                  </ItineraryButton>
                 )}
                 {page === "게시물" && (
                   <div className="layout">

@@ -1,22 +1,7 @@
 import type { PathPoint } from "./path";
 import { day, start, trip } from "./trip";
-import { dayEnds, routeMeters } from "./walk-routes";
-
-// Kilometres from the itinerary, not the length returned by the router.
-// Day 2 is provisional. The packed route only starts partway through it.
-const itinerary = [
-  ["관악 → 하남", 28],
-  ["하남 → 팔당 → 국수", 25],
-  ["국수 → 용문 → 단월", 32],
-  ["단월 → 청운 → 서원면", 29.6],
-  ["서원면 → 횡성읍 → 새말", 28.4],
-  ["새말 → 둔내", 18.3],
-  ["둔내 → 면온 → 장평", 38],
-  ["장평 → 진부", 24.9],
-  ["진부 → 대관령 → 어흘리", 30],
-  ["어흘리 → 안목해변", 18],
-] as const;
-const total = itinerary.reduce((sum, [, km]) => sum + km, 0);
+import { dayEnds, planWalk, routeMeters } from "./walk-routes";
+import { itinerary, total } from "./itinerary";
 
 // Scale each road segment independently so a longer or shorter routing result
 // never changes the planned distance of a completed day.
@@ -48,23 +33,18 @@ export function journeyProgress(points: PathPoint[]) {
   const km = meters === null ? null : plannedKm(meters);
   const daily = km === null ? null : Math.max(0, Math.min(goal, km - before));
 
-  // The first fix of the KST day excludes the overnight gap. Include stops
-  // between reports and never use the change in planned kilometres as speed.
-  const first = points.find(
-    (p) => !p.markerOnly && Date.parse(p.at) >= start + index * day,
-  )!;
-  const elapsed = at - Date.parse(first.at);
-  const recorded = (last.meters - first.meters) / 1000;
-  const speed = elapsed > 0 ? (recorded * 3600000) / elapsed : null;
+  // Share only the forecast parameters. The speed display doesn't need
+  // the route geometry, even when the map overlay is switched off.
+  const plan = planWalk(points);
   return {
     km,
     total,
     daily,
     goal,
     leg,
-    speed,
-    recorded,
-    from: first.at,
+    forecast: plan
+      ? { at: plan.walk.at, speed: plan.walk.speed, limit: plan.limit }
+      : null,
     at: last.at,
   };
 }

@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { journeyProgress, plannedKm } from "../lib/journey";
-import { dayEnds } from "../lib/walk-routes";
+import { currentSpeed } from "../lib/walk-estimate";
+import { dayEnds, planWalk, project } from "../lib/walk-routes";
 
 function sample(at: string, meters: number) {
   return {
@@ -23,24 +24,45 @@ test("match the scheduled distances at all nine packed day boundaries", () => {
   assert.equal(plannedKm(0).toFixed(1), "33.8");
 });
 
-test("day average uses elapsed time since the first KST fix, including stops", () => {
+test("use the live forecast speed even when earlier reports make the daily average different", () => {
   const points = [
-    sample("22T23:59", 1000),
-    sample("23T00:01", 1100),
-    sample("23T00:31", 1100),
-    sample("23T01:01", 4100),
+    sample("23T10:00", 0),
+    { ...sample("23T11:58:30", 1000), lng: 127.4226 - 0.001134 },
+    sample("23T12:00", 1100),
   ];
-  const j = journeyProgress([
-    ...points,
-    { ...sample("23T02:01", 9999), markerOnly: true },
-  ])!;
-  assert.equal(j.speed, 3);
+  const j = journeyProgress(points)!;
+  const at = Date.parse(j.at);
+  const hour = 3600000;
   assert.equal(j.goal, 32);
-  assert.equal(j.recorded, 3);
-  assert.equal(j.at, points.at(-1)!.at);
-  assert.equal(j.km, journeyProgress(points.slice(0, 2))!.km);
   assert.equal(j.daily, j.km! - 53);
-  assert.equal(journeyProgress(points.slice(0, 2))!.speed, null);
+  assert.equal(currentSpeed(j.forecast, at + 1000), 4);
+  assert.equal(
+    currentSpeed(j.forecast, at + 1000),
+    project(planWalk(points)!, at + 1000)?.speed,
+  );
+  assert.equal(currentSpeed(j.forecast, at + 11 * hour), null);
+  assert.equal(currentSpeed(j.forecast, at + 22 * hour), 4);
+  assert.equal(currentSpeed(j.forecast, at + 24 * hour), null);
+  assert.equal(journeyProgress([points[2]])!.forecast, null);
+  const pinned = journeyProgress([
+    ...points,
+    { ...sample("23T12:01", 9999), markerOnly: true },
+  ])!;
+  assert.equal(pinned.at, j.at);
+  assert.equal(pinned.km, j.km);
+  assert.equal(pinned.forecast, null);
+});
+
+test("stop showing speed at the same limit as the forecast pin", () => {
+  const points = [
+    { ...sample("23T11:58:30", 0), lat: 37.516, lng: 127.4226 - 0.001134 },
+    { ...sample("23T12:00", 100), lat: 37.516 },
+  ];
+  const j = journeyProgress(points)!;
+  const at = Date.parse(j.at);
+  assert.equal(j.forecast?.limit, 500);
+  assert.equal(currentSpeed(j.forecast, at + 90000), 4);
+  assert.equal(currentSpeed(j.forecast, at + 450000), null);
 });
 
 test("off-route locations, empty paths and identical timestamps never invent progress or speed", () => {
@@ -50,7 +72,7 @@ test("off-route locations, empty paths and identical timestamps never invent pro
   const j = journeyProgress([p, { ...p, lat: 37.8, meters: 500 }])!;
   assert.equal(j.km, null);
   assert.equal(j.daily, null);
-  assert.equal(j.speed, null);
+  assert.equal(j.forecast, null);
 });
 
 test("reaching the beach completes the entire plan even ahead of schedule", () => {

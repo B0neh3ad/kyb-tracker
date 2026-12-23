@@ -442,7 +442,7 @@ function SettingsPage() {
           }}
         />
         <Switch
-          label="오늘 평균 속도 표시"
+          label="현재 예상 속도 표시"
           value={speed}
           set={(v) => {
             setSpeed(v);

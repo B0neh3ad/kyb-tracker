@@ -66,7 +66,7 @@ export function recentWalk(points: PathPoint[]) {
   };
 }
 
-export function forecastAge(walk: ReturnType<typeof recentWalk>, now: number) {
+export function forecastAge(walk: { at: number } | null, now: number) {
   if (!walk || !walkingHours(now)) return null;
   const age = now - walk.at;
   if (age < 0 || age >= day) return null;
@@ -75,4 +75,18 @@ export function forecastAge(walk: ReturnType<typeof recentWalk>, now: number) {
   const overnight =
     Math.floor((now + kst) / day) !== Math.floor((walk.at + kst) / day);
   return overnight ? age - (day - (sleep - wake) * hour) : age;
+}
+
+export function currentSpeed(
+  forecast: { at: number; speed: number; limit: number } | null,
+  now: number,
+) {
+  const age = forecastAge(forecast, now);
+  if (
+    !forecast ||
+    age === null ||
+    (age * forecast.speed) / 3600 >= forecast.limit
+  )
+    return null;
+  return forecast.speed;
 }
