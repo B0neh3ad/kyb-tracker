@@ -1524,7 +1524,7 @@ button.record-info:disabled {
 .journey-card {
   top: 14px;
   display: block;
-  width: min(206px, 100% - 132px);
+  width: min(226px, 100% - 132px);
   height: auto;
   padding: 0 12px;
   border-radius: 16px;
@@ -1541,6 +1541,87 @@ button.record-info:disabled {
   padding: 0;
   box-shadow: none;
   gap: 2px;
+}
+.journey-card:has(.weather-button) .journey-summary b {
+  padding-right: 65px;
+}
+.weather-button {
+  position: absolute;
+  right: 6px;
+  top: 0;
+  height: 44px;
+  padding: 0 3px 10px;
+  font-weight: 750;
+}
+.weather-button span {
+  border-radius: 9px;
+  gap: 4px;
+  padding: 3px 6px;
+  background: #eaf4ff;
+  color: #175486;
+  line-height: 1.25;
+}
+.weather-button span:has([data-sky="맑음"]) {
+  background: #fff4d8;
+  color: #804506;
+}
+.weather-button span:has([data-sky="흐림"], [data-sky="안개"]) {
+  background: #eef2f3;
+  color: #415765;
+}
+.weather-dialog [data-sky] {
+  color: #2474ac;
+}
+.weather-dialog [data-sky="맑음"],
+.weather-button [data-sky="맑음"] {
+  color: #ce7300;
+  fill: #ffcb53;
+}
+.weather-dialog [data-sky="흐림"],
+.weather-dialog [data-sky="안개"] {
+  color: #536f7b;
+}
+.journey-dialog.weather-dialog {
+  width: min(350px, 100% - 32px);
+  font-weight: 550;
+}
+.journey-dialog.weather-dialog strong {
+  color: var(--ink);
+  font-size: 26px;
+}
+.weather-dialog small {
+  display: block;
+  text-align: center;
+  color: #526f65;
+  line-height: 1.65;
+  font-size: 12px;
+}
+.weather-dialog a {
+  text-decoration: underline;
+}
+.weather-outlook {
+  background: var(--light);
+  font-weight: 700;
+  padding: 12px 6px;
+  text-align: center;
+  border-radius: 12px;
+}
+.weather-hours {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 18px 0;
+}
+.weather-hours div {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.weather-hours div + div {
+  border-left: 1px solid var(--line);
+}
+.weather-hours b {
+  font-size: 16px;
 }
 .journey-open {
   display: block;

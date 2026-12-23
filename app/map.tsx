@@ -27,6 +27,7 @@ import {
 import { PointNotes, type TestNotes } from "./point-notes";
 import { positionAt, type PathPoint } from "../lib/path";
 import { JourneyCard } from "./journey-card";
+import { WeatherButton } from "./weather";
 import type { Journey } from "../lib/journey";
 import {
   currentPoint,
@@ -906,6 +907,9 @@ export function MapView({
         (journey ? (
           <JourneyCard journey={journey} now={now} showSpeed={showSpeed}>
             {locationButton}
+            {liveTracker && p.id && (
+              <WeatherButton key={p.id} point={p.id} place={place} now={now} />
+            )}
           </JourneyCard>
         ) : (
           locationButton
