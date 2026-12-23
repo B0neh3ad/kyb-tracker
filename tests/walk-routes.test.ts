@@ -30,7 +30,7 @@ test("turn along the road without teleporting from the reported position", () =>
   assert.ok(later.index > 1 && later.lat < start.lat - 0.0008);
   assert.deepEqual(project(plan, noon + 111000), later);
   assert.deepEqual(points, before);
-  assert.equal(project(plan, noon + 900000), null);
+  assert.ok(project(plan, noon + 900000));
   assert.equal(project(plan, noon - 1), null);
 });
 test("use a matching offline alternative before heading toward an anchor", () => {
@@ -49,7 +49,7 @@ test("off route, choose an upcoming anchor and stop at 500 metres", () => {
   const capped = project(plan, noon + 600000)!;
   assert.equal(distance(capped, points[1]), 500);
   assert.equal(capped.stopped, true);
-  assert.deepEqual(capped, project(plan, noon + 899999));
+  assert.deepEqual(capped, project(plan, noon + 3600000));
   assert.equal(planWalk(pair(127.4226, 37.516, noon, -1)), null);
   assert.equal(planWalk(pair(127.42, 37.7)), null);
   assert.equal(planWalk(pair())!.kind, "route");
@@ -80,4 +80,18 @@ test("remember departure across the 100–250 m band until the route is rejoined
     at: new Date(noon + 120000).toISOString(),
   });
   assert.equal(planWalk(returning)?.kind, "route");
+});
+
+test("continue along the road beyond 1.5 km, resume in the morning and expire", () => {
+  const plan = planWalk(pair())!;
+  const hour = 3600000;
+  const later = project(plan, noon + hour)!;
+  assert.equal(later.stopped, false);
+  assert.ok(distance(later, plan.walk.last) > 1500);
+  const before = project(plan, noon + 11 * hour - 1)!;
+  const morning = project(plan, noon + 22 * hour)!;
+  assert.equal(before.stopped, false);
+  assert.equal(distance(before, morning), 0);
+  assert.equal(project(plan, noon + 24 * hour - 1)?.stopped, false);
+  assert.equal(project(plan, noon + 24 * hour), null);
 });

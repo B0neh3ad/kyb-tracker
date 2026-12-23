@@ -39,7 +39,7 @@ test("Korean sleeping hours, end of trip and morning reset", () => {
 test("ignore stale, future, same time, same cell, implausible and interrupted reports", () => {
   const walk = recentWalk(pair());
   assert.ok(forecastAge(walk, noon + 899999));
-  for (const age of [-1, 900000, 86400000])
+  for (const age of [-1, 86400000, 86400001])
     assert.equal(forecastAge(walk, noon + age), null);
   for (const route of [
     [],
@@ -71,4 +71,21 @@ test("a turn uses the latest direction, excluding the incoming leg and marker-on
   const pin = { ...point(-50, 500), markerOnly: true, meters: 0 };
   const mixed = recentWalk([turned[1], pin, turned[2]]);
   assert.deepEqual(mixed, walk);
+});
+
+test("expire after 24 wall-clock hours but exclude the KST night from movement", () => {
+  const walk = recentWalk(pair());
+  const hour = 3600000;
+  assert.equal(forecastAge(walk, noon + 15 * 60000), 15 * 60000);
+  assert.equal(forecastAge(walk, noon + 11 * hour - 1), 11 * hour - 1);
+  assert.equal(forecastAge(walk, noon + 11 * hour), null);
+  assert.equal(forecastAge(walk, noon + 22 * hour - 1), null);
+  assert.equal(forecastAge(walk, noon + 22 * hour), 11 * hour);
+  assert.equal(forecastAge(walk, noon + 24 * hour - 1), 13 * hour - 1);
+  assert.equal(forecastAge(walk, noon + 24 * hour), null);
+});
+test("a 24-hour horizon does not extend the speed sample or the trip", () => {
+  assert.equal(recentWalk(pathFrom([point(-901, -901), point(0, 0)])), null);
+  const last = Date.parse("2026-12-30T15:00:00+09:00");
+  assert.equal(forecastAge(recentWalk(pair(last)), last + 20 * 3600000), null);
 });

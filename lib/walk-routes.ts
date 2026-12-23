@@ -2,7 +2,12 @@
 import packed from "./walk-data.json";
 import type { Geo } from "./trip";
 import type { PathPoint } from "./path";
-import { forecastAge, recentWalk } from "./walk-estimate";
+import {
+  forecastAge,
+  recentWalk,
+  maxTravelMeters,
+  reportWindow,
+} from "./walk-estimate";
 
 type Vertex = Geo & { meters: number };
 type Walk = NonNullable<ReturnType<typeof recentWalk>>;
@@ -104,11 +109,10 @@ export type Plan = {
 function follow(walk: Walk, hit: Match, kind: Plan["kind"]): Plan | null {
   const line = [hit.point],
     start = hit.point.meters;
-  // At 6 km/h, at most 1.5 km is reachable before this estimate expires.
   for (let i = hit.index + 1; i < hit.route.points.length; i++) {
     const v = hit.route.points[i];
     if (v.meters > line.at(-1)!.meters) line.push(v);
-    if (v.meters >= start + 1500) break;
+    if (v.meters >= start + maxTravelMeters) break;
   }
   const limit = line.at(-1)!.meters - start;
   if (limit <= 0) return null;
@@ -134,7 +138,7 @@ export function planWalk(
   for (let i = points.length - 2; i >= 0; i--) {
     const p = points[i];
     if (p.markerOnly) continue;
-    if (w.at - Date.parse(p.at) >= 900000 || p.segment !== w.last.segment)
+    if (w.at - Date.parse(p.at) >= reportWindow || p.segment !== w.last.segment)
       break;
     const prev = nearest(main, p, 250);
     if (!prev) detached ??= true;

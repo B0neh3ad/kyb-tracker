@@ -1,12 +1,19 @@
 import type { PathPoint } from "./path";
-import { distance, trip } from "./trip";
+import { day, distance, trip } from "./trip";
 
 const minute = 60_000;
-const maxAge = 15 * minute;
+const hour = 60 * minute;
+const kst = 9 * hour;
+const wake = 10,
+  sleep = 23;
+const maxSpeed = 6;
+export const reportWindow = 15 * minute;
+// A rolling 24 hours includes at most one day's worth of walking.
+export const maxTravelMeters = (sleep - wake) * maxSpeed * 1000;
 
 export function walkingHours(now: number) {
-  const hour = new Date(now + 9 * 60 * minute).getUTCHours();
-  return hour >= 10 && hour < 23 && trip(now).open;
+  const localHour = new Date(now + kst).getUTCHours();
+  return localHour >= wake && localHour < sleep && trip(now).open;
 }
 
 // Public reports are rounded to a ~100 m grid. Measure net progress over
@@ -27,7 +34,7 @@ export function recentWalk(points: PathPoint[]) {
       p.segment !== last.segment ||
       !walkingHours(t) ||
       t >= Date.parse(start.at) ||
-      at - t > maxAge
+      at - t > reportWindow
     )
       break;
     // Stop averaging at an abrupt turn. Otherwise the previous heading
@@ -49,7 +56,7 @@ export function recentWalk(points: PathPoint[]) {
   if (elapsed < 30_000 || meters < 30) return null;
   const kmh = (meters * 3600) / elapsed;
   if (!Number.isFinite(kmh) || kmh < 0.6 || kmh > 10) return null;
-  const speed = Math.min(6, kmh);
+  const speed = Math.min(maxSpeed, kmh);
   return {
     last,
     at,
@@ -62,5 +69,10 @@ export function recentWalk(points: PathPoint[]) {
 export function forecastAge(walk: ReturnType<typeof recentWalk>, now: number) {
   if (!walk || !walkingHours(now)) return null;
   const age = now - walk.at;
-  return age >= 0 && age < maxAge ? age : null;
+  if (age < 0 || age >= day) return null;
+  // Both endpoints are in walking hours. Within 24 hours a date change
+  // therefore spans exactly one night, which counts for expiry, not travel.
+  const overnight =
+    Math.floor((now + kst) / day) !== Math.floor((walk.at + kst) / day);
+  return overnight ? age - (day - (sleep - wake) * hour) : age;
 }

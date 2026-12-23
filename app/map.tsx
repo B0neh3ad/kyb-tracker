@@ -471,7 +471,7 @@ export function MapView({
           center,
           level: p ? (preview ? 4 : 5) : 9,
         });
-        view.current = { map, center, m };
+        view.current = { map, center, m, initialCenter: map.getCenter() };
         stopPriorities = prioritizeTiles(node, map, m.event);
         stopWatching = watchTiles(node, (blank) =>
           fail(blank ? "tiles" : null),
@@ -590,13 +590,35 @@ export function MapView({
       v.marker.classList.remove("projected", "west");
       if (!animate) v.forecastPin.setMap(null);
       else if (!browsing) v.overlay.setPosition(v.center);
+      if (
+        v.forecastCenter &&
+        !browsing &&
+        v.map.getCenter().equals(v.forecastCenter) &&
+        !v.map.getBounds().contain(v.center)
+      ) {
+        v.map.setCenter(v.center);
+        v.initialCenter = v.map.getCenter();
+      }
+      v.forecastCenter = null;
       v.forecastPin = null;
       v.plan = null;
       v.vertices = null;
     }
     if (!estimate || !plan) return;
+    if (v.projection && estimate.stopped && v.atLimit) return;
+    v.atLimit = estimate.stopped;
     const position = new v.m.LatLng(estimate.lat, estimate.lng);
     if (!v.projection) {
+      // A delayed forecast can be kilometres from the last report. Only
+      // bring it into view if the visitor hasn't panned or zoomed meanwhile.
+      if (
+        v.map.getLevel() === 5 &&
+        v.map.getCenter().equals(v.initialCenter) &&
+        !v.map.getBounds().contain(position)
+      ) {
+        v.map.setCenter(position);
+        v.forecastCenter = v.map.getCenter();
+      }
       v.plan = plan;
       v.vertices = plan.line.map((q) => new v.m.LatLng(q.lat, q.lng));
     }
