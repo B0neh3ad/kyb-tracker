@@ -1,7 +1,9 @@
+export const departure = "서울대 정문";
+
 // Kilometres from the itinerary, not the length returned by the router.
 // Day 2 is provisional. The packed route only starts partway through it.
 export const itinerary = [
-  ["관악 → 하남", 28],
+  [`${departure} → 하남`, 28],
   ["하남 → 팔당 → 국수", 25],
   ["국수 → 용문 → 단월", 32],
   ["단월 → 청운 → 서원면", 29.6],

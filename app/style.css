@@ -1638,6 +1638,31 @@ button.record-info:disabled {
 .journey-leg svg {
   color: var(--green);
 }
+.speed-help {
+  width: 32px;
+  height: 32px;
+  margin-block: -5px;
+  color: #546d63;
+  border-radius: 50%;
+}
+.speed-help:is(:hover, :focus-visible) {
+  color: var(--green);
+  background: var(--light);
+}
+.speed-help + [role="tooltip"] {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: white;
+  font-size: 12.5px;
+  line-height: 1.5;
+  box-shadow: 0 4px 14px #08282026;
+}
 .itinerary-dialog {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
