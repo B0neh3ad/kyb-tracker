@@ -66,12 +66,14 @@ export function PointNotes({
   points,
   notes,
   canWrite,
+  showPins = true,
 }: {
   view: Data | null;
   points: Data[];
   notes: Data[];
   test?: TestNotes;
   canWrite: boolean;
+  showPins?: boolean;
 }) {
   const { owner, me, toast, run, go } = useApp();
   const [draft, setDraft] = useState("");
@@ -93,7 +95,7 @@ export function PointNotes({
     return grouped;
   }, [points, notes]);
   const latest = points.at(-1);
-  const spot = spots.get(selected);
+  const spot = showPins ? spots.get(selected) : undefined;
   const sync = () => window.dispatchEvent(new Event(reportEvent));
   const publish = async () => {
     if (!me || !canWrite || sending || !draft.trim()) return;
@@ -141,7 +143,8 @@ export function PointNotes({
   };
   return (
     <>
-      {view &&
+      {showPins &&
+        view &&
         latest &&
         Array.from(spots, ([key, group]) => (
           <NotePin

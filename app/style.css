@@ -95,6 +95,19 @@ main,
   position: relative;
   overflow: hidden;
 }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce) .menu-screen {
+    animation: menu-slide-in 200ms ease-out;
+  }
+}
+@keyframes menu-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
 .scroll {
   overflow: auto;
   overscroll-behavior: contain;
@@ -1879,6 +1892,40 @@ button.record-info:disabled {
 }
 .journey-card:has(.journey-card-progress) ~ .bridge-note {
   top: 84px;
+}
+.map-display-controls {
+  position: absolute;
+  z-index: 5;
+  top: 88px;
+  left: 14px;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 2px 10px #16382e29;
+}
+.map:has(.bridge-note) .map-display-controls {
+  top: 118px;
+}
+.map-wide .map-display-controls {
+  margin-top: env(safe-area-inset-top);
+}
+.map-display-controls button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 9px;
+  border-radius: 17px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #596c65;
+  white-space: nowrap;
+}
+.map-display-controls button[aria-pressed="true"] {
+  color: var(--green);
+  background: var(--light);
 }
 .map-wide .bridge-note {
   margin-top: env(safe-area-inset-top);

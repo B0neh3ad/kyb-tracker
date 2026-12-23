@@ -22,7 +22,7 @@ type Store = {
   me: Data | null;
   admin: boolean;
   owner: boolean;
-  go: Nav;
+  go: (page: string, data?: Data, replace?: boolean) => void;
   back: () => void;
   home: Nav;
   toast: (s: string) => void;
@@ -123,7 +123,7 @@ export function Top({
 }: {
   title: string;
   right?: ReactNode;
-  close?: boolean;
+  close?: boolean | (() => void);
 }) {
   const { back, home } = useApp();
   return (
@@ -135,7 +135,12 @@ export function Top({
       <span>
         {right ||
           (close && (
-            <button aria-label="닫기" onClick={() => home("트래커")}>
+            <button
+              aria-label="닫기"
+              onClick={
+                typeof close === "function" ? close : () => home("트래커")
+              }
+            >
               <X />
             </button>
           ))}

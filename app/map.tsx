@@ -10,6 +10,7 @@ import {
   Expand,
   Shrink,
   MapPin,
+  MessageCircle,
   EyeOff,
   X,
   ChevronRight,
@@ -423,7 +424,16 @@ export function MapView({
   const { home, now } = useApp();
   const p = points.at(-1),
     { ended, open } = trip(now);
-  const [{ animate, forecast, showSpeed, allWaypoints }] = useState(() => {
+  const [showWaypoints, setShowWaypoints] = useState(
+    () =>
+      typeof window === "undefined" ||
+      localStorage.kybWaypointVisibility !== "off",
+  );
+  const [showNotes, setShowNotes] = useState(
+    () =>
+      typeof window === "undefined" || localStorage.kybNoteVisibility !== "off",
+  );
+  const [{ animate, forecast, showSpeed }] = useState(() => {
     const live =
       liveTracker &&
       typeof window !== "undefined" &&
@@ -432,8 +442,6 @@ export function MapView({
       animate: live && localStorage.kybWalk === "1",
       forecast: live && localStorage.kybForecast === "1",
       showSpeed: typeof window !== "undefined" && localStorage.kybSpeed !== "0",
-      allWaypoints:
-        typeof window !== "undefined" && localStorage.kybAllWaypoints === "1",
     };
   });
   const enabled = animate || forecast;
@@ -681,7 +689,7 @@ export function MapView({
         map,
         position: center,
         content: marker,
-        zIndex: 2,
+        zIndex: 10,
         yAnchor: 0.86,
       }),
     );
@@ -714,7 +722,7 @@ export function MapView({
     for (const point of points) {
       const show =
         liveTracker || past
-          ? allWaypoints || visible.has(point.id)
+          ? showWaypoints && visible.has(point.id)
           : point.report;
       if (show) dots.set(point.lat + "," + point.lng, point);
     }
@@ -815,7 +823,7 @@ export function MapView({
       dismiss();
       for (const overlay of overlays) overlay.setMap(null);
     };
-  }, [activeMap, p, points, liveTracker, past, allWaypoints, waypoints]);
+  }, [activeMap, p, points, liveTracker, past, showWaypoints, waypoints]);
 
   // Only move the display overlay. Never feed a prediction back into the
   // route, notes, geocoder, distance counter or time slider.
@@ -1003,6 +1011,36 @@ export function MapView({
       >
         {wide ? <Shrink size={19} /> : <Expand size={19} />}
       </button>
+      {liveTracker && p && !browsing && !failed && (
+        <div
+          className="map-display-controls"
+          role="group"
+          aria-label="지도 표시"
+        >
+          <button
+            type="button"
+            aria-label="활동 지점 표시"
+            aria-pressed={showWaypoints}
+            onClick={() => {
+              localStorage.kybWaypointVisibility = showWaypoints ? "off" : "on";
+              setShowWaypoints(!showWaypoints);
+            }}
+          >
+            <MapPin size={15} /> 활동 지점
+          </button>
+          <button
+            type="button"
+            aria-label="한마디 표시"
+            aria-pressed={showNotes}
+            onClick={() => {
+              localStorage.kybNoteVisibility = showNotes ? "off" : "on";
+              setShowNotes(!showNotes);
+            }}
+          >
+            <MessageCircle size={15} /> 한마디
+          </button>
+        </div>
+      )}
       {!!bubbles?.length && !browsing && !past && !preview && (
         <DonationChat
           items={bubbles}
@@ -1015,6 +1053,7 @@ export function MapView({
           view={activeMap}
           points={points}
           notes={notes}
+          showPins={!liveTracker || showNotes}
           canWrite={!!auto || !!test}
           test={test}
         />

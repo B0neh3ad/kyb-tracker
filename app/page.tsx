@@ -39,7 +39,8 @@ const Won = createLucideIcon("Won", [
   ["path", { d: "M2 10h8.5m3 0H22M2 14h7.5m5 0H22", key: "bars" }],
 ]);
 const icons = [Map, Images, Won, MessageCircle, CircleUserRound];
-const first = { page: tabs[0], arg: {} as Data };
+type Screen = { page: string; arg: Data };
+const first: Screen = { page: tabs[0], arg: {} };
 export default function Page() {
   useKeyboard();
   const [stack, nav] = useState([first]),
@@ -80,21 +81,51 @@ export default function Page() {
     scroll.current = { panel, y };
     hideHeader(y >= 60 && y > last);
   }
+  // Keep screen arguments in memory. The browser history only needs an index.
+  const navigation = useRef({ key: "", index: 0, screens: [[first]] });
+  function show(next: Screen[]) {
+    resetHeader();
+    notify("");
+    nav(next);
+  }
+  function navigate(next: Screen[], replace = false) {
+    const historyNav = navigation.current;
+    const index = replace ? historyNav.index : historyNav.index + 1;
+    const current = next.at(-1)!;
+    const url = new URL(location.pathname, location.origin);
+    if (current.page === "글 보기" && current.arg.id) {
+      url.searchParams.set("post", current.arg.id);
+    }
+    const entry = { kybNavigation: historyNav.key, index };
+    if (replace) {
+      history.replaceState(entry, "", url);
+    } else {
+      history.pushState(entry, "", url);
+      historyNav.screens.splice(index);
+    }
+    historyNav.index = index;
+    historyNav.screens[index] = next;
+    show(next);
+  }
   const home = (page: string, arg = {}) => {
-    resetHeader();
-    notify("");
-    nav([{ page, arg }]);
+    const current = navigation.current.screens[navigation.current.index];
+    if (
+      current.length === 1 &&
+      current[0].page === page &&
+      JSON.stringify(current[0].arg) === JSON.stringify(arg)
+    )
+      return;
+    navigate([{ page, arg }]);
   };
-  const go = (page: string, arg = {}) => {
-    resetHeader();
-    notify("");
-    nav((s) => [...s, { page, arg }]);
+  const go = (page: string, arg = {}, replace = false) => {
+    const { index, screens } = navigation.current;
+    const current = screens[index];
+    const previous = replace ? current.slice(0, -1) : current;
+    navigate([...previous, { page, arg }], replace);
   };
   const back = () => {
-    resetHeader();
-    notify("");
-    nav((s) => (s.length > 1 ? s.slice(0, -1) : [first]));
-    bump((v) => v + 1);
+    if (navigation.current.index > 0) history.back();
+    else navigate([first], true);
   };
   function toast(s: string) {
     notify(s);
@@ -137,14 +168,17 @@ export default function Page() {
     if (!once.current) {
       once.current = true;
       const token = new URLSearchParams(location.hash.slice(1)).get("reset");
-      if (token) history.replaceState(history.state, "", location.pathname);
-      void useCachedFont();
       const post = new URLSearchParams(location.search).get("post");
+      navigation.current.key = crypto.randomUUID();
+      // Opening a shared post starts with the posts tab as its back destination.
+      const initial = post && !token ? [{ page: "게시물", arg: {} }] : [first];
+      navigate(initial, true);
+      void useCachedFont();
       if (!post && !token) prepareMap();
       refresh()
         .then((s) => {
           if (token) {
-            home("새 비밀번호 설정", { token });
+            navigate([{ page: "새 비밀번호 설정", arg: { token } }], true);
             return;
           }
           if (s.challenge) go("패스키");
@@ -152,6 +186,24 @@ export default function Page() {
         })
         .catch((e) => err(e.message));
     }
+    function restore(event: PopStateEvent) {
+      const historyNav = navigation.current;
+      const state = event.state;
+      const next =
+        state?.kybNavigation === historyNav.key &&
+        historyNav.screens[state.index];
+      if (next) {
+        historyNav.index = state.index;
+        show(next);
+      } else {
+        historyNav.key = crypto.randomUUID();
+        historyNav.index = 0;
+        historyNav.screens = [[first]];
+        navigate([first], true);
+      }
+      bump((v) => v + 1);
+    }
+    window.addEventListener("popstate", restore);
     const tick = () => time(Date.now() + delta.current);
     const timer = setInterval(tick, 1000);
     document.addEventListener("visibilitychange", tick);
@@ -161,6 +213,7 @@ export default function Page() {
     );
     return () => {
       clearInterval(timer);
+      window.removeEventListener("popstate", restore);
       document.removeEventListener("visibilitychange", tick);
     };
   }, []);
@@ -277,7 +330,7 @@ export default function Page() {
               </header>
             )}
             <div
-              className="screen"
+              className={page === "메뉴" ? "screen menu-screen" : "screen"}
               onScrollCapture={onScroll}
               key={page + stack.length + (arg.id || "") + (arg.pin || "")}
             >

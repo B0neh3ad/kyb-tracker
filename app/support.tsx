@@ -606,10 +606,7 @@ function Detail({ admin }: { admin: boolean }) {
             <button
               type="button"
               className="primary mt-auto"
-              onClick={() => {
-                back();
-                go("후원 등록", i);
-              }}
+              onClick={() => go("후원 등록", i, true)}
             >
               수정 후 다시 요청
             </button>

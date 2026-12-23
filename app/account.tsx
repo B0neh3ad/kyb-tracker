@@ -376,9 +376,6 @@ function SettingsPage() {
   const [walking, setWalking] = useState(localStorage.kybWalk === "1");
   const [daily, setDaily] = useState(localStorage.kybDaily !== "0");
   const [speed, setSpeed] = useState(localStorage.kybSpeed !== "0");
-  const [allWaypoints, setAllWaypoints] = useState(
-    localStorage.kybAllWaypoints === "1",
-  );
   return (
     <>
       <Top title="설정" />
@@ -452,14 +449,6 @@ function SettingsPage() {
             localStorage.kybSpeed = v ? "1" : "0";
           }}
         />
-        <Switch
-          label="전체 위치 점 표시"
-          value={allWaypoints}
-          set={(value) => {
-            setAllWaypoints(value);
-            localStorage.kybAllWaypoints = value ? "1" : "0";
-          }}
-        />
         {me?.role === "admin" && (
           <Line onClick={() => go("테스트 지도")}>
             <MapPin size={20} />
@@ -522,8 +511,19 @@ function SettingsPage() {
   );
 }
 function Member() {
-  const { me, admin, owner, go, home, run, refresh, page, arg, donations } =
-    useApp();
+  const {
+    me,
+    admin,
+    owner,
+    go,
+    back,
+    home,
+    run,
+    refresh,
+    page,
+    arg,
+    donations,
+  } = useApp();
   const [tab, set] = useState(arg.tab || "응원");
   const discussion = useDiscussion();
   const data = useData(page === "내 프로필" && me && donations ? "mine" : "");
@@ -616,7 +616,7 @@ function Member() {
   );
   return (
     <>
-      <Top title="메뉴" close />
+      <Top title="메뉴" close={back} />
       <div className="scroll pad">
         {me ? (
           <>
