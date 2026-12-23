@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>김용범 트래커 · 여정 진행률 시안</title>
+<style>
+main button{cursor:pointer}
+body{margin:0;background:#f4f6f2;color:#14382f;font-family:Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif;letter-spacing:-.025em;word-break:keep-all}
+main{max-width:1176px;margin:auto;padding:36px clamp(16px,4vw,60px) 56px}
+main *{box-sizing:border-box}
+main h1,main h2,main p{margin:0}
+.mast,.options,.intro,.pick,.variant-title,.daynames{display:flex;align-items:center}
+.mast{gap:8px;font-size:14px;font-weight:800;color:#176446}
+.mast svg{width:32px;height:32px}
+.intro{justify-content:space-between;flex-wrap:wrap;gap:18px;padding:12px 0 22px}
+main h1{font-size:clamp(24px,3vw,34px);letter-spacing:-.055em}
+.intro p,.note{font-size:14px;color:#50655d;line-height:1.65;margin-top:6px}
+.options{gap:8px;flex-wrap:wrap}
+.options label{background:#fff;padding:0 14px;height:44px;border-radius:24px;display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:650;font-size:14px;border:1px solid #d7e1da}
+.options input{margin:0;appearance:none;width:32px;height:19px;border-radius:16px;background:#afbcb6;cursor:pointer}
+.options input:checked{background:#0f7852}
+.options input:before{content:"";display:block;margin:3px;width:13px;height:13px;border-radius:50%;background:white;transition:transform .16s}
+.options input:checked:before{transform:translateX(13px)}
+.lineup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2.6vw,40px);border-top:1px solid #d4dfd6;padding:22px 0 30px}
+.variant-title{gap:9px;min-height:29px}
+.variant-title b{color:#36634f;font-size:14px}
+.variant-title h2{font-size:19px;letter-spacing:-.045em}
+.variant-title em{background:#d6efda;color:#116246;font-size:12px;font-weight:750;font-style:normal;padding:4px 9px;border-radius:20px}
+.variant-intent{font-size:14px;margin:5px 0 16px;color:#456357}
+.pitch{font-size:14px;line-height:1.6;margin-top:17px;display:grid;grid-template-columns:auto 1fr;gap:7px 12px}
+.pitch strong{color:#156144}
+.pitch span{color:#53665c}
+.footprint{display:flex;justify-content:space-between;align-items:center;margin-top:16px;border-radius:9px;background:#e5ede6;color:#295341;padding:10px 12px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.footprint b{font-weight:800}
+.basis{background:white;border-radius:20px;padding:22px 26px}
+.basis h2{font-size:19px}
+.basis .daynames{gap:3px;margin:20px 0 16px}
+.daynames div{flex:1;min-width:0;font-size:12px;color:#496057}
+.daynames b{display:block;font-size:14px}
+.daynames i{display:block;border-radius:3px;height:7px;background:#e3ece5;margin:8px 0}
+.daynames div:nth-child(-n+2) i{background:#137751}
+.daynames div:nth-child(3) i{background:linear-gradient(to right,#137751 39.1%,#e3ece5 39.1%)}
+.daynames div:nth-child(3){color:#0f7852;font-weight:800}
+.rules{border-top:1px solid #dbe5dc;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;padding-top:17px;font-size:14px;line-height:1.6}
+.rules p{color:#53665c;margin-top:4px}
+main .note{font-size:13px;margin-top:14px}
+@media(max-width:1000px){main{padding-inline:16px}.variant-intent{font-size:13px}.lineup{gap:14px}.pitch{font-size:13px;gap:5px 8px}}
+@media(max-width:915px){.lineup{grid-template-columns:1fr;gap:36px}.lineup section{width:100%;max-width:390px;margin:auto}.basis .daynames{display:grid;grid-template-columns:repeat(5,1fr);row-gap:15px}.rules{grid-template-columns:1fr;gap:12px}main{max-width:620px;padding-top:22px}.basis{padding:18px}.options label{padding:0 11px;gap:7px}}
+</style>
+<main>
+<header class="mast"><svg aria-hidden="true"><use href="#kyb-turtle"/></svg>김용범 트래커　/　지도 화면 기획</header>
+<div class="intro">
+  <div><h1>강릉까지 얼마나 왔을까?</h1>
+    <p>12월 23일 13:46 기록 · 둘째 날 25 km 가정 · 각 화면의 진행률을 누르면 자세한 기록이 열립니다.</p>
+  </div>
+  <div class="options">
+    <label>오늘 진행률<input id="kyb-today" type="checkbox" role="switch" checked></label>
+    <label>오늘 페이스<input id="kyb-pace" type="checkbox" role="switch" checked></label>
+  </div>
+</div>
+<div id="kyb-design">
+<style>
+.kyb-ui{
+ --ink:light-dark(#123d33,#e0f5e9);--soft:light-dark(#516b61,#b3ccbf);
+ --paper:light-dark(#fff,#152e27);--leaf:light-dark(#0f7852,#6ce3ac);
+ --track:light-dark(#e0eae4,#38544b);--mint:light-dark(#e4f4e9,#23473c);
+ --shade:0 3px 13px light-dark(#1a38282b,#06120f78);
+ --ground:light-dark(#f6f5ef,#253735);--woods:light-dark(#deebd9,#214034);
+ --river:light-dark(#a2d5ea,#39687c);--lane:light-dark(#fff,#51605d);
+ --curb:light-dark(#dcded5,#344843);--artery:light-dark(#ffe898,#ad8447);
+ --wall:light-dark(#ecd076,#63482e);--rail:light-dark(#c8cac2,#6b7773);
+ --detail:light-dark(#eaece5,#334644);--line:light-dark(#07764d,#6ce3ac);
+ --badge:light-dark(#edf6ef,#243e34);
+ width:100%;max-width:390px;position:relative;isolation:isolate;overflow:hidden;
+ background:var(--paper);color:var(--ink);box-shadow:0 10px 28px light-dark(#16392c14,#070c0a4d),0 0 0 1px light-dark(#183c3014,#879b963b);
+ border-radius:24px;font:500 13px/1.35 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+ letter-spacing:-.025em;font-variant-numeric:tabular-nums;word-break:keep-all;container-type:inline-size;
+ margin:auto;text-align:left
+}
+.kyb-ui *{box-sizing:border-box}
+.kyb-ui [hidden],.kyb-ui.no-daily .kyb-daily,.kyb-ui.no-pace .kyb-pace,.kyb-ui.no-daily.no-pace .kyb-extra{display:none!important}
+.kyb-ui svg{display:block;flex:none;width:19px;height:19px}
+.kyb-ui button{appearance:none;margin:0;color:inherit;background:none;border:none;padding:0;font:inherit;letter-spacing:inherit;text-align:inherit}
+.kyb-ui button:focus-visible{outline:3px solid var(--leaf);outline-offset:-3px}
+.kyb-ui .kyb-row{display:flex;align-items:center;gap:6px}
+.kyb-ui .kyb-spread{justify-content:space-between}
+.kyb-ui .kyb-frame{height:clamp(562px,180cqw,702px);display:flex;flex-direction:column}
+.kyb-ui .kyb-top{position:relative;z-index:1;border-bottom:1px solid var(--track)}
+.kyb-ui .kyb-title{height:48px;padding:0 14px;gap:5px;letter-spacing:-.055em;font-size:16px;font-weight:850}
+.kyb-ui .kyb-title>svg:first-child{width:26px;height:28px}
+.kyb-ui .kyb-day{font-size:11px;font-weight:800;border-radius:9px;background:var(--badge);color:var(--leaf);padding:5px 9px;margin:0 8px 0 auto;letter-spacing:0}
+.kyb-ui .kyb-map{isolation:isolate;position:relative;flex:1;background:var(--ground);overflow:hidden}
+.kyb-ui .kyb-bg{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.kyb-ui .kyb-site{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:17px;height:17px;background:var(--line);box-shadow:0 0 0 8px #0f785224,0 1px 4px #12433352;border-radius:50%;border:3px solid var(--paper)}
+.kyb-ui .kyb-site svg{width:55px;height:55px;position:absolute;bottom:17px;left:50%;transform:translateX(-50%);filter:drop-shadow(0 2px 2px #163d3026)}
+.kyb-ui .kyb-dot{width:8px;height:8px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 3px var(--mint);margin:0 3px}
+.kyb-ui .kyb-location{position:absolute;top:12px;left:57px;background:var(--paper);padding:9px 12px;box-shadow:var(--shade);border-radius:15px;font-size:13px;font-weight:800}
+.kyb-ui .kyb-meta{color:var(--soft);font-size:11px;font-weight:600;margin-top:2px;white-space:nowrap}
+.kyb-ui .kyb-side{position:absolute;display:grid;gap:10px;right:12px;top:12px}
+.kyb-ui .kyb-round{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--paper);box-shadow:var(--shade)}
+.kyb-ui .kyb-full{position:absolute;top:12px;left:12px}
+.kyb-ui .kyb-bottom{position:absolute;inset:auto 12px 23px;display:flex;align-items:flex-end;justify-content:space-between;gap:6px}
+.kyb-ui .kyb-groups{display:grid;gap:8px;min-width:0}
+.kyb-ui .kyb-cheer{display:flex;align-items:center;gap:7px}
+.kyb-ui .kyb-avatar{background:var(--mint);border:2px solid var(--paper);color:var(--leaf);border-radius:50%;width:29px;height:29px;display:grid;place-items:center;box-shadow:var(--shade)}
+.kyb-ui .kyb-chat{background:var(--paper);padding:7px 11px 8px;box-shadow:var(--shade);font-size:12px;border-radius:5px 13px 13px 13px;line-height:1.6}
+.kyb-ui .kyb-chat b{font-size:11px;display:flex;align-items:center;gap:7px;font-weight:800}
+.kyb-ui .kyb-chat b span{color:var(--leaf);margin-left:auto}
+.kyb-ui .kyb-chat em{font-style:normal;font-size:11px;color:light-dark(#88540e,#fee0a7);background:light-dark(#fff1cd,#72440e);padding:0 5px;border-radius:6px}
+.kyb-ui .kyb-groups .kyb-round:last-child{background:var(--leaf);color:var(--paper)}
+.kyb-ui .kyb-credit{font:500 10px/1.4 system-ui;position:absolute;bottom:2px;left:5px;color:var(--soft);background:var(--paper);padding:0 3px;border-radius:3px}
+.kyb-ui .kyb-nav{display:flex;height:46px;align-items:center;justify-content:space-around;border-top:1px solid var(--track);color:var(--soft)}
+.kyb-ui .kyb-nav span{display:grid;place-items:center;border-radius:20px;width:46px;height:31px}
+.kyb-ui .kyb-nav span:first-child{color:var(--leaf);background:var(--mint)}
+.kyb-ui .kyb-trigger{display:block;width:100%}
+.kyb-ui .kyb-trigger:hover,.kyb-ui .kyb-close:hover{color:var(--leaf)}
+.kyb-ui .kyb-track{background:var(--track);height:6px;border-radius:10px;position:relative;display:block}
+.kyb-ui .kyb-track>i{background:var(--leaf);display:block;border-radius:10px;height:100%;width:24.1%}
+.kyb-ui .kyb-value{font-size:19px;letter-spacing:-.045em;font-weight:850;color:var(--leaf)}
+.kyb-ui .kyb-extra{display:flex;align-items:center;gap:9px;justify-content:space-between;color:var(--soft);font-size:11px;font-weight:600;margin-top:9px}
+.kyb-ui .kyb-extra b{color:var(--ink);font-size:12px}
+.kyb-ui .kyb-extra>span{white-space:nowrap}
+.kyb-ui .kyb-loc{width:min(202px,100% - 114px)}
+.kyb-ui .kyb-loc button{padding-top:6px;border-top:1px solid var(--track);margin-top:7px}
+.kyb-ui .kyb-loc .kyb-track{margin:4px 0}
+.kyb-ui .kyb-loc svg{width:14px;height:14px}
+.kyb-ui .kyb-loc .kyb-value{margin-left:auto}
+.kyb-ui .kyb-loc .kyb-row{gap:4px}
+.kyb-ui .kyb-head{display:flex;margin-left:auto;margin-right:7px;width:auto;min-height:44px;gap:7px;letter-spacing:-.025em}
+.kyb-ui .kyb-head small{display:block;font-size:10px;letter-spacing:.02em;font-weight:800;color:var(--soft)}
+.kyb-ui .kyb-head strong{display:block;font-size:12px;color:var(--leaf);font-weight:800}
+.kyb-ui .kyb-ring{width:32px;height:32px;border-radius:50%;background:conic-gradient(var(--leaf) 24.1%,var(--track) 0);display:grid;place-items:center}
+.kyb-ui .kyb-ring i{display:grid;place-items:center;background:var(--paper);width:24px;height:24px;border-radius:50%;color:var(--leaf)}
+.kyb-ui .kyb-ring svg{width:14px;height:14px}
+.kyb-ui .kyb-top .kyb-extra{background:var(--badge);margin:0;justify-content:center;gap:20px;padding:7px 12px;font-size:12px}
+.kyb-ui .kyb-top .kyb-extra b{margin-left:4px;font-size:13px}
+.kyb-ui .kyb-dock{padding:9px 18px 13px;box-shadow:0 -4px 12px #1733270d;position:relative;background:var(--paper);border-radius:20px 20px 0 0;margin-top:-10px}
+.kyb-ui .kyb-dock .kyb-row{font-weight:750;font-size:14px}
+.kyb-ui .kyb-dock .kyb-value{font-size:23px;margin-left:auto}
+.kyb-ui .kyb-dock .kyb-track{display:flex;gap:3px;height:8px;margin:6px 0 7px;background:none}
+.kyb-ui .kyb-dock .kyb-track i{height:100%;background:var(--track)}
+.kyb-ui .kyb-dock .kyb-track i:nth-child(-n+2){background:var(--leaf)}
+.kyb-ui .kyb-dock .kyb-track i:nth-child(3){background:linear-gradient(to right,var(--leaf) 39.1%,var(--track) 39.1%)}
+.kyb-ui .kyb-dock .kyb-range{font-size:12px;color:var(--soft);font-weight:550}
+.kyb-ui .kyb-dock .kyb-extra{font-size:12px;padding-top:9px;border-top:1px solid var(--track)}
+.kyb-ui .kyb-dock .kyb-extra b{font-size:14px;margin-left:3px}
+.kyb-ui .kyb-dock-map .kyb-bottom{bottom:32px}
+.kyb-ui .kyb-dock-map .kyb-credit{bottom:12px}
+.kyb-ui .kyb-shade{position:absolute;inset:0;z-index:7;background:#072a2261;display:flex;align-items:flex-end}
+.kyb-ui .kyb-sheet{background:var(--paper);width:100%;border-radius:24px 24px 0 0;padding:12px 20px 24px;box-shadow:var(--shade)}
+.kyb-ui .kyb-sheet .kyb-close{width:44px;height:44px;display:grid;place-items:center;margin-right:-10px}
+.kyb-ui .kyb-sheet h3{font-size:17px;font-weight:800;letter-spacing:-.04em;line-height:1.3;color:var(--ink);margin:0}
+.kyb-ui .kyb-sum{margin:14px 0 10px;align-items:baseline}
+.kyb-ui .kyb-sum .kyb-value{font-size:32px;line-height:1.1}
+.kyb-ui .kyb-sum span:last-child{margin-left:auto;font-size:13px;font-weight:700}
+.kyb-ui .kyb-sheet .kyb-track{height:9px}
+.kyb-ui .kyb-route{margin:7px 0 16px;color:var(--soft);font-size:12px}
+.kyb-ui .kyb-leg{display:flex;align-items:center;gap:7px;font-weight:800;padding:10px 12px;background:var(--badge);border-radius:12px;font-size:13px}
+.kyb-ui .kyb-leg svg{width:15px;height:15px;color:var(--leaf)}
+.kyb-ui .kyb-sub{margin-top:14px;display:flex;align-items:center;gap:4px;font-size:13px}
+.kyb-ui .kyb-sub b{margin-left:auto;font-size:15px}
+.kyb-ui .kyb-seal{font-size:11px;color:var(--soft);line-height:1.6;margin-top:18px;border-top:1px solid var(--track);padding-top:12px}
+@container(max-width:308px){
+ .kyb-ui .kyb-title{font-size:14px;padding:0 10px}
+ .kyb-ui .kyb-loc{width:calc(100% - 102px);left:51px;padding:8px}
+ .kyb-ui .kyb-full{left:8px}
+ .kyb-ui .kyb-side{right:8px}
+ .kyb-ui .kyb-extra{gap:4px}
+ .kyb-ui .kyb-loc .kyb-extra b{font-size:11px}
+ .kyb-ui .kyb-dock{padding-inline:12px}
+ .kyb-ui .kyb-bottom{inset-inline:9px}
+ .kyb-ui .kyb-chat{padding:6px 8px}
+}
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="kyb-Map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-map" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"></path><path d="M15 5.764v15"></path><path d="M9 3.236v15"></path></symbol>
+<symbol id="kyb-Images" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-images" aria-hidden="true"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"></path><path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"></path><circle cx="13" cy="7" r="1" fill="currentColor"></circle><rect x="8" y="2" width="14" height="14" rx="2"></rect></symbol>
+<symbol id="kyb-MessageCircle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-circle" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"></path></symbol>
+<symbol id="kyb-Flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-flag" aria-hidden="true"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"></path></symbol>
+<symbol id="kyb-ChevronRight" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></symbol>
+<symbol id="kyb-ChevronUp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-up" aria-hidden="true"><path d="m18 15-6-6-6 6"></path></symbol>
+<symbol id="kyb-CircleUserRound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-user-round lucide-user-circle-2" aria-hidden="true"><path d="M17.925 20.056a6 6 0 0 0-11.851.001"></path><circle cx="12" cy="11" r="4"></circle><circle cx="12" cy="12" r="10"></circle></symbol>
+<symbol id="kyb-X" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></symbol>
+<symbol id="kyb-Menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-menu" aria-hidden="true"><path d="M4 5h16"></path><path d="M4 12h16"></path><path d="M4 19h16"></path></symbol>
+<symbol id="kyb-Maximize" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-maximize" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"></path><path d="M21 8V5a2 2 0 0 0-2-2h-3"></path><path d="M3 16v3a2 2 0 0 0 2 2h3"></path><path d="M16 21h3a2 2 0 0 0 2-2v-3"></path></symbol>
+<symbol id="kyb-Layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-layers lucide-layers-3" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"></path><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"></path><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"></path></symbol>
+<symbol id="kyb-Clock3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clock-3" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></symbol>
+<symbol id="kyb-MoveDiagonal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-move-diagonal" aria-hidden="true"><path d="M11 19H5v-6"></path><path d="M13 5h6v6"></path><path d="M19 5 5 19"></path></symbol>
+<symbol id="kyb-LocateFixed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-locate-fixed" aria-hidden="true"><line x1="2" x2="5" y1="12" y2="12"></line><line x1="19" x2="22" y1="12" y2="12"></line><line x1="12" x2="12" y1="2" y2="5"></line><line x1="12" x2="12" y1="19" y2="22"></line><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="3"></circle></symbol>
+<symbol id="kyb-HeartPulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-heart-pulse" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"></path><path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"></path></symbol><symbol id="kyb-KoreanWon" viewBox="0 0 24 24"><path d="M2 9H22M2 13H22M3 3L8 21L12 5L16 21L21 3" stroke="currentColor" stroke-width="1.75" fill="none" stroke-linejoin="round"/></symbol>
+<!-- ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ -->
+<symbol id="kyb-turtle" viewBox="0 0 160 160">
+  <g stroke="#133d34" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M68 114L44 143Q39 149 31 145Q25 141 28 135L43 112" fill="#99dfaf"/>
+    <path d="M79 112L110 133Q115 139 103 143Q90 145 69 130L56 118" fill="#99dfaf"/>
+    <g>
+      <path d="M62 54Q37 53 28 84Q16 117 41 124Q68 136 84 108L100 64Z" fill="#28674c"/>
+      <path d="M27 92L45 91L57 73L45 61M45 91L58 110L44 123M58 110L79 105" fill="none"/>
+      <path d="M106 76Q117 133 76 130Q43 124 64 73" fill="#98dfb4"/>
+      <path d="M103 91Q118 128 83 129Q63 121 77 87" fill="#fff0c6"/>
+      <path d="M68 93L60 84L68 65L82 76" fill="#f19044"/>
+    </g>
+    <path d="M134 88L135 140" fill="none"/>
+    <path d="M92 100Q103 108 122 101Q138 92 139 104Q141 117 111 118L101 117" fill="#95dfb1"/>
+    <g>
+      <path d="M55 62C55 34 88 30 113 38C136 45 144 62 140 78C137 95 120 102 98 103C74 104 53 94 55 62Z" fill="#A9EABF"/>
+      <ellipse cx="75" cy="83" rx="7.5" ry="4.5" fill="#fc9e86" stroke="none"/>
+      <ellipse cx="130" cy="80" rx="6.7" ry="4.4" fill="#fc9e86" stroke="none"/>
+      <path d="M55 68Q49 58 60 49L114 38Q136 41 135 59Q128 52 115 51L118 57Q105 56 99 50L101 57Q89 57 84 52Q85 57 75 61L76 55Q65 59 62 69Z" fill="#163C31" stroke-width="2.6"/>
+      <path d="M81 23Q72 17 79 11Q83 4 89 8Q97 2 103 11Q111 14 104 22" fill="#ff9538"/>
+      <path d="M53 49Q53 17 92 18Q124 15 129 44Z" fill="#ff7a28"/>
+      <path d="M70 38Q71 27 79 22M92 20L92 36M104 21Q110 28 110 36" stroke="#cb5321" stroke-width="3" fill="none"/>
+      <path d="M50 58Q44 48 54 43Q86 29 126 37Q138 40 132 52Q93 44 58 59Q54 61 50 58Z" fill="#FFA048"/>
+      <g stroke-width="3.6" fill="none"><path d="M59 68L72 71M99 68Q102 65 107 67M133 65L139 62"/><circle cx="85" cy="70" r="13.8"/><circle cx="120" cy="68" r="13.1"/></g>
+      <g fill="#163C31" stroke="none"><circle cx="85" cy="70" r="3.4"/><circle cx="120" cy="68" r="3.4"/></g>
+      <path d="M97 85Q103 93 111 84" fill="none" stroke-width="3.6"/>
+    </g>
+  </g>
+</symbol>
+
+    <symbol id="kyb-map" viewBox="0 0 380 640" preserveAspectRatio="xMidYMid slice">
+      <defs><path id="kyb-shape-road" d="M207 560 204 555M107 334 139 325M-21 282 80 323M38 322 25 393M14 296 3 322M354 341 337 329 318 321M318 322 337 329 353 342M380 368 390 378 396 388M396 386 381 367M97 234 70 228 17 200M181 240 186 240M378 365 380 368M97 235 101 235M101 234 97 234M353 342 357 345M357 345 354 341M318 321 315 320M-13 186 -11 187M186 239 181 239M314 321 318 322M381 367 378 365M-10 186 -13 185M-11 187 3 194M315 320 286 310 270 301 257 290 229 258 216 248 202 242 186 239M186 240 202 243 216 249 228 259 257 291 269 302 285 311 314 321M357 345 378 365M378 365 357 345M-13 185 -21 183M-21 184 -13 186M101 235 121 237M181 239 125 236M149 240 150 235M166 513 178 515M353 345 358 340M186 237 183 237M339 332 384 374 389 380 396 396M248 595 249 603 243 610 230 619 205 633M256 633 251 625M251 625 239 610M208 562 207 560M239 610 208 562M28 432 22 455 26 498 36 512 47 520 63 537 77 557M24 399 21 418M25 393 24 399M396 382 360 342 342 330M319 318 309 326M248 595 235 581 218 570 211 560M261 611 250 598M272 623 339 611 396 618M183 516 194 516 200 510M178 515 183 516M194 544 185 531 166 513M211 560 204 563 200 561 194 544M204 555 199 547M199 547 185 524 179 500M179 479 182 432M151 337 168 368 175 386 179 405 181 427M145 323 132 292M178 391 170 369 154 339M182 432 182 427M181 427 181 431M181 431 178 482M131 288 127 265M132 292 131 288M184 239 186 238M182 237 161 237 126 230 104 233M71 633 78 620 87 611 94 581 90 569 77 557M-21 337 -4 332M-19 382 -21 381M-17 383 -10 388 -15 382M-16 382 -17 379 -17 382M6 331 87 338 107 334M3 322 1 326M-1 330 -4 332M1 331 6 331M1 330 1 326M21 425 54 459 84 474 101 486 127 488 146 492 157 499 162 507M166 513 162 507M272 514 277 513M277 513 282 511 293 499 309 470 317 449 325 443 334 441 340 436 352 410 366 390 381 362 390 352 392 343 396 337M264 621 261 611M266 623 265 623 264 625 266 625 266 623M267 625 272 623M265 623 264 621M265 626 265 630M39 317 38 322M41 308 39 317M248 595 250 598M264 621 264 624M272 623 267 624M110 300 117 294 130 290 147 279 156 268M157 269 158 271M158 271 160 287 159 319M3 194 67 228 92 235M17 200 -10 186M250 626 255 633M266 633 265 630M239 611 250 626M265 630 266 626M207 562 228 598 239 611M206 561 207 562M178 500 184 525 198 547M198 547 202 554M202 554 206 561M186 539 191 540M186 539 188 535M200 510 218 505 229 504 248 512 256 511 264 515 272 514M145 323 149 322M139 325 144 323M149 322 163 317 173 317 309 326M131 293 144 323M130 289 131 293M123 234 125 258M121 237 126 237M126 237 181 240M125 236 121 236M121 236 101 234M126 262 130 289M127 265 126 262M125 258 126 262M126 258 123 234M126 262 126 258M1 326 -1 330M-4 332 0 331M82 324 80 323M107 334 82 324M92 235 97 235M101 336 141 383 140 390 140 400 144 410 160 423 194 431 209 437 233 429 275 434 279 449 279 455 287 467 286 486 293 499M200 355 200 349 197 337 196 330 200 320 198 319M197 338 213 339M6 331 1 330M1 331 1 329 -1 330 0 331 1 331M-15 382 -17 381 -17 382 -16 383 -15 382M-17 382 -19 382M-19 382 -17 383M80 323 89 314 105 313 110 300M-10 388 16 419M20 420 18 420 18 422 20 421 20 420M21 418 19 420M19 420 16 419M16 419 18 421M21 425 21 418M389 499 393 490 390 475 385 462M384 460 383 453 392 445 396 437M153 418 158 421M18 422 21 425M179 491 179 479M177 491 178 500M178 482 177 488M179 500 179 491M177 488 177 491M182 427 182 416M182 416 181 411M181 411 179 399M179 399 178 391M150 332 145 323M144 323 149 332M149 332 150 335M150 335 151 337M154 339 151 334M151 334 150 332"/>
+<path id="kyb-shape-street" d="M229 222 238 221 237 226 239 229 247 237 258 225 271 217 272 212 278 204 285 199 288 190 284 184 288 180 287 176 291 168 290 153 292 142 296 131 301 127 308 114 311 105 310 102M61 316 71 291 78 291 90 275 96 255M-21 186 -21 191M249 281 241 267 226 256M226 257 233 265 232 269 249 282M390 378 396 389M335 329 339 332M99 238 106 238 113 242 120 251 122 259 130 258 134 245 141 241 181 242M17 200 8 193 3 182 -1 179 -8 182 -21 192M-21 194 -9 191 3 194M337 327 318 321M354 341 342 330M318 322 335 329M339 332 353 342M309 326 335 329M214 247 188 238M100 232 85 233M183 243 201 243 216 249M291 313 306 320 306 326M75 231 99 238M378 597 385 588M264 618 299 607 319 595 333 597 339 611M203 548 199 547M385 588 396 593M396 283 390 275 391 261 386 245 392 236M102 229 103 221 116 189 125 171 134 160 141 156 158 127 165 121 169 122 166 133 170 138 170 145M17 348 16 365 30 367M17 342 28 344M-1 324 -11 308 -3 289M23 359 23 366M23 350 23 359M48 254 60 257 66 261 70 279M55 300 66 304M66 304 75 308 76 306M-21 192 -4 180 1 180 3 183 0 188 -10 186M162 507 174 501M204 555 204 550M132 233 125 232 123 234M127 265 127 262M101 235 110 238 118 242 123 249 125 257M157 238 132 233M144 239 150 238M113 233 101 234M126 232 120 232M123 234 120 232M187 238 189 237 187 236 186 237 187 238M-21 287 -19 283M-21 373 -17 379M-21 312 -10 324 -1 326M-20 337 -21 331M179 500 182 501M159 319 166 338 165 345 175 364M-18 384 -20 390 -16 392 -19 398 -21 397M-20 337 -13 359M-21 367 -3 385M0 370 2 362M199 239 211 243 216 243 219 239 221 230 229 222 228 197 235 187 232 178M161 287 165 297 170 300M77 307 84 294M77 322 78 314 76 306 78 291M225 288 229 297 235 297M234 293 236 287 239 286 244 279M225 283 225 280 229 277 238 277 241 281M222 279 223 279 220 273M219 287 225 288 227 285M198 319 210 298 216 293 219 287 218 281 222 279 232 290 235 297 241 300 250 317 250 322M214 279 215 275M207 272 208 268M202 284 207 272 213 286M201 287 208 279 218 281M197 284 198 280M184 270 193 271M176 274 183 269M168 279 176 276 176 274 173 272M176 263 184 270 184 274 188 280 199 285 201 287 200 290 210 297M173 254 175 260M175 261 176 263M159 257 168 255 171 259 175 259 182 252 181 245M159 259 162 261 167 259 175 253 175 251 183 244M150 267 153 257 158 254M159 257 149 246M142 265 142 259 149 248 149 242M126 275 130 272M130 272 142 265 155 267M78 291 87 296 100 296 107 286 126 275M204 550 203 548M211 560 204 550M179 505 182 501M174 501 178 504M174 501 178 500M178 497 174 501M182 501 200 510M182 501 179 496M147 327 149 322M139 325 146 327M149 322 143 320M142 319 139 325M120 232 113 233M186 539 172 543M127 262 127 258M127 258 128 252 132 245 144 239M338 607 349 600 351 593 358 589 365 589 378 597M16 365 -21 358M-9 381 0 370M-11 360 -12 371 -16 374M-12 367 11 373 15 371 16 365M-11 363 15 368M11 373 9 376 4 376 0 379 -4 375M1 326 -1 325M396 86 375 82 360 68 354 65 343 67 330 54 318 52M-21 304 -12 286M-16 306 -13 302 -14 295 -21 292M-11 308 -14 315M23 393 41 396 58 393 70 384 75 383 85 374 91 365 95 356M94 356 95 356 95 356 94 356 94 356M87 358 94 356M95 355 97 351 94 338M171 356 168 357 167 355M163 350 163 348 165 347M166 338 181 344 182 343M168 364 182 363 192 357 214 355M141 383 150 367 166 365M166 365 168 364M215 337 213 338 215 341 217 339 215 337M215 337 216 331 219 328 228 326 234 330 237 344 233 350 223 351 218 348 215 341M235 321 237 325 245 331M233 329 236 328M236 328 241 327M371 79 368 72 369 70M348 65 345 59 347 53M345 67 349 73 356 75M334 59 330 67M332 61 329 59 323 59M27 327 34 328 34 326 28 325 27 327M25 333 27 327M342 330 337 327M337 327 319 318M-21 329 -8 325M-21 321 -14 320M-18 382 -18 384 -15 384M3 404 3 417 -9 418 -15 422 -14 424 -17 425M-21 351 -20 355 -14 354M-21 346 -18 345M-3 385 16 394 22 395 26 378 28 377M-18 345 -17 345M-18 345 -17 349 -20 350M-21 354 -18 353M-16 336 -17 331 -7 328M-13 335 -11 343 -3 344M-6 333 -8 325M-6 333 -3 348 -6 352M18 332 17 348M66 337 68 361M5 331 5 336 10 346 11 353 16 354M11 353 11 355 9 355 8 362M-7 392 -11 397M2 403 4 401 17 407M13 415 22 398M22 398 22 397M10 404 11 397M12 405 14 397M13 406 16 400M32 436 50 424M42 447 54 438 55 436 56 430 50 424 68 412 72 417 97 411 129 410 140 413 143 409M54 438 58 436M84 474 84 469 72 464 74 457M72 462 70 461 71 456 64 453 64 450M390 370 395 365 392 362M390 370 388 372M391 374 390 370M388 372 385 372M355 613 356 609 348 601M379 596 396 607M391 604 396 616M348 601 347 596 341 590 340 575 312 578M312 578 299 582 282 591 262 612M304 603 301 595 299 591 292 591 291 586M303 604 315 616M299 607 301 618M352 592 344 591M-18 315 -21 315M-17 316 -20 320M-16 319 -15 319M-21 325 -19 328M-13 321 -13 326M-14 327 -13 330M-5 331 -1 330M-5 340 -11 341M-6 339 -5 336M-16 284 -12 276 -13 267 -11 256M-11 256 -6 256M-6 256 -6 247 -16 247M-16 247 -19 244M-19 244 -5 244M-13 268 -18 266 -21 260M-21 249 -20 249M-21 249 -21 247M-21 252 -20 252M-19 255 -21 256M-17 260 -20 262M-21 263 -20 262M-21 266 -17 264M-19 267 -17 266M-14 261 -13 266M-15 265 -14 264M-16 262 -14 262M-15 283 -21 270M-21 279 -16 280M-15 275 -12 277M-19 269 -21 270M-12 274 0 272M6 293 1 281 0 272M0 272 -2 254 1 243 0 228M0 231 3 223 14 224 14 250 17 257 12 267M1 243 15 244M0 228 -1 220 3 211 10 206 12 200M12 200 14 197M14 197 10 190 14 182 15 171M15 171 20 172M15 171 0 174 -8 170 -18 170M14 172 6 179 -5 180 -13 172 -21 170M-21 170 -16 169 8 148M8 148 16 164 10 169 6 169M9 165 11 168M15 165 15 171M16 166 19 164 24 149M24 149 14 159M20 152 23 154M23 154 36 157 42 169M38 160 40 161M24 301 34 287 39 275 43 261 48 254M41 271 51 269 56 272M51 269 53 265M51 263 48 267M48 267 48 268 46 267 47 266 48 267M56 272 63 274M45 259 56 260 56 256M58 260 56 260M50 258 49 256 48 258M50 257 56 257M54 258 56 259M1 338 1 333M5 335 1 336M3 338 5 335M295 86 289 89 287 82 282 84 281 80 277 80 275 77M317 68 316 75 310 77M312 73 316 67 312 65 304 67 302 65M290 61 300 54 309 52 311 54 311 58M310 102 302 102 299 93 296 92 295 82 304 75 310 77 312 74 311 59 315 57M189 237 191 237M191 237 187 236M189 236 195 228 198 212 205 197M192 233 191 229 193 220M197 215 188 215M198 214 196 195 198 187 200 184 199 175 183 148M197 209 191 208 185 210 181 206M200 181 194 181M191 164 197 161M189 160 195 157M186 154 189 152M186 154 179 156M189 160 184 163M97 249 102 250M101 232 101 231 100 232 100 233 101 232M100 234 101 233M101 231 102 229 100 231M101 233 104 233M104 233 101 231M103 222 111 218M111 201 115 203 124 203M115 203 115 209 123 208M116 189 126 189M117 186 112 183 114 180M118 184 127 184M121 178 111 171 102 172 88 178 79 174 80 163 87 158M80 171 74 168M126 169 134 173M143 153 138 151 130 152 127 147 129 134 139 126 144 113M127 146 128 146 130 140M127 144 125 133M205 196 236 174 245 156 249 154 249 149 252 145 250 137M111 171 117 160 114 154M127 148 122 141 119 141M119 141 119 148M119 141 119 138M144 150 140 144 141 139M141 139 140 134 134 133 132 137 141 139M140 142 136 140M142 148 140 150 134 149M141 149 135 145M140 145 142 145M136 133 136 129M143 153 150 153 150 159 162 159M139 157 147 165 155 161M150 159 150 163M156 159 156 156M158 159 159 161M159 159 159 156M149 142 147 140 147 129 144 122 148 116 148 110M148 132 140 129M146 132 147 141 148 143M154 134 152 132M157 129 151 129M158 127 147 125M156 132 160 130 162 127 165 129 161 141M163 122 151 121M173 108 176 98 172 91 171 79 183 66M165 129 168 129M169 122 174 114 172 109M164 120 157 119M165 118 169 116M164 113 161 106 157 104M164 111 164 106 160 99 168 95 162 79 155 78M162 101 168 98M163 98 161 94M160 99 158 99 157 96 166 92M170 110 170 101M174 105 184 106 200 103 218 103 220 96 220 89M198 172 201 169 222 168M208 168 203 155 208 153M206 164 209 163M211 191 218 190M239 168 261 161M243 160 254 160 257 163M169 154 174 152 192 136 203 131 219 129 225 133 251 137 253 125 255 124 256 121 252 117 254 112 247 106 249 103 258 106 259 100 255 94M179 147 179 142M179 143 182 143M174 152 192 143M192 136 188 123 197 115 213 113 214 85 221 85M201 131 198 117M184 106 187 112M185 113 192 112M211 131 214 153M212 130 210 124M216 130 214 124M221 130 221 127 228 125 224 101M225 110 221 111M226 117 219 118M229 133 224 149 226 150M234 134 231 132 231 125 238 124 238 119M248 137 241 143 237 151 231 156M241 143 236 141 239 139M251 139 263 133M263 133 258 127M258 106 265 110M252 117 248 115 247 119M185 63 194 59M183 58 187 54 181 51 182 48 197 47M225 226 220 225 219 219M230 214 226 214M229 213 235 214 243 211 242 209 255 207M229 209 208 209M213 209 215 217M214 216 208 217M-21 136 -16 134 -10 140M-9 141 7 128M-10 140 -9 141M10 364 14 354M307 102 305 98 304 88 307 77M163 122 164 113 173 109M183 65 184 58 174 56 169 47 175 42 171 36M337 327 340 322 350 319M203 340 209 345 217 348M208 345 216 346M214 346 215 348M204 341 205 340M205 340 208 347 215 348M219 321 219 327M217 329 211 329M215 329 213 335 214 336M213 335 213 338M200 339 200 337 208 337 208 335M200 337 199 331 203 331 203 337M203 331 204 331 205 337M206 337 206 331 204 331M199 331 200 326 204 326 204 331M204 326 207 326 208 330 206 331M200 328 207 328M199 329 208 329M214 355 214 350M214 350 211 350M214 351 211 351M214 353 211 353M236 328 236 331 245 331M236 329 243 329M221 328 218 338 222 348 221 349 217 344 217 338 216 336 217 331 221 328M-8 5 -6 6M41 308 43 301M43 301 48 300 49 296 47 294 42 296 40 298 43 301M43 300 44 300 45 299 44 299 43 300M44 299 41 297M47 294 50 296M49 298 46 295M38 300 42 303M38 302 42 304M42 303 47 302M43 303 43 305 47 306M44 303 45 304M3 322 25 315 39 316M38 323 28 318 11 324 2 325M25 315 26 318M32 304 32 309M41 308 37 304M37 303 36 306M27 296 32 298M24 331 25 326 27 326M37 327 40 328M40 328 40 325 38 331M39 331 40 328M39 331 41 333M41 334 41 330M41 333 46 332 40 330M42 333 43 330M44 333 45 331M17 363 23 364M23 359 17 358 17 359 24 361M18 353 27 354 27 356 18 354 18 353M28 351 18 349M26 366 29 350M33 350 17 348M28 355 32 356M36 341 38 343M34 347 38 351M34 347 36 347M36 347 38 343M35 344 35 346M21 338 26 338M24 338 25 333M20 329 18 330 18 326 22 324M18 329 21 330M22 338 25 337M28 333 27 338M0 272 12 268M12 268 17 260 17 252 25 236 35 231 38 224 43 222M18 241 22 243M20 229 26 232 26 235M20 233 24 231M29 229 32 233M37 226 35 223 11 201M14 228 17 228 19 225M48 254 59 240 57 235 65 233M48 254 51 240 56 232 64 228M64 228 66 225M66 225 74 216M66 224 75 224 89 220 97 221 102 225M48 254 47 252 51 238 57 226M62 224 61 222 53 217 43 214M53 218 63 210 69 201M99 209 102 209 104 218M171 145 169 154M74 228 81 229M73 230 73 228M74 228 68 228M76 228 76 224M94 221 93 226 97 229M-14 295 -7 298M-20 293 -18 289 -15 289M-20 302 -21 302M-20 302 -9 303M-13 302 -8 298M-21 304 -16 306M-19 307 -10 321 -2 324M15 329 15 332M3 330 7 326 17 324M9 345 17 343M11 344 12 333M10 349 17 348M10 347 8 348M9 348 10 353M3 343 5 345 9 343M7 338 10 338M5 335 11 335M18 335 21 335M20 335 20 332M23 332 23 330M-11 307 6 315M4 315 6 311 2 309M1 311 5 313M-8 313 -2 316M-16 392 -15 390M-20 390 -21 392M-19 387 -21 386M-21 388 -20 389M65 378 82 372M77 368 85 373M67 351 87 351M72 354 67 354M82 350 85 348M87 358 80 357 74 363M97 351 104 346 106 342M98 350 100 353 98 357 97 364 102 370M75 383 84 398M150 321 156 341 169 364M152 340 154 352 148 358M156 338 154 339M154 339 152 340M153 343 142 350 148 359 150 367M134 343 123 330M88 389 116 388 129 400M122 410 132 395 140 389M84 372 89 369M63 386 64 388M101 332 103 334 102 336M113 333 101 332M85 338 85 336 90 338M78 338 76 328M76 326 77 322M76 328 76 326M76 326 62 328 44 323 38 320M79 316 82 316M78 334 83 335M88 327 86 332M87 332 84 332M89 338 89 341 91 342M85 338 85 341M78 338 78 341 67 345M77 347 76 343 82 341M64 336 64 342M64 341 66 341M66 339 64 339M64 342 66 342M66 348 73 348M68 345 71 345M67 354 65 354M64 346 67 346M100 296 110 300M160 287 173 273 176 263 184 253 185 248M173 334 166 317M122 361 123 360M122 359 124 361 128 358M93 345 95 345M94 343 94 348M94 348 96 349M98 350 101 350M98 353 99 351M93 361 97 363M91 356 93 353M88 356 89 356M91 358 92 356M95 363 97 364M94 367 91 365M92 367 90 366M91 370 89 368M105 335 106 338M105 339 111 333M107 343 112 339M88 309 91 296M88 298 91 298M92 298 91 298M91 302 93 302 93 303 91 303 91 302M93 303 94 303M88 309 90 309M88 307 82 307M82 307 84 306M89 303 85 302M78 314 81 313M74 315 78 320M75 321 71 320M71 318 72 316M75 313 78 313M78 311 80 311M81 296 82 293M82 293 83 290 94 285M83 290 80 288M82 290 82 293M79 290 82 291M73 295 74 291M74 291 72 293 74 293M70 294 73 295M72 294 72 293M70 279 95 254M70 283 75 280 79 275M76 273 78 277M79 275 82 268M82 268 83 269M71 266 72 270 79 267M74 269 76 272M80 268 77 264 78 260M80 260 88 261M97 251 95 254M96 255 95 254M96 253 97 251M97 251 97 249M95 254 96 253M96 255 96 253M97 249 100 234M96 254 122 260 132 260 135 259 134 257M122 260 125 268 124 275M130 272 128 266 128 260M150 267 144 274 132 280M131 277 133 278M137 280 134 280M132 280 131 280M148 269 142 266 131 273 131 280M146 272 146 268M141 276 143 276M155 267 157 269M158 271 164 264 175 261M155 267 159 257M151 248 159 247M175 253 178 253M173 250 175 251M173 248 176 250M173 246 172 241M184 247 183 244 183 237M104 291 110 292 122 285M119 281 123 286M122 285 124 284M124 284 126 284M120 288 126 285M111 296 108 292M108 297 110 295M108 292 109 287 122 279M103 298 106 300M50 301 71 289M59 286 65 292M61 288 62 286M64 288 68 290M64 283 70 284M65 286 70 286M64 280 70 278M70 279 72 290M72 283 78 283M73 280 76 279M72 283 73 280M76 280 78 281 78 283M114 224 118 231M150 234 150 226 148 217 150 207 146 197 147 182 144 178 135 175M132 215 148 219M152 234 159 224 166 219 170 226 172 237M171 237 166 233 161 223M163 230 164 228M187 236 184 227 185 221M186 221 183 221 181 216 181 206M181 206 184 174M191 237 198 239M167 350 172 346 169 345 165 347M180 340 179 341 183 343 184 342 180 340M181 344 191 343 195 346 186 352 175 352 170 354M190 347 194 345M169 342 172 347 169 350 173 348 173 345 169 342M175 352 177 349M164 349 168 355M165 350 167 353M165 351 167 350M175 363 175 375M141 385 161 376 170 375M173 375 184 375 195 368M170 375 173 375M141 385 145 389 152 413 156 418M152 417 150 425 151 429M141 398 156 399M142 406 144 407 143 409M149 400 151 399M160 378 162 382M169 376 177 396 177 405M177 401 162 409 162 418 158 421M162 414 158 414 155 417M172 382 161 382 152 387 144 387M145 390 149 389M164 390 165 382M162 388 164 388M-9 377 -7 379M1 380 2 388M1 381 4 381M5 383 1 383M1 386 4 385M2 388 5 388M-21 340 -19 340M-20 342 -18 341M-18 341 -17 340M-17 340 -17 342M8 320 7 322M-4 313 -3 311M-9 311 -6 312M8 352 7 355 9 356M11 352 14 351M-16 342 -12 337M11 328 11 331M7 312 14 314M10 310 9 313M12 314 13 312M11 316 15 313M11 303 17 302 16 307M12 302 9 301M20 299 22 294 24 295M21 297 23 297M29 292 28 290 30 291M31 285 29 289M29 289 31 290M28 284 26 286M42 277 38 276M72 273 74 275M56 332 58 332 57 336M182 196 185 195 188 189M173 187 181 198M169 154 168 159M168 159 176 183 178 184 175 169 168 159M169 161 173 162 174 166M173 166 175 166M204 158 207 157M13 288 10 295M10 295 11 291 9 290M5 289 7 287 5 286M0 291 1 289 3 290 3 292M-5 289 -3 286 -6 284M-5 285 -4 283M-8 288 -7 286 -10 284 -10 287M-7 286 -6 282M-4 282 -8 282M-7 280 -8 282M-8 282 -10 284M-9 283 -11 282 -13 286M-12 284 -10 285M-10 285 -7 286M-8 279 -12 277M-9 281 -10 278M-11 274 -5 275M-12 276 -5 278M-7 279 1 281M-3 283 0 281M-9 287 -10 289 4 295M5 293 3 297 0 295 1 291M-11 293 -8 290M-1 296 0 293M-17 296 -14 297M-14 300 -19 299M-16 300 -16 302M-21 306 -16 306M-16 306 -11 308M-10 305 -5 304M38 395 36 396 35 402 50 424M68 412 56 394M85 384 79 390M67 423 65 422 71 417M91 413 91 418 97 428 103 431M97 429 103 423 103 419 106 411M106 416 94 413M100 419 101 414M67 345 58 348M38 340 39 334M35 336 36 337M36 338 37 335M20 400 22 400M17 411 15 410M22 413 19 412M15 417 17 415M21 415 18 414M21 420 27 415M22 412 25 411 26 408 23 406M3 417 4 420 0 432 -3 433 -4 435M1 427 -2 426M6 421 4 420M-6 418 -6 419 -1 419 0 417M-12 420 -14 424M-15 423 -13 422M-8 413 -7 416 2 415 2 412 -8 413M-2 411 2 411M95 253 93 253M89 255 92 256M94 263 88 261M98 239 84 239 84 241M85 239 86 245M97 247 95 242M90 241 96 242 96 240M92 240 98 239M89 241 89 239M87 265 86 269M84 265 86 268M8 148 17 136 28 128 37 117 49 116 57 126M64 133 67 140 50 157M287 468 293 467 302 473 308 472M332 544 331 541M333 528 335 523 333 520 329 520M329 520 324 524 319 524 317 521 318 513 313 509 315 503 313 498M317 494 313 498 293 499M396 538 392 532 387 502M394 579 396 582M393 490 396 497M388 501 389 499M396 312 388 316 382 322 373 325 366 325 359 328 358 331 358 340M239 633 251 623 264 624M233 266 239 272M233 266 227 261M232 266 228 265 227 261M227 261 226 259M185 540 177 531 171 529 166 529 160 536 172 543M176 524 167 520 160 514 157 514 152 521 146 523 142 526 141 531 144 535 157 537 160 536M204 550 208 547 203 548M208 547 231 535 238 524 254 547 256 547M196 516 195 519 205 527 231 527 236 524M217 542 225 556M232 534 234 534 233 532M234 534 243 541 258 536M256 547 278 544M58 436 62 435 84 441 90 434M77 440 82 428 87 428M88 432 87 436M84 474 95 463 88 452 83 449 84 441M70 444 83 446M95 463 102 465 113 459M102 465 110 460 112 456 109 453M107 456 108 459 106 462M94 461 102 452 98 447 100 445M-21 91 -19 92 -17 102 -20 115 -17 127 -16 134M-19 114 -21 113M-21 84 -12 87 -7 95M-21 82 -21 79M-7 95 -5 94 -5 88 -11 84M53 299 42 302M181 411 181 402 179 399M158 298 152 297 152 295 155 292 155 290 160 287M23 366 23 369 15 376M16 374 18 372M20 371 22 371M57 336 58 346 62 358 44 355M58 344 55 344M25 382 19 379M-8 379 -5 382 -4 382 -7 380M-13 373 -11 375 -11 376 -14 374 -13 373M29 373 36 376M339 446 336 453M336 444 326 453M338 445 329 453M334 441 337 444M337 444 338 445M396 283 396 277M392 276 385 278M263 133 266 130 273 132 280 129 283 124 287 125 290 123M20 395 19 390M43 633 41 633M52 633 51 628 46 626 48 620 40 615 38 617M47 619 50 616M48 620 53 620M52 629 55 629 55 633M91 599 79 600 70 593 63 591 58 592 52 598M58 592 57 591 51 594M62 536 53 538 38 550 34 557 21 570 21 574 12 589 1 588 -1 591 0 600M12 589 14 592 21 595 25 600 29 610 32 625 35 633M35 633 28 633M29 632 18 619 4 621M17 619 15 612 16 609 21 609M19 609 19 604 13 604 13 611M15 633 22 625M23 598 31 600 34 596 32 592 26 590M35 555 40 556 49 565 59 569 64 567 70 558 77 557M68 563 71 565 72 570M22 574 33 571 44 561M37 568 44 575 46 583M34 510 31 514 26 514M26 511 26 519M29 519 21 520 20 525M29 519 20 525M20 525 16 526 14 530 5 529 2 535 1 530 -3 528M21 520 23 516 23 510 21 505 29 503M22 455 19 456 -4 485M94 587 90 587M88 590 90 587 86 583M84 615 82 608 77 609M82 615 75 615 75 611M77 622 72 616 68 614 68 608 65 606 67 602M68 608 72 608 74 602M78 633 79 629 77 622M370 474 370 483 375 487 380 489M356 468 359 472 369 476M359 463 356 468M338 445 339 446M-20 355 -15 356M-21 350 -20 349M30 303 29 307 18 312 29 305M310 102 314 96 318 96M60 533 75 520 81 512 88 508 87 504 80 497 82 490 82 484 84 474M89 606 81 603M37 633 41 632M132 581 132 588M170 610 165 612 159 604 163 599 159 598 154 592 157 585 155 584M205 582 195 580M193 587 194 591M214 578 239 613M185 583 186 593M185 583 181 584 181 586 185 586M185 583 188 583M172 593 179 591 184 594M180 633 183 627 172 619 159 619M170 610 172 607 170 603M170 610 174 613M170 610 165 603M177 600 170 596M205 582 204 589 184 594 177 600 172 619M205 582 214 578 206 562M138 613 128 618 124 617M120 608 122 611M123 604 118 609M120 599 113 602 112 601M142 609 150 607M142 609 138 613 140 616M140 606 142 609M124 605 129 605 149 594M118 588 106 587 92 594M122 603 147 587 151 578 150 574M103 610 106 609 115 617M103 610 105 612M103 610 92 612 87 610M120 595 121 602 130 608 142 605 150 600M120 595 132 590M120 595 120 591 118 588M104 583 105 589M104 583 94 581M120 586 118 588M120 586 127 581 146 578 153 573M120 586 118 582 110 581 104 583M263 616 259 617 259 624M338 574 302 566 299 568 282 591M57 126 64 133 86 117 90 117 95 123 99 119M97 121 100 125"/>
+<path id="kyb-shape-trail" d="M38 323 63 330 73 329 80 326 90 316 105 315 113 301M3 633 -1 608 -4 569 5 522 2 503 -1 498 -1 479 -6 450 -21 419M396 165 391 165 390 157 392 153 391 151 383 144 376 145 374 142 374 135 368 131 368 121 361 119 362 111 366 104 364 97M-11 383 -10 381M-11 383 -12 384M-11 380 -8 382M266 625 340 612 396 618M396 617 339 611 266 623M-21 321 -14 321M-18 321 -20 325M-18 323 -15 323M41 270 47 269 46 266M46 266 45 265 47 265M48 268 50 269M41 270 41 272M41 272 48 269 53 271M53 271 55 271M53 268 55 270M51 268 53 269M55 270 60 271M59 269 58 271M267 5 268 32M228 5 225 23 222 24 210 40 205 42 199 49M244 51 247 61 251 66 267 77 273 85 276 92 279 91 282 85M246 47 250 46 250 48 253 52 253 54 259 64 258 71M225 20 209 24 201 30 187 31 186 35 181 37 180 52 158 63 158 69 154 71 151 78 139 83 129 94 121 108 120 121 100 151 90 160 73 169 69 177 61 180 52 187 41 191 38 190 26 194 17 185 10 189M310 102 312 100 314 106 316 101 321 101M268 34 274 40 283 46 290 54 291 60 296 56M268 23 271 25 273 32 278 31 293 34 304 39 312 46 317 61 325 72 325 79 335 90 330 108 336 119 336 139 341 153 350 152 369 160 379 160 386 157 396 162M193 51 185 58M315 57 318 52 318 43 313 33 313 29 304 20 310 16 317 24 320 21 323 25 329 23 330 33 335 27 344 32 348 27 348 23 350 21 354 28 362 25 360 33 362 38 368 36 373 40 377 37 381 40 390 43 392 37 396 37M396 15 392 13 388 16 382 13 380 7 376 5M199 49 194 52M187 47 187 53M343 153 333 162 339 173 342 184 349 194 345 202 340 204 341 207 331 225 335 239 341 249 341 259 347 273 344 280 348 292 343 302 345 308 343 321M197 340 213 340 218 350M198 338 213 338 217 329 225 325 233 328 236 337 238 337M236 337 237 345 235 349 227 352 218 349M219 321 200 320 197 330 198 338M352 23 350 31 352 38 348 45 343 47 344 53 343 57M334 59 343 57 345 59M359 5 363 13 369 15 371 5M1 273 34 287M22 244 48 254M19 281 33 248M26 265 41 271M-21 338 0 332M1 332 6 332M6 332 17 333M18 333 19 334M21 334 24 334M25 334 28 334M28 366 -21 358M118 356 93 377 82 402 68 412M118 356 148 333M151 332 153 331M148 333 151 332M126 365 143 351M81 358 76 365M82 359 81 357M76 365 78 365M76 365 74 365M113 301 118 296 133 291 150 280 158 271M158 298 153 303 151 308 141 311 133 291M129 293 136 313 89 327M133 304 134 304M134 304 136 303M163 327 180 320M153 331 161 328M161 328 163 327M126 365 109 380M277 93 279 94 280 100M300 94 293 94 283 87 282 83M87 308 85 314M83 313 84 313 85 314 83 315 83 313M81 314 83 314M83 313 81 312 81 307 86 296M86 312 82 311M87 312 87 313 84 317M84 315 85 316M84 317 81 314M78 292 90 297M90 297 92 297M92 297 100 297 109 300M90 297 88 298M90 299 89 303 86 302M91 299 91 301 95 301 94 297M95 301 94 306M95 306 90 304M94 305 95 304M90 302 88 308M88 306 90 306M88 304 87 307M88 304 85 302M85 305 86 307M87 309 82 309M115 255 112 268M146 267 147 270 143 273M126 275 107 287 102 296M148 268 142 265 130 273M130 273 126 275M146 267 148 268M134 278 138 277 142 271M141 271 140 269M139 270 142 268M139 275 135 274 134 278M135 272 136 274M133 273 137 271M135 280 141 276M142 271 145 272M150 268 155 269 150 276 143 280M144 275 150 268M148 268 150 268M150 268 153 271 147 278 143 280M142 280 133 286 131 281M142 280 132 288 116 294 111 299 102 296M158 321 165 338 164 346M165 347 166 350M167 351 170 355M171 356 174 363M175 363 168 350 173 346 170 344 165 345 165 341 166 339 170 339 180 345M166 340 168 340 165 341M166 341 168 341 165 343M165 343 169 343M170 344 169 340 175 342M165 338 159 342 164 343M164 346 166 345M166 347 170 345 171 346 168 349 166 347M170 350 172 349M171 349 173 350M171 351 173 349M173 353 174 357 179 359 181 356 180 351M181 357 187 352M187 352 186 350M190 350 189 348M191 349 184 351 177 350M178 350 177 352M177 351 178 352M177 352 180 352M181 354 185 354M181 355 183 355M160 320 166 338 181 344M158 321 160 320M142 410 151 418M369 15 375 20 396 23M94 378 76 379 27 394M106 253 107 257M198 49 196 47M12 201 -2 198 -7 201 -8 204 -18 214 -20 221 -20 223 -15 228 -17 233 -16 238 -9 243 -3 241 0 245M15 252 17 254M113 300 111 299M363 539 363 542 370 556 369 561 367 564 376 564M375 566 378 562 396 553M396 555 382 561 378 564 377 567M367 540 351 540 343 544M351 545 347 548 343 544 332 544M331 541 333 528M335 525 321 538M396 556 392 570M392 572 394 579M392 570 392 572M396 530 396 525M396 515 394 512M396 445 394 448 394 453 390 453 385 456 386 461 379 473 383 495 396 512M396 443 393 448 394 452 389 452 383 456M304 631 307 629 317 631 319 633M301 618 304 631 301 633M133 291 155 285 157 288M226 20 246 22 247 19 251 17 266 16M292 5 296 9 299 16 304 20M268 32 267 35 258 35 249 43 244 51 239 47 227 52 219 52 206 59 199 54 199 49M325 99 332 100M333 162 323 162M226 21 236 24 235 26 240 30 241 35 243 32 245 36 250 38 248 41 254 40M295 133 302 135 304 132 308 136 308 139 320 137 319 144 330 152 334 159M313 50 313 56 312 57M319 51 318 50M291 168 295 142 302 137 301 132 306 123 313 119 319 102 332 93 334 94 336 101 346 104 361 101 364 97M364 97 368 96 370 103 374 105 375 101 381 102 387 89 393 85M28 334 34 335 34 337 24 392M28 367 -21 358M-9 380 -21 365M23 400 20 419 18 419 -17 379M24 392 23 400M290 123 299 120 305 109 308 110M308 110 310 109M24 366 22 373 19 372M19 372 18 375 16 374M24 373 20 374M20 373 20 376 16 377M20 376 23 377M16 376 14 384 17 385 17 388M16 374 10 380M16 377 13 376M13 380 12 382M13 382 9 382M15 381 12 380 10 383 11 385 14 385M10 379 12 381M16 377 14 381M10 386 10 384M13 386 12 389M9 387 15 389M14 390 17 388 19 390M17 386 18 389M14 390 19 390M0 589 -2 588 -2 573 9 573M26 564 15 552 7 555 6 551 2 550M15 552 32 543 50 523M40 548 29 536 24 540 19 539 14 534 11 546 17 551M23 366 22 368M339 446 340 452 345 459 356 468M33 345 34 345M29 368 30 368M25 401 21 422 28 431 54 459 84 474M36 334 26 392M26 392 25 401M142 410 116 386 98 379M95 379 94 378M98 379 95 379M98 378 96 378M130 530 131 537M146 523 130 530M104 487 108 506 113 508 116 512 113 525 116 532 130 530M128 501 135 517 141 519 142 525M87 505 119 498 130 502 133 507M88 508 90 513 98 511"/>
+<path id="kyb-shape-water" d="M219 633 250 609 252 610 267 599 277 587 281 571 289 562 289 559 291 558 308 559 322 557 350 568 379 587 376 590 324 567 309 563 292 568 290 575 284 577 284 581 279 591 263 608 251 617 241 629 236 633 219 633ZM5 36 16 39 17 42 10 47 7 46 7 44 4 40 5 36ZM-21 116 -18 126 -21 127 -21 116ZM-21 633 -21 432 -10 461 -8 478 -9 499 -6 523 -11 558 -7 585 -8 608 -1 633 -21 633ZM-8 448 -14 451 -15 447 -9 446 -8 448Z"/>
+<path id="kyb-shape-river" d="M182 245 183 251 177 259 162 264 150 280 132 291 116 296 111 301 105 314 89 316 75 328 68 329 45 325 28 316 14 322 -6 324 -21 310M25 99 21 110 15 119 -2 135 -16 145 -21 152M42 52 34 86 25 99M81 28 76 34 60 28 52 32 52 37 43 44 42 52M396 600 352 575 327 563 297 562 290 566 275 595 229 633M276 82 298 98 303 110 302 115 298 120 281 127 273 135 253 144 244 142 235 156 225 161 224 168 211 170 211 173 203 178 202 183 207 188 208 193 205 202 206 212 199 238M230 5 224 22 220 25 210 39 193 53 183 65M313 32 319 43 318 49 322 61 327 62 336 72 351 76 364 76 371 83 381 86 389 86 396 89M183 65 176 70 173 76 169 78 171 93 174 99 173 108 177 114 172 121 173 127 171 133 171 145 165 150 163 157 164 162 158 168 161 176 160 184 161 186 156 193 164 201 167 210 180 217 183 233 182 244M396 445 394 446 394 453 389 453 384 457 382 467 378 474 382 496 396 514M396 554 377 564 374 579 369 584M293 5 296 9 298 16 308 24 313 31M153 332 145 336 119 357M-8 447 -21 450M23 447 6 448 -1 444 -7 447M32 437 27 446 24 447M50 425 33 437M68 413 51 424M89 389 83 402 69 412M118 358 94 378 90 388M188 320 183 320 170 325M161 329 154 332M163 328 161 329M169 325 163 328M396 284 388 294 388 301 379 308 376 323M303 498 306 511 303 519 311 529 313 544M312 545 308 553 308 562M313 544 312 545M346 426 338 443 327 454 317 455 316 469 311 472 311 482 303 493 303 497M346 425 346 426M370 363 367 367 362 384 351 398 345 420 346 425M373 354 370 363M376 325 372 340 373 354M396 275 395 278M396 282 396 284M392 256 393 270 391 273 395 278 396 282M199 238 192 244M192 244 184 249"/>
+<path id="kyb-shape-rail" d="M22 397 107 414M22 397 6 393 -8 384 -21 369M171 427 191 432 208 439 222 449 235 461M171 428 143 422M143 422 107 415M143 422 171 427M107 414 143 422M107 415 22 397M240 468 247 478M235 461 240 468M240 468 228 454 213 442 197 434 171 428M247 478 240 468M247 478 251 483M251 483 270 509M251 483 247 478M270 509 287 527 326 553M270 509 251 483M378 568 396 572M326 553 287 528 270 509M396 572 378 569M-21 368 -9 383 2 391 22 397M392 572 396 573M396 572 392 571M326 553 352 563 375 567M375 567 378 568M375 568 352 564 326 553M378 569 375 568"/>
+<path id="kyb-shape-green" d="M-21 5 -11 5 7 12 19 39 5 32 1 33 4 44 8 49 17 44 19 47 20 54 23 56 31 70 29 74 35 76 33 86 27 91 21 104 9 120 5 121 4 117 8 107 6 104 3 103 -7 106 -7 103 2 99 5 95 -2 87 0 82 -8 77 -10 80 -14 79 -13 71 -21 72 -21 5ZM-21 197 -19 195 -7 193 5 199 7 204 -6 212 -5 219 -13 221 -14 228 -9 239 -2 239 -1 244 -4 249 -4 267 -7 267 -8 257 -5 257 -5 248 -2 242 -21 242 -21 197ZM36 5 38 12 35 22 30 24 25 5 36 5ZM264 406 279 403 283 388 277 381 279 379 289 389 294 388 295 379 293 376 280 377 278 368 283 369 286 366 284 363 279 364 278 362 281 358 272 358 270 350 267 347 270 341 276 343 283 351 287 353 291 359 299 356 294 346 280 331 282 327 300 336 304 336 308 331 322 331 327 333 332 340 340 339 349 345 348 353 335 344 328 342 323 345 323 362 329 366 330 373 340 380 338 387 333 390 344 396 339 413 343 420 339 431 320 440 315 446 309 467 305 471 301 471 298 465 293 464 280 452 283 443 283 438 299 442 300 438 296 424 290 417 290 411 293 407 292 403 285 400 284 405 286 411 285 414 282 413 277 416 273 426 270 426 272 415 260 418 258 414 264 406ZM232 443 251 440 274 448 285 466 274 461 271 462 272 466 275 470 276 475 283 483 289 497 288 499 284 503 281 500 277 501 270 494 270 488 268 494 266 493 268 486 262 482 256 485 251 476 256 472 255 470 245 466 246 461 240 461 238 455 229 450 228 446 232 443ZM396 436 391 441 384 439 382 434 377 432 369 441 385 448 382 455 382 461 377 466 361 463 346 451 342 453 339 450 341 441 347 430 353 411 356 406 356 410 364 407 378 407 384 412 382 416 385 431 394 428 396 429 396 436ZM327 500 330 494 331 487 326 486 324 477 320 475 318 456 320 454 328 454 341 459 342 463 347 467 347 478 361 463 367 465 362 470 362 482 376 490 379 497 383 500 380 501 373 497 363 500 358 497 355 499 358 503 358 507 367 508 368 511 361 513 360 519 348 520 347 515 350 509 344 511 334 508 334 512 330 516 326 513 323 516 324 521 318 521 320 510 320 501 316 498 327 500ZM340 522 360 519 363 521 369 521 377 516 379 517 382 528 387 530 388 536 382 550 375 557 363 563 356 563 358 554 351 551 348 559 341 557 344 553 348 552 350 546 344 541 345 535 343 533 339 534 340 526 334 529 340 522ZM265 560 278 554 280 550 280 540 273 536 271 532 272 529 279 528 289 538 301 545 300 550 287 558 277 570 276 575 266 581 262 573 265 560ZM181 461 200 452 208 454 216 454 219 457 218 463 221 471 215 474 217 475 215 479 209 481 203 480 197 491 184 498 183 495 191 488 198 477 198 476 193 475 194 472 191 469 188 469 186 475 183 477 181 475 181 461ZM206 499 216 497 222 500 224 499 224 496 216 494 213 490 218 485 215 479 217 475 228 478 229 480 225 485 231 492 238 488 251 476 254 480 244 486 245 504 243 506 227 502 200 509 199 507 206 499ZM228 400 220 388 233 378 224 369 226 363 217 363 217 360 224 359 228 362 235 357 237 352 236 349 250 341 253 349 253 353 251 356 249 355 250 353 248 350 245 351 245 355 256 360 258 364 255 370 262 375 267 374 270 378 260 384 251 378 244 379 248 387 242 392 240 400 237 403 238 408 225 415 225 421 221 423 218 419 216 414 229 405 228 400ZM189 412 191 408 196 408 203 395 204 398 201 403 202 408 197 410 201 412 200 415 196 417 195 423 192 429 190 426 190 419 183 419 184 415 189 412ZM88 633 109 629 113 627 119 621 122 624 124 623 123 620 132 622 135 619 139 621 150 618 169 622 170 624 168 626 169 629 177 633 88 633ZM91 518 99 518 105 508 113 509 115 516 112 528 107 531 108 533 118 534 123 542 126 543 126 547 122 553 123 556 132 561 142 560 144 555 139 549 145 545 154 548 164 540 176 547 174 550 167 554 169 560 178 555 192 562 200 574 192 576 191 581 178 580 176 587 172 589 165 587 159 581 151 580 151 576 154 575 150 573 142 577 120 581 111 580 107 575 94 571 95 568 107 568 107 566 103 557 100 555 100 558 97 558 97 554 103 551 105 543 104 535 100 533 90 533 89 527 91 518ZM396 259 390 244 396 232 396 259ZM396 225 393 226 386 240 379 248 380 258 374 262 381 272 381 274 377 278 378 283 389 286 391 288 390 291 374 299 374 306 361 316 362 323 360 324 358 317 353 314 348 317 349 324 353 334 352 334 345 329 346 322 342 315 339 313 337 315 326 312 330 297 331 287 318 285 321 280 327 279 328 272 297 258 285 262 285 266 274 265 269 268 267 261 258 260 249 252 247 244 243 240 239 238 229 242 225 240 224 236 225 227 233 217 240 217 250 212 253 209 261 206 266 206 267 208 258 218 264 226 259 236 272 241 295 226 296 220 294 216 298 209 297 204 294 202 300 196 300 189 298 186 302 180 291 178 292 168 291 152 296 135 308 117 314 103 318 96 319 94 310 94 306 91 307 81 314 77 319 67 317 60 329 73 370 88 396 91 396 225ZM-21 404 -12 410 -2 409 2 404 4 420 3 422 -5 422 -6 430 -20 434 -21 431 -21 404ZM175 149 176 120 184 116 193 117 186 123 188 139 200 132 215 131 215 133 220 134 216 147 222 152 220 163 206 161 211 156 211 151 209 149 198 154 200 159 198 160 191 151 178 153 175 149ZM201 170 213 169 223 170 225 165 225 159 229 178 226 181 214 187 210 186 205 179 203 179 201 184 200 172 201 170ZM119 222 121 209 124 209 126 203 122 201 122 195 124 193 138 195 142 191 147 190 142 187 141 177 133 169 139 161 145 165 152 182 155 184 154 191 154 195 158 199 160 208 166 213 168 217 165 213 163 214 150 221 151 225 135 222 130 228 124 228 119 222ZM13 185 16 183 19 185 25 175 34 171 34 168 38 172 65 164 73 153 83 144 95 153 98 153 101 145 115 126 112 123 107 123 104 117 109 114 98 105 99 101 111 95 115 89 101 91 101 89 105 84 100 83 93 82 86 102 85 112 75 110 37 116 23 132 16 134 27 122 23 119 29 114 30 106 45 101 53 93 52 89 76 79 80 74 90 68 99 65 100 62 106 58 112 62 131 59 139 63 146 59 149 70 148 76 153 96 148 101 143 100 140 95 140 90 134 91 130 94 120 112 122 116 125 119 119 134 114 139 112 151 115 160 111 168 102 168 96 185 96 189 102 195 103 202 98 210 95 213 80 217 80 204 90 190 87 184 81 190 74 184 62 186 54 193 52 196 61 211 52 215 45 214 16 198 11 191 13 185ZM396 633 387 633 387 630 390 629 388 621 379 620 380 614 363 609 360 605 363 589 383 600 383 606 390 607 396 617 396 633ZM396 5 396 77 394 78 395 81 385 82 383 77 375 75 373 68 369 66 365 68 357 66 353 58 345 56 343 46 341 46 336 58 329 56 319 50 318 47 320 42 317 40 313 31 316 29 311 20 306 21 314 45 310 53 294 49 293 58 302 57 300 67 310 70 311 75 304 75 296 79 294 83 294 88 295 94 299 95 303 111 306 111 308 107 308 110 307 115 297 127 292 138 288 155 289 169 283 185 285 190 283 193 278 191 275 186 259 190 256 193 256 196 268 196 269 198 248 203 247 206 244 207 235 206 234 196 234 194 245 195 244 190 238 190 238 184 239 175 244 174 244 167 239 167 235 173 233 164 238 165 252 157 251 148 247 145 253 145 273 135 281 127 291 122 288 117 275 112 273 115 261 113 258 119 256 118 254 115 258 109 262 105 263 98 259 92 252 93 251 95 255 97 247 103 246 106 249 111 253 114 244 113 245 120 249 123 249 126 245 128 243 133 237 133 234 139 229 138 228 117 224 94 224 81 220 76 212 83 206 91 210 101 205 101 202 103 195 99 188 99 192 92 197 87 199 82 193 78 190 84 185 79 180 80 175 86 174 90 169 84 168 80 161 76 163 66 168 63 173 63 175 68 189 65 196 58 194 53 201 51 196 44 186 41 181 42 178 47 168 53 164 59 150 57 159 50 172 26 168 26 154 44 140 58 106 57 98 65 90 66 74 77 55 85 48 83 46 84 43 99 38 100 36 100 36 96 42 79 41 72 32 64 27 54 31 45 35 29 31 27 34 24 51 23 60 15 71 20 75 14 69 5 396 5ZM272 65 279 63 287 75 295 74 292 64 284 58 287 47 291 45 305 50 312 47 316 50 318 61 325 71 321 77 322 91 319 97 312 105 309 106 307 111 303 111 299 101 292 98 280 99 271 95 271 85 266 71 259 72 253 62 267 58 272 65ZM-9 499 -8 478 -1 475 -1 498 2 503 5 523 -2 554 -11 550 -6 527 -9 499ZM-21 405 -15 410 -21 413 -21 405ZM178 467 177 477 175 478 171 474 176 467 178 467ZM193 378 203 382 211 380 216 384 213 387 213 391 210 392 209 387 195 385 193 378ZM169 411 179 408 180 425 174 425 173 421 175 415 172 414 166 418 164 422 160 420 162 415 169 411ZM-21 398 -9 402 -2 409 -12 409 -21 404 -21 398ZM57 263 60 261 65 261 60 262 60 266 58 268 52 264 50 269 48 268 52 264 47 261 57 263ZM208 329 210 328 218 328 213 338 209 338 209 335 207 335 208 329ZM114 505 126 500 134 522 137 522 136 519 140 518 142 521 151 519 152 516 143 513 145 506 142 503 142 501 144 501 145 495 147 494 157 500 164 511 160 515 162 519 166 519 179 526 185 532 180 529 165 528 162 530 152 530 151 531 152 534 147 529 141 532 142 535 140 537 136 533 139 533 139 528 134 527 127 516 114 505ZM27 371 25 380 23 377 25 371 27 371ZM7 390 20 392 18 394 7 390ZM43 354 43 357 39 357 37 353 43 354ZM110 417 162 428 166 434 163 438 159 437 155 443 161 450 168 448 164 454 155 455 152 460 150 455 154 452 154 443 142 444 140 434 137 432 133 447 128 439 128 430 105 423 110 417ZM68 482 78 478 80 481 77 483 72 497 66 499 62 494 67 489 68 482ZM54 602 58 596 62 593 70 595 73 598 69 599 63 604 65 615 64 616 61 612 55 615 51 609 47 611 50 605 54 602ZM70 137 80 132 84 137 74 145 65 133 67 132 70 137ZM68 146 70 144 76 151 68 157 61 148 66 143 68 146Z"/>
+<path id="kyb-shape-building" d="M78 224 80 223 83 224 82 228 77 227 78 224ZM55 260 55 262 49 261 50 258 55 260ZM37 344 40 344 44 349 44 353 36 350 37 344ZM45 327 44 330 40 329 41 325 45 327ZM313 597 304 602 302 596 311 592 313 597ZM-6 340 -9 341 -10 336 -7 335 -6 340ZM52 267 59 267 59 268 56 271 52 267ZM220 350 220 355 215 354 216 350 220 350ZM169 340 187 348 191 343 193 344 188 350 177 349 172 353 174 346 169 340ZM11 397 10 402 10 399 5 400 6 396 11 397ZM-2 411 -8 412 -8 415 -10 416 -11 411 -3 409 -2 411ZM293 584 289 587 287 585 291 581 293 584ZM301 574 308 570 309 574 302 577 301 574ZM29 340 29 343 24 343 24 340 29 340ZM128 175 125 181 122 179 125 174 128 175ZM79 131 78 132 76 130 71 133 73 134 71 135 69 131 75 127 79 131ZM69 121 66 123 63 119 67 117 69 121ZM83 118 78 121 77 119 82 116 83 118Z"/>
+<path id="kyb-shape-town" d="M124 276 129 290 117 294 110 299 101 296 107 287 124 276ZM-21 359 -11 360 -13 370 -16 373 -21 365 -21 359ZM12 376 12 373 17 369 20 369 21 366 24 367 23 371 27 371 26 377 15 382 19 386 20 392 8 389 8 383 6 382 7 380 12 376ZM143 266 153 270 148 277 132 286 130 274 143 266ZM-18 316 -15 321 -20 320 -18 316ZM-21 321 -15 321 -15 324 -21 324 -21 321ZM-9 325 -14 326 -14 324 -13 321 -9 325ZM-21 246 -19 246 -19 256 -17 261 -16 267 -20 268 -21 266 -21 246ZM48 300 50 305 42 307 43 303 48 300ZM29 350 26 366 16 364 17 349 29 350ZM16 325 23 323 22 331 16 331 16 328 11 328 12 325 16 325ZM-21 296 -20 293 -17 295 -19 299 -21 296ZM7 310 5 314 0 312 2 308 7 310ZM132 359 126 365 119 357 126 352 132 359ZM81 306 86 296 95 297 95 305 89 311 86 316 81 314 81 306ZM66 284 70 284 71 289 67 290 65 286 67 285 66 284ZM42 342 44 343 49 340 52 343 57 341 58 347 61 353 59 355 45 354 45 349 41 344 42 342ZM9 414 4 416 3 413 9 412 9 414ZM97 240 97 246 90 242 90 239 97 240ZM-6 436 5 430 10 430 10 429 14 430 19 438 19 444 -3 442 -6 436ZM27 492 50 485 55 495 54 499 50 501 48 498 44 500 43 504 40 504 38 498 36 497 31 504 30 503 32 498 26 496 26 490 27 492ZM25 312 26 314 19 315 20 314 25 312ZM-6 369 -9 375 -13 372 -11 368 -6 369ZM130 154 135 157 131 162 125 155 130 154ZM75 382 70 383 67 382 74 380 75 382Z"/>
+<path id="kyb-shape-recorded" d="M-81 260 -61 270 -51 270 -11 290 29 300 120 330 140 320 190 320"/></defs>
+<use href="#kyb-shape-green" fill="var(--woods)"/>
+<use href="#kyb-shape-town" fill="var(--detail)"/>
+<use href="#kyb-shape-water" fill="var(--river)"/>
+<use href="#kyb-shape-building" fill="var(--curb)"/>
+<use href="#kyb-shape-river" fill="none" stroke="var(--river)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<use href="#kyb-shape-trail" fill="none" stroke="var(--curb)" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
+<use href="#kyb-shape-street" fill="none" stroke="var(--curb)" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round"/>
+<use href="#kyb-shape-street" fill="none" stroke="var(--lane)" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/>
+<use href="#kyb-shape-rail" fill="none" stroke="var(--rail)" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>
+<use href="#kyb-shape-rail" fill="none" stroke="var(--lane)" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+<use href="#kyb-shape-road" fill="none" stroke="var(--wall)" stroke-width="6.8" stroke-linejoin="round" stroke-linecap="round"/>
+<use href="#kyb-shape-road" fill="none" stroke="var(--artery)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<use href="#kyb-shape-recorded" fill="none" stroke="var(--paper)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/>
+<use href="#kyb-shape-recorded" fill="none" stroke="var(--line)" stroke-width="5.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="M-81" cy="260" r="4.7" stroke="var(--paper)" stroke-width="2.4" fill="var(--line)"/><circle cx="29" cy="300" r="4.7" stroke="var(--paper)" stroke-width="2.4" fill="var(--line)"/><circle cx="120" cy="330" r="4.7" stroke="var(--paper)" stroke-width="2.4" fill="var(--line)"/><circle cx="140" cy="320" r="4.7" stroke="var(--paper)" stroke-width="2.4" fill="var(--line)"/>
+    </symbol>
+  </defs>
+</svg>
+<div class="lineup">
+  <section data-variant="위치 카드">
+    <div class="variant-title"><b>A</b><h2>위치 카드</h2><em>추천</em></div>
+    <div class="variant-intent">지금 어디쯤인지 한곳에서 확인</div>
+    <div class="kyb-ui" data-layout="location"></div>
+    <div class="footprint"><span>위치 카드 크기</span><b></b></div>
+    <div class="pitch"><strong>장점</strong><span>현재 위치와 전체 진행률을 한눈에 읽습니다.</span><strong>제약</strong><span>위치명이 길어지면 카드가 아래로 늘어납니다.</span></div>
+  </section>
+  <section data-variant="헤더 링">
+    <div class="variant-title"><b>B</b><h2>헤더 링</h2></div>
+    <div class="variant-intent">지도와 응원 메시지를 넓게 유지</div>
+    <div class="kyb-ui" data-layout="header"></div>
+    <div class="footprint"><span>헤더 추가 높이</span><b></b></div>
+    <div class="pitch"><strong>장점</strong><span>기본 화면에서 기존 DAY 표시 자리만 씁니다.</span><strong>제약</strong><span>숫자가 작고, 남은 거리는 눌러야 보입니다.</span></div>
+  </section>
+  <section data-variant="하단 여정표">
+    <div class="variant-title"><b>C</b><h2>하단 여정표</h2></div>
+    <div class="variant-intent">열흘의 여정과 남은 거리를 강조</div>
+    <div class="kyb-ui" data-layout="dock"></div>
+    <div class="footprint"><span>하단 여정표 높이</span><b></b></div>
+    <div class="pitch"><strong>장점</strong><span>각 막대의 길이가 하루 계획 거리에 비례해 여정 전체가 보입니다.</span><strong>제약</strong><span>지도 높이가 줄어 응원 메시지가 캐릭터에 가까워집니다.</span></div>
+  </section>
+</div>
+<script>
+(() => {
+ const root = document.getElementById('kyb-design');
+ const icon = name => `<svg aria-hidden="true"><use href="#kyb-${name}"/></svg>`;
+ const distances = [28,25,32,29.6,28.4,18.3,38,24.9,30,18];
+ const progress = '<span class="kyb-track"><i></i></span>';
+ const extra = '<span class="kyb-extra"><span class="kyb-daily">오늘 <b>39.1%</b></span><span class="kyb-pace">페이스 <b>22′35″/km</b></span></span>';
+ const label = 'type="button" class="kyb-trigger cursor-interaction" aria-label="전체 여정 24.1% · 상세 보기" aria-expanded="false"';
+ const msg = (who,rank,amount,line) => `
+  <div class="kyb-cheer"><span class="kyb-avatar">${icon('CircleUserRound')}</span>
+   <div class="kyb-chat"><b>${who}<em>${rank}위</em><span>${amount}원</span></b>${line}</div></div>`;
+ const sheet = `
+   <div class="kyb-shade" hidden>
+    <div class="kyb-sheet" role="dialog" aria-label="여정 상세">
+     <div class="kyb-row kyb-spread"><h3>서울에서 강릉까지</h3><button type="button" class="kyb-close cursor-interaction" aria-label="여정 상세 닫기">${icon('X')}</button></div>
+     <div class="kyb-row kyb-sum"><span class="kyb-value">24.1%</span><span>65.5 / 272.2 km</span></div>
+     ${progress}
+     <div class="kyb-row kyb-spread kyb-route"><span>관악</span><span>안목해변까지 206.7 km</span></div>
+     <div class="kyb-leg">${icon('Flag')} DAY 3　국수 → 용문 → 단월</div>
+     <div class="kyb-sub kyb-daily">오늘 진행률<b>39.1%</b></div>
+     <div class="kyb-meta kyb-daily">계획상 12.5 / 32 km · 단월까지 19.5 km</div>
+     <div class="kyb-sub kyb-pace">오늘 평균 페이스<b>22′35″/km</b></div>
+     <div class="kyb-meta kyb-pace">09:23–13:46 · 휴식 포함 · 실측 11.65 km</div>
+     <div class="kyb-seal">12.23 13:46 마지막 기록 기준 · 예상 이동 제외<br>계획 거리 예시 · 둘째 날 25 km 가정</div>
+    </div>
+   </div>`;
+ const phones = [...root.querySelectorAll('.kyb-ui')];
+ for(const phone of phones){
+  const layout = phone.dataset.layout;
+  const header = layout==='header', loc = layout==='location', dock = layout==='dock';
+  phone.innerHTML = `
+   <div class="kyb-frame">
+    <div class="kyb-top">
+     <div class="kyb-row kyb-title">${icon('turtle')}김용범 트래커
+       ${header ? `<button type="button" class="kyb-row kyb-head kyb-trigger cursor-interaction" aria-label="전체 여정 24.1% · 상세 보기" aria-expanded="false"><span class="kyb-ring"><i>${icon('Flag')}</i></span><span><small>DAY 3</small><strong>전체 24.1%</strong></span></button>` : '<span class="kyb-day">DAY 3</span>'}
+       ${icon('Menu')}
+     </div>
+     ${header ? extra : ''}
+    </div>
+    <div class="kyb-map ${dock?'kyb-dock-map':''}">
+      <svg class="kyb-bg" aria-hidden="true"><use href="#kyb-map"/></svg>
+      <div class="kyb-site">${icon('turtle')}</div>
+      <span class="kyb-round kyb-full">${icon('Maximize')}</span>
+      <div class="kyb-location ${loc?'kyb-loc':''}">
+        <div class="kyb-row"><span class="kyb-dot"></span>양평읍 도곡리</div>
+        <div class="kyb-meta">12.23 13:46 · 기록 31.2 km</div>
+        ${loc ? `<button ${label}><span class="kyb-row">${icon('Flag')}전체 여정 <span class="kyb-value">24.1%</span>${icon('ChevronRight')}</span>${progress}${extra}</button>` : ''}
+      </div>
+      <div class="kyb-side">${['Layers','Clock3','MoveDiagonal'].map(n=>`<span class="kyb-round">${icon(n)}</span>`).join('')}</div>
+      <div class="kyb-bottom">
+       <div class="kyb-groups">${msg('거북이','1','10,000','오늘도 한 걸음씩!')}${msg('동행자','2','6,000','강릉까지 응원합니다')}</div>
+       <div class="kyb-groups"><span class="kyb-round">${icon('LocateFixed')}</span><span class="kyb-round">${icon('HeartPulse')}</span></div>
+      </div>
+      <span class="kyb-credit">© OpenStreetMap contributors</span>
+    </div>
+    ${dock ? `<div class="kyb-dock"><button ${label}>
+       <span class="kyb-row">${icon('Flag')}서울 → 강릉<span class="kyb-value">24.1%</span>${icon('ChevronUp')}</span>
+       <span class="kyb-track">${distances.map(d=>`<i style="flex:${d}"></i>`).join('')}</span>
+       <span class="kyb-row kyb-spread kyb-range"><span>65.5 / 272.2 km</span><span>206.7 km 남음</span></span>${extra}</button></div>` : ''}
+    <div class="kyb-nav">${['Map','Images','KoreanWon','MessageCircle'].map(n=>`<span>${icon(n)}</span>`).join('')}</div>
+   </div>${sheet}`;
+  const trigger=phone.querySelector('.kyb-trigger'), shade=phone.querySelector('.kyb-shade'), close=phone.querySelector('.kyb-close');
+  function detail(open){
+    shade.hidden=!open;
+    trigger.setAttribute('aria-expanded',String(open));
+    trigger.inert=open;
+    (open?close:trigger).focus({preventScroll:true});
+  }
+  trigger.onclick=()=>detail(true);
+  close.onclick=()=>detail(false);
+  shade.onclick=e=>{if(e.target===shade)detail(false)};
+  phone.onkeydown=e=>{if(e.key==='Escape'&&!shade.hidden)detail(false)};
+ }
+ const state={daily:true,pace:true};
+ function render(){
+   for(const phone of phones){
+     phone.classList.toggle('no-daily',!state.daily);
+     phone.classList.toggle('no-pace',!state.pace);
+   }
+ }
+ render();
+ // DASHBOARD_CONTROLS
+ const measure = new ResizeObserver(entries=>{
+   for(const {target} of entries){
+     const out=target.closest('section').querySelector('.footprint b');
+     const width=target.classList.contains('kyb-loc')?target.offsetWidth+' × ':'';
+     out.textContent=width+target.offsetHeight+' px';
+   }
+ });
+ root.querySelectorAll('.kyb-loc,.kyb-top .kyb-extra,.kyb-dock').forEach(el=>measure.observe(el));
+ for(const [key,id] of [['daily','kyb-today'],['pace','kyb-pace']]){
+  const input=document.getElementById(id);
+  input.checked=state[key];
+  input.onchange=()=>{state[key]=input.checked;render()};
+ }
+ // END_CONTROLS
+})();
+</script>
+</div>
+<section class="basis">
+ <h2>진행률 산정 기준</h2>
+ <div class="daynames">
+  <div><b>하남</b><i></i>28 km</div><div><b>국수</b><i></i>25 km*</div><div><b>단월</b><i></i>32 km</div><div><b>서원면</b><i></i>29.6 km</div><div><b>새말</b><i></i>28.4 km</div><div><b>둔내</b><i></i>18.3 km</div><div><b>장평</b><i></i>38 km</div><div><b>진부</b><i></i>24.9 km</div><div><b>어흘리</b><i></i>30 km</div><div><b>안목해변</b><i></i>18 km</div>
+ </div>
+ <div class="rules">
+  <div><strong>전체 24.1%</strong><p>서울부터 국수까지 53 km에 오늘 계획상 12.5 km를 더했습니다. 예상 이동은 제외하고 마지막 위치 기록만 반영합니다.</p></div>
+  <div><strong>오늘 39.1%</strong><p>국수에서 단월까지 도보 경로 32.5 km 중 약 12.72 km 지점입니다. 이 비율을 일정표의 32 km에 적용합니다.</p></div>
+  <div><strong>오늘 페이스 22분 35초/km</strong><p>오늘 첫 기록부터 마지막 기록까지 휴식 포함 4시간 23분 동안 실제로 기록된 11.65 km를 기준으로 합니다.</p></div>
+ </div>
+</section>
+<p class="note">* 12월 21일 관악 → 하남은 첫날 길찾기의 28 km, 22일 하남 → 국수는 임시로 25 km를 사용했습니다. 트래커의 31.2 km는 팔당에서 기록이 시작된 뒤의 누적 거리입니다. 응원 메시지는 예시입니다.</p>
+</main>
+</html>
