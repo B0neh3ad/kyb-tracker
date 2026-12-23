@@ -70,11 +70,8 @@ export async function testAutoShare(page, ctx, db) {
   await page.waitForTimeout(150);
   assert.equal(reports.length, 2);
   await db`update kyb.points set at=at-interval '2 min',visible=visible-interval '2 min',observed=observed-interval '2 min' where not hidden`;
-  await ctx.setGeolocation({
-    latitude: 37.4701,
-    longitude: 126.95236,
-    accuracy: 10,
-  });
+  const secondFix = { latitude: 37.4701, longitude: 126.95236, accuracy: 10 };
+  await ctx.setGeolocation(secondFix);
   const sent = page.waitForResponse(
     (r) =>
       r.url().endsWith("/api") &&
@@ -116,6 +113,9 @@ export async function testAutoShare(page, ctx, db) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await start.waitFor();
   assert.equal(await page.evaluate(() => window.calls), 0);
+  // Chromium reuses the timestamp of an emulated fix until it is set again.
+  // A new sharing version needs a fresh reading even at the same location.
+  await ctx.setGeolocation(secondFix);
   await enable();
   // A stop and later resume elsewhere never restores this browser's stale consent.
   await db`update kyb.sharing set version=version+2`;

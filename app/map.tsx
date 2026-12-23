@@ -25,26 +25,127 @@ import {
   type AutoShare,
 } from "./auto-share";
 import { stamp, trip, type Geo } from "../lib/trip";
+import { loadFont } from "./typography";
 let loading: Promise<any> | undefined;
 function sdk() {
   const key = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
   if (!key) return Promise.reject();
   return (loading ??= new Promise((resolve, reject) => {
     const el = document.createElement("script");
-    setTimeout(() => reject(), 12000);
+    const abort = () => {
+      clearTimeout(timer);
+      el.remove();
+      reject();
+    };
+    const timer = setTimeout(abort, 12000);
     el.src =
       "https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey=" +
       encodeURIComponent(key);
-    el.onerror = reject;
+    el.onerror = abort;
     el.onload = () => {
       const maps = (window as any).kakao?.maps;
-      if (!maps) return reject();
-      maps.load(() => resolve(maps));
+      if (!maps) return abort();
+      maps.load(() => {
+        clearTimeout(timer);
+        resolve(maps);
+      });
     };
     document.head.appendChild(el);
   }));
 }
+// Start downloading while the session resolves. MapView owns errors and retry.
+export function prepareMap() {
+  void sdk().catch(() => {});
+}
+
+const tileSelector = 'img[src*="/tile/"]';
+
+// Kakao owns tile selection, cancellation and caching. Only hint at the
+// order of pending images, including later batches after the first load.
+function prioritizeTiles(node: HTMLElement, map: any, events: any) {
+  if (!("fetchPriority" in HTMLImageElement.prototype)) return;
+  let frame = 0;
+  function rank() {
+    const tiles = Array.from(
+      node.querySelectorAll<HTMLImageElement>(tileSelector),
+    ).filter((tile) => !tile.complete);
+    if (!tiles.length) return;
+    // The canvas can extend above the clipped map on short screens.
+    const box = node.parentElement!.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const x = box.width * 0.05,
+      y = box.height * 0.05;
+    // Keep a small central band so partially visible columns do not
+    // compete with tiles directly under the user's focus after zooming.
+    const side = box.width * 0.3,
+      edge = box.height * 0.25;
+    for (const tile of tiles) {
+      const r = tile.getBoundingClientRect();
+      const visible =
+        r.right > box.left + x &&
+        r.left < box.right - x &&
+        r.bottom > box.top + y &&
+        r.top < box.bottom - y;
+      const center =
+        r.right > box.left + side &&
+        r.left < box.right - side &&
+        r.bottom > box.top + edge &&
+        r.top < box.bottom - edge;
+      const priority = !visible ? "low" : center ? "high" : "auto";
+      if (tile.fetchPriority !== priority) tile.fetchPriority = priority;
+    }
+  }
+  function schedule() {
+    if (!frame)
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        rank();
+      });
+  }
+  // Rank inserted/reused images before the browser dispatches their requests.
+  // Coalesce movement of existing tiles to one layout read per frame.
+  const observer = new MutationObserver(rank);
+  observer.observe(node, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["src"],
+  });
+  events.addListener(map, "bounds_changed", schedule);
+  events.addListener(map, "idle", schedule);
+  rank();
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+    events.removeListener(map, "bounds_changed", schedule);
+    events.removeListener(map, "idle", schedule);
+  };
+}
+
+// A loaded SDK can still leave an empty canvas when the tile CDN fails.
+// Observe only the initial batch, including cached images and late responses.
+function watchTiles(node: HTMLElement, failed: (value: boolean) => void) {
+  const check = () => {
+    const tiles = Array.from(
+      node.querySelectorAll<HTMLImageElement>(tileSelector),
+    );
+    if (!tiles.length || tiles.some((tile) => !tile.complete)) return;
+    const blank = !tiles.some((tile) => tile.naturalWidth);
+    failed(blank);
+    loadFont();
+    if (!blank) stop();
+  };
+  function stop() {
+    node.removeEventListener("load", check, true);
+    node.removeEventListener("error", check, true);
+  }
+  node.addEventListener("load", check, true);
+  node.addEventListener("error", check, true);
+  check();
+  return stop;
+}
+
 export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
+  const [attempt, retry] = useState(0);
   const [notes, setNotes] = useState<Data[]>([]);
   const [bubbles, setBubbles] = useState<Data[]>([]);
   const [points, set] = useState<Data[]>(),
@@ -53,6 +154,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
     let live = true,
       version = "",
       seq = 0;
+    fail(false);
     set(undefined);
     setBubbles([]);
     setNotes([]);
@@ -98,13 +200,15 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener(reportEvent, sync);
     };
-  }, [pin, withBubbles, withNotes]);
+  }, [pin, withBubbles, withNotes, attempt]);
   return {
     notes,
     bubbles,
+    pending: !points && !error,
     points: points ?? [],
     empty: points?.length === 0,
     error,
+    retry: () => retry((n) => n + 1),
   };
 }
 function DonationChat({
@@ -178,6 +282,7 @@ export function MapView({
   notes,
   past = false,
   empty = false,
+  pending = false,
   preview = false,
   fitRoute = false,
   caption = "공유 전 미리보기",
@@ -192,6 +297,7 @@ export function MapView({
   points: Data[];
   past?: boolean;
   empty?: boolean;
+  pending?: boolean;
   preview?: boolean;
   fitRoute?: boolean;
   caption?: string;
@@ -210,7 +316,7 @@ export function MapView({
   const [wide, expand] = useState(false);
   const [showChat, setShowChat] = useState(true);
   const [retry, reload] = useState(0);
-  const [failed, fail] = useState(false),
+  const [failed, fail] = useState<"sdk" | "tiles" | null>(null),
     [place, set] = useState(""),
     [sky, toggle] = useState(false);
   const { home, now } = useApp();
@@ -246,7 +352,7 @@ export function MapView({
   useEffect(() => {
     let live = true;
     set("");
-    fail(false);
+    fail(null);
     cursor.current = null;
     seek(null);
     toggle(false);
@@ -254,6 +360,10 @@ export function MapView({
     node.replaceChildren();
     view.current = null;
     setNoteMap(null);
+    // Wait for the initial center, even if the SDK is already cached.
+    if (pending) return;
+    let stopWatching: (() => void) | undefined;
+    let stopPriorities: (() => void) | undefined;
     const observer = new ResizeObserver(() => {
       const v = view.current;
       if (!v) return;
@@ -272,6 +382,10 @@ export function MapView({
           level: p ? (preview ? 4 : 5) : 9,
         });
         view.current = { map, center, m };
+        stopPriorities = prioritizeTiles(node, map, m.event);
+        stopWatching = watchTiles(node, (blank) =>
+          fail(blank ? "tiles" : null),
+        );
         if (!preview && !past) setNoteMap(view.current);
         if (fitRoute) fitAll();
         if (pickRef.current)
@@ -360,14 +474,18 @@ export function MapView({
         }
       })
       .catch(() => {
-        if (live) fail(true);
+        if (!live) return;
+        fail("sdk");
+        loadFont();
       });
     return () => {
       live = false;
+      stopPriorities?.();
+      stopWatching?.();
       observer.disconnect();
       node.replaceChildren();
     };
-  }, [p, past, fitRoute, retry]);
+  }, [p, past, fitRoute, retry, pending]);
   function move(t: number | null) {
     cursor.current = t;
     seek(t);
@@ -423,7 +541,7 @@ export function MapView({
         wide ? "map-wide" : "",
       ].join(" ")}
     >
-      <div ref={el} className="map-canvas absolute inset-0" />
+      <div ref={el} className="map-canvas absolute inset-0" hidden={!!failed} />
       {failed && (
         <div className="fallback">
           <Turtle size={55} />
@@ -431,7 +549,7 @@ export function MapView({
           <button
             className="chip pointer-events-auto"
             onClick={() => {
-              loading = undefined;
+              if (failed === "sdk") loading = undefined;
               reload((n) => n + 1);
             }}
           >
@@ -601,7 +719,7 @@ export function MapView({
 }
 export function Tracker({ auto }: { auto?: AutoShare }) {
   const { arg, donations } = useApp(),
-    { points, empty, error, bubbles, notes } = useTrack(
+    { points, pending, empty, error, retry, bubbles, notes } = useTrack(
       arg.pin,
       donations && !arg.pin,
       !arg.pin,
@@ -614,9 +732,17 @@ export function Tracker({ auto }: { auto?: AutoShare }) {
         notes={notes}
         past={!!arg.pin}
         empty={empty}
+        pending={pending}
         auto={arg.pin ? undefined : auto}
       />
-      {error && <small className="notice">위치를 불러오지 못했습니다</small>}
+      {error && (
+        <small className="notice">
+          위치를 불러오지 못했습니다{" "}
+          <button className="underline" onClick={retry}>
+            다시 시도
+          </button>
+        </small>
+      )}
     </>
   );
 }

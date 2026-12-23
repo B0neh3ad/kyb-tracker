@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useEffect, useState, useRef, type UIEvent } from "react";
 import {
   Bell,
@@ -16,15 +17,22 @@ import { App, Data, api, session, Turtle } from "./ui";
 import { usePendingDonations } from "./use-pending-donations";
 import { useKeyboard } from "./use-keyboard";
 import { trip, tabs } from "../lib/trip";
-import { TestMap } from "./test-map";
-import { LocationHistory, RouteDemo } from "./locations";
-import { WalkImport } from "./walk";
+import { loadFont, useCachedFont } from "./typography";
 import { useAutoShare } from "./auto-share";
-import { Tracker, Report } from "./map";
+import { Tracker, Report, prepareMap } from "./map";
 import { Account } from "./account";
 import { Social } from "./social";
 import { Support } from "./support";
 import { Operations } from "./operations";
+
+// Keep the public tabs synchronous. Only staff routes need these modules.
+const TestMap = dynamic(() => import("./test-map").then((m) => m.TestMap));
+const LocationHistory = dynamic(() =>
+  import("./locations").then((m) => m.LocationHistory),
+);
+const RouteDemo = dynamic(() => import("./locations").then((m) => m.RouteDemo));
+const WalkImport = dynamic(() => import("./walk").then((m) => m.WalkImport));
+
 const Won = createLucideIcon("Won", [
   ["path", { d: "M3 4l5 16 4-16 4 16 5-16", key: "w" }],
   ["path", { d: "M2 10h8.5m3 0H22M2 14h7.5m5 0H22", key: "bars" }],
@@ -114,12 +122,24 @@ export default function Page() {
       wait(false);
     }
   }
+  useEffect(() => {
+    if (page !== "트래커" || error) {
+      loadFont();
+      return;
+    }
+    // A blocked SDK or missing tile event must not withhold the font forever.
+    const timer = setTimeout(loadFont, 30000);
+    return () => clearTimeout(timer);
+  }, [page, error]);
   const once = useRef(false);
   useEffect(() => {
     if (!once.current) {
       once.current = true;
       const token = new URLSearchParams(location.hash.slice(1)).get("reset");
       if (token) history.replaceState(history.state, "", location.pathname);
+      void useCachedFont();
+      const post = new URLSearchParams(location.search).get("post");
+      if (!post && !token) prepareMap();
       refresh()
         .then((s) => {
           if (token) {
@@ -127,10 +147,7 @@ export default function Page() {
             return;
           }
           if (s.challenge) go("패스키");
-          else {
-            const id = new URLSearchParams(location.search).get("post");
-            if (id) go("글 보기", { id });
-          }
+          else if (post) go("글 보기", { id: post });
         })
         .catch((e) => err(e.message));
     }
@@ -191,13 +208,18 @@ export default function Page() {
           <div className="empty grow">
             <Turtle size={64} />
             <h3>김용범 트래커</h3>
-            {error && (
+            {error ? (
               <>
                 <small>{error}</small>
                 <button className="soft" onClick={() => location.reload()}>
                   다시 시도
                 </button>
               </>
+            ) : (
+              // A normal link still works when the page bundle fails to load.
+              <a className="startup-retry chip" href="">
+                다시 시도
+              </a>
             )}
           </div>
         ) : (

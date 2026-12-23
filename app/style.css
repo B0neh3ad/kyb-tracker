@@ -1,10 +1,14 @@
 @import "tailwindcss";
 :root {
+  --app-font: sans-serif;
   --gutter: 20px;
   --ink: #133c32;
   --green: #0f7852;
   --line: #dbe6df;
   --light: #f0f5f0;
+}
+:root.pretendard {
+  --app-font: "Pretendard Variable", sans-serif;
 }
 * {
   border-color: var(--line);
@@ -13,9 +17,7 @@ body {
   margin: 0;
   background: #e9eee9;
   color: #172f28;
-  font:
-    15px/1.5 "Pretendard Variable",
-    sans-serif;
+  font: 15px/1.5 var(--app-font);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -288,6 +290,18 @@ p {
   border-bottom: 1px solid var(--line);
   font-weight: 650;
   gap: 11px;
+}
+.startup-retry {
+  position: absolute;
+  top: calc(50% + 64px);
+  /* Only a delay, with no motion. Keep the delay in reduced-motion mode. */
+  animation: startup-wait 15s !important;
+}
+@keyframes startup-wait {
+  from,
+  to {
+    visibility: hidden;
+  }
 }
 .empty,
 .fallback {
@@ -1114,6 +1128,11 @@ main:has(.inline-composer) .notice {
 .notice {
   pointer-events: none;
 }
+.notice button {
+  display: inline-flex;
+  color: inherit;
+  pointer-events: auto;
+}
 .behind {
   position: absolute;
   inset: 0;
@@ -1630,9 +1649,7 @@ button.record-info:disabled {
   padding-inline: 4px;
   min-width: 18px;
   border-radius: 12px;
-  font:
-    700 11px/18px "Pretendard Variable",
-    sans-serif;
+  font: 700 11px/18px var(--app-font);
   box-shadow: 0 0 0 2px white;
 }
 .pending-banner {
@@ -1760,9 +1777,7 @@ button.record-info:disabled {
   height: 32px;
   padding: 0 8px;
   gap: 5px;
-  font:
-    700 12px/1.4 "Pretendard Variable",
-    sans-serif;
+  font: 700 12px/1.4 var(--app-font);
   border-radius: 15px;
   filter: drop-shadow(0 2px 3px #102a2340) drop-shadow(0 4px 10px #102a2326);
 }

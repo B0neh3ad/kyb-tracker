@@ -39,7 +39,10 @@ export const App = createContext<Store>(null!);
 export const useApp = () => useContext(App);
 let csrf = "";
 export async function session() {
-  const res = await fetch("/api", { cache: "no-store" });
+  const res = await fetch("/api", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(20000),
+  });
   const state = await res.json();
   if (!res.ok) throw Error(state.error);
   csrf = state.csrf;
