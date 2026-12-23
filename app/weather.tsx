@@ -102,7 +102,7 @@ export function WeatherButton({
         onClick={() => dialog.current?.showModal()}
       >
         <span className="row">
-          <Sky sky={sky} size={18} />
+          <Sky sky={sky} size={17} />
           {temperature}°C
         </span>
       </button>

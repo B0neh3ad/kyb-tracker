@@ -840,8 +840,9 @@ export function MapView({
       </b>
       <small>
         {past && "댓글 당시 "}
-        {stamp(p.at)} · {journey ? "기록" : "약"} {(p.meters / 1000).toFixed(1)}{" "}
-        km
+        {stamp(p.at)} ·{" "}
+        {journey ? <span className="record-label">기록 </span> : "약 "}
+        {(p.meters / 1000).toFixed(1)} km
       </small>
     </button>
   );

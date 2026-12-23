@@ -1542,21 +1542,42 @@ button.record-info:disabled {
   box-shadow: none;
   gap: 2px;
 }
-.journey-card:has(.weather-button) .journey-summary b {
-  padding-right: 65px;
+.journey-card:has(.weather-button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0;
+}
+.journey-card:has(.weather-button) .journey-summary {
+  container-type: inline-size;
+}
+.journey-card:has(.weather-button) .journey-summary small {
+  letter-spacing: -0.02em;
+}
+@container (width < 136px) {
+  .journey-summary .record-label {
+    display: none;
+  }
+}
+@container (width < 120px) {
+  .journey-card:has(.weather-button) .journey-summary small {
+    letter-spacing: -0.035em;
+    word-spacing: -1px;
+  }
 }
 .weather-button {
-  position: absolute;
-  right: 6px;
-  top: 0;
+  align-self: center;
   height: 44px;
-  padding: 0 3px 10px;
-  font-weight: 750;
+  font-size: 14px;
+  font-weight: 780;
+  letter-spacing: -0.025em;
 }
 .weather-button span {
+  justify-content: center;
+  min-width: 58px;
+  height: 28px;
   border-radius: 9px;
   gap: 4px;
-  padding: 3px 6px;
+  padding: 0 6px;
   background: #eaf4ff;
   color: #175486;
   line-height: 1.25;
@@ -1624,6 +1645,7 @@ button.record-info:disabled {
   font-size: 16px;
 }
 .journey-open {
+  grid-column: 1 / -1;
   display: block;
   width: 100%;
   border-top: 1px solid var(--line);
@@ -1797,9 +1819,21 @@ button.record-info:disabled {
   flex-direction: column;
   font-size: 11px;
 }
-@media (max-width: 360px) {
+@media (max-width: 357px) {
   .journey-card {
     padding-inline: 8px;
+  }
+  .weather-button {
+    font-size: 12px;
+  }
+  .weather-button span {
+    gap: 2px;
+    padding-inline: 3px;
+    min-width: 52px;
+  }
+  .weather-button svg {
+    width: 15px;
+    height: 15px;
   }
 }
 @media (max-height: 490px) {
