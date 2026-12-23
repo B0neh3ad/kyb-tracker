@@ -2259,3 +2259,53 @@ button.record-info:disabled {
   border-radius: 12px;
   font-size: 11px;
 }
+.report-dot {
+  position: relative;
+  cursor: pointer;
+}
+.report-dot::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.report-dot.selected {
+  transform: scale(1.4);
+  background: var(--green);
+  box-shadow: 0 0 0 4px #10785538;
+}
+.report-time {
+  left: var(--shift, 0px);
+  position: relative;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  color: var(--ink);
+  background: white;
+  font:
+    700 14px/1.2 Pretendard,
+    sans-serif;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px #102d2540;
+  pointer-events: none;
+}
+.report-time small {
+  font-size: 12px;
+  color: #55766a;
+}
+.report-time::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: calc(50% - 5px - var(--shift, 0px));
+  width: 10px;
+  height: 10px;
+  background: white;
+  transform: rotate(45deg);
+}
+.map-canvas div:has(> .report-time),
+.map-canvas div:has(> .marker:not(.past)) {
+  pointer-events: none;
+}

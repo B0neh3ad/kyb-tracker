@@ -657,10 +657,86 @@ export function MapView({
       if (point.report || (forecast && point === p))
         dots.set(point.lat + "," + point.lng, point);
     }
+    const bubble = document.createElement("div");
+    bubble.className = "report-time";
+    const tooltip = new m.CustomOverlay({
+      content: bubble,
+      zIndex: 5,
+      yAnchor: 1,
+      position: center,
+    });
+    let selected: HTMLElement | null = null;
+    let pinned = false;
+    function dismiss() {
+      selected?.classList.remove("selected");
+      selected = null;
+      pinned = false;
+      tooltip.setMap(null);
+    }
+    function outside(event: PointerEvent) {
+      if (selected && !selected.contains(event.target as Node)) dismiss();
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") dismiss();
+    }
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape);
     for (const point of dots.values()) {
       const dot = document.createElement("span");
       dot.className = "report-dot";
-      dot.title = stamp(point.at);
+      const [date, time] = stamp(point.at).split(/\s+/);
+      dot.setAttribute("aria-label", date + " " + time);
+      dot.setAttribute("role", "button");
+      dot.tabIndex = 0;
+      const show = () => {
+        if (pinned) return;
+        selected?.classList.remove("selected");
+        selected = dot;
+        dot.classList.add("selected");
+        const day = document.createElement("small");
+        day.textContent = date;
+        bubble.replaceChildren(day, time);
+        tooltip.setPosition(pos(point));
+        tooltip.setMap(map);
+        const bounds = dot.closest(".map-canvas")?.getBoundingClientRect();
+        if (bounds) {
+          const rect = dot.getBoundingClientRect();
+          const x = rect.left + rect.width / 2;
+          const margin = bubble.offsetWidth / 2 + 6;
+          const shift = Math.max(
+            bounds.left + margin - x,
+            Math.min(0, bounds.right - margin - x),
+          );
+          bubble.style.setProperty("--shift", shift + "px");
+        }
+      };
+      dot.onpointerenter = (e) => {
+        if (e.pointerType === "mouse") show();
+      };
+      dot.onpointerleave = () => {
+        if (selected === dot && !pinned) dismiss();
+      };
+      dot.onfocus = () => {
+        if (dot.matches(":focus-visible")) {
+          dismiss();
+          show();
+        }
+      };
+      dot.onblur = () => {
+        if (selected === dot) dismiss();
+      };
+      dot.onclick = () => {
+        if (pinned && selected === dot) return dismiss();
+        dismiss();
+        show();
+        pinned = true;
+      };
+      dot.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          dot.click();
+        }
+      };
       add(
         new m.CustomOverlay({
           map,
@@ -696,6 +772,9 @@ export function MapView({
 
     return () => {
       live = false;
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+      dismiss();
       for (const layer of layers) layer.setMap(null);
       v.projection?.setMap(null);
       if (!animate) v.forecastPin?.setMap(null);
