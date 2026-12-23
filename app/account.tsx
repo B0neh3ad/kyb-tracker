@@ -368,6 +368,7 @@ function Edit() {
 function SettingsPage() {
   const { admin, run, toast, me, go } = useApp();
   const [reduced, set] = useState(localStorage.reduce === "1");
+  const [forecast, setForecast] = useState(localStorage.kybForecast === "1");
   const [walking, setWalking] = useState(localStorage.kybWalk === "1");
   return (
     <>
@@ -390,10 +391,26 @@ function SettingsPage() {
             localStorage.kybWalk = v ? "1" : "0";
           }}
         />
-        {walking && (
+        <Switch
+          label="예상 진행 경로 표시"
+          value={forecast}
+          set={(v) => {
+            setForecast(v);
+            localStorage.kybForecast = v ? "1" : "0";
+          }}
+        />
+        {forecast && (
           <small>
-            지도에서 캐릭터가 제자리걸음을 해요. 앱이나 기기에서 움직임 줄이기를
-            켜면 멈춰요.
+            최근 기록과 계획 경로로 최대 15분간 예상 이동을 주황색 점선으로
+            표시해요. 경로를 벗어나면 다음 거점 방향으로 최대 500m까지 추정해요.
+            실제 위치와 다를 수 있어요. 캐릭터 걷기도 켜면 거북이가 점선을
+            따라가요.
+          </small>
+        )}
+        {(walking || forecast) && (
+          <small>
+            밤 11시부터 오전 10시까지(한국 시간) 또는 움직임 줄이기를 켜면
+            걷기와 예상 경로 표시가 멈춰요.
           </small>
         )}
         {me?.role === "admin" && (

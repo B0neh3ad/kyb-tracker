@@ -1285,6 +1285,45 @@ input.timeline-range[type="range"] {
   border: none;
   cursor: pointer;
 }
+.forecast-pin,
+.marker.projected {
+  position: relative;
+}
+.forecast-pin {
+  pointer-events: none;
+}
+.forecast-pin i {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 3px solid white;
+  background: #e87925;
+  border-radius: 50%;
+}
+.forecast-pin span {
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(100% + 6px);
+}
+.marker.projected span {
+  bottom: 100%;
+}
+.forecast-pin span,
+.marker.projected span {
+  position: absolute;
+  white-space: nowrap;
+  background: #923f10;
+  color: white;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 0 1px 4px #0002;
+}
+.marker.west svg {
+  transform: scaleX(-1);
+}
+.marker.projected i,
 .marker.estimated i {
   background: #e87925;
   box-shadow: 0 0 0 12px #e8792538;

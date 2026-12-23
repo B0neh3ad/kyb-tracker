@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Crown,
   Layers,
@@ -26,6 +26,8 @@ import {
 } from "./auto-share";
 import { stamp, trip, type Geo } from "../lib/trip";
 import { loadFont } from "./typography";
+import { forecastAge, recentWalk, walkingHours } from "../lib/walk-estimate";
+type Routes = typeof import("../lib/walk-routes");
 let loading: Promise<any> | undefined;
 function sdk() {
   const key = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
@@ -277,9 +279,8 @@ function DonorRank({ rank }: { rank: number | null }) {
     </span>
   );
 }
-function turtleMarker(live: boolean) {
-  if (!live || localStorage.kybWalk !== "1" || localStorage.reduce === "1")
-    return '<img src="/turtle.svg" width="58" alt="김용범"/>';
+function turtleMarker(enabled: boolean) {
+  if (!enabled) return '<img src="/turtle.svg" width="58" alt="김용범"/>';
   return `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="김용범"
       stroke="#133d34" stroke-linejoin="round" stroke-linecap="round">
     <use class="rear-leg" href="/turtle.svg#rear-leg"/>
@@ -299,6 +300,7 @@ export function MapView({
   points,
   bubbles,
   notes,
+  liveTracker = false,
   past = false,
   empty = false,
   pending = false,
@@ -314,6 +316,7 @@ export function MapView({
   bubbles?: Data[];
   notes?: Data[];
   points: Data[];
+  liveTracker?: boolean;
   past?: boolean;
   empty?: boolean;
   pending?: boolean;
@@ -322,7 +325,7 @@ export function MapView({
   caption?: string;
   pick?: (p: Geo) => void;
 }) {
-  const [noteMap, setNoteMap] = useState<Data | null>(null);
+  const [activeMap, setActiveMap] = useState<Data | null>(null);
   const el = useRef<HTMLDivElement>(null),
     view = useRef<any>(null);
   const pickRef = useRef(pick);
@@ -341,6 +344,70 @@ export function MapView({
   const { home, now } = useApp();
   const p = points.at(-1),
     { ended, open } = trip(now);
+  const [{ animate, forecast }] = useState(() => {
+    const live =
+      liveTracker &&
+      typeof window !== "undefined" &&
+      localStorage.reduce !== "1";
+    return {
+      animate: live && localStorage.kybWalk === "1",
+      forecast: live && localStorage.kybForecast === "1",
+    };
+  });
+  const enabled = animate || forecast;
+  const [reduced, setReduced] = useState(
+    () => enabled && matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    if (!enabled) return;
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => setReduced(media.matches);
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, [enabled]);
+  const walk = useMemo(
+    () => (forecast ? recentWalk(points as PathPoint[]) : null),
+    [forecast, points],
+  );
+  const active = enabled && !reduced && !browsing && walkingHours(now);
+  const [routes, setRoutes] = useState<Routes | null>(null);
+  const eligible = active && forecastAge(walk, now) !== null;
+  useEffect(() => {
+    if (!eligible || routes || !activeMap) return;
+    const { m, map } = activeMap;
+    let live = true;
+    function load() {
+      cleanup();
+      import("../lib/walk-routes")
+        .then((mod) => {
+          if (live) setRoutes(mod);
+        })
+        .catch(() => {
+          // Keep the recorded position on chunk failure. Retry on the next report.
+        });
+    }
+    function cleanup() {
+      clearTimeout(timer);
+      m.event.removeListener(map, "tilesloaded", load);
+    }
+    // Cached tiles may already have fired tilesloaded before the effect runs.
+    const timer = setTimeout(load, 3000);
+    m.event.addListener(map, "tilesloaded", load);
+    return () => {
+      live = false;
+      cleanup();
+    };
+  }, [eligible, routes, activeMap, walk]);
+  const plan = useMemo(
+    () =>
+      eligible && routes ? routes.planWalk(points as PathPoint[], walk) : null,
+    [eligible, routes, points, walk],
+  );
+  const estimate = useMemo(
+    () => (plan && routes ? routes.project(plan, now) : null),
+    [routes, plan, now],
+  );
+
   useEffect(() => {
     if (!wide) return;
     const escape = (event: KeyboardEvent) => {
@@ -354,6 +421,9 @@ export function MapView({
     if (!v || points.length < 2) return;
     const bounds = new v.m.LatLngBounds();
     points.forEach((p) => bounds.extend(new v.m.LatLng(p.lat, p.lng)));
+    if (v.projection) {
+      for (const vertex of v.projection.getPath()) bounds.extend(vertex);
+    }
     const panel = el.current?.parentElement;
     const chat = panel?.querySelector(".recent-donor");
     const bottom =
@@ -378,7 +448,7 @@ export function MapView({
     const node = el.current!;
     node.replaceChildren();
     view.current = null;
-    setNoteMap(null);
+    setActiveMap(null);
     // Wait for the initial center, even if the SDK is already cached.
     if (pending) return;
     let stopWatching: (() => void) | undefined;
@@ -396,6 +466,7 @@ export function MapView({
         if (!live) return;
         const pos = (v: any) => new m.LatLng(v.lat, v.lng);
         const center = p ? pos(p) : new m.LatLng(37.46, 126.952);
+        // Choose the initial viewport once. Subsequent ticks must not undo a pan.
         const map = new m.Map(node, {
           center,
           level: p ? (preview ? 4 : 5) : 9,
@@ -405,7 +476,7 @@ export function MapView({
         stopWatching = watchTiles(node, (blank) =>
           fail(blank ? "tiles" : null),
         );
-        if (!preview && !past) setNoteMap(view.current);
+        if (!preview && !past) setActiveMap(view.current);
         if (fitRoute) fitAll();
         if (pickRef.current)
           m.event.addListener(map, "click", (e: any) =>
@@ -453,7 +524,8 @@ export function MapView({
         draw(line);
         const dots = new Map<string, Data>();
         for (const point of points) {
-          if (point.report) dots.set(point.lat + "," + point.lng, point);
+          if (point.report || (forecast && point === p))
+            dots.set(point.lat + "," + point.lng, point);
         }
         for (const point of dots.values()) {
           const dot = document.createElement("span");
@@ -471,7 +543,7 @@ export function MapView({
           marker.className = past ? "marker past" : "marker";
           marker.innerHTML = past
             ? "<strong>댓글 당시</strong><i></i>"
-            : turtleMarker(!preview && open) + "<i></i>";
+            : turtleMarker(animate && open) + "<i></i>";
           view.current.marker = marker;
           view.current.overlay = new m.CustomOverlay({
             map,
@@ -504,7 +576,75 @@ export function MapView({
       observer.disconnect();
       node.replaceChildren();
     };
-  }, [p, past, fitRoute, retry, pending, preview, open]);
+  }, [p, past, fitRoute, retry, pending, preview, open, animate, forecast]);
+
+  // Only move the display overlay. Never feed a prediction back into the
+  // route, notes, geocoder, distance counter or time slider.
+  useEffect(() => {
+    const v = activeMap;
+    if (!v?.overlay || v !== view.current || !forecast) return;
+    if (v.projection && (!estimate || v.plan !== plan)) {
+      v.projection.setMap(null);
+      v.projection = null;
+      v.badge.remove();
+      v.marker.classList.remove("projected", "west");
+      if (!animate) v.forecastPin.setMap(null);
+      else if (!browsing) v.overlay.setPosition(v.center);
+      v.forecastPin = null;
+      v.plan = null;
+      v.vertices = null;
+    }
+    if (!estimate || !plan) return;
+    const position = new v.m.LatLng(estimate.lat, estimate.lng);
+    if (!v.projection) {
+      v.plan = plan;
+      v.vertices = plan.line.map((q) => new v.m.LatLng(q.lat, q.lng));
+    }
+    const path = [v.center, ...v.vertices.slice(1, estimate.index), position];
+    if (!v.projection) {
+      // Dot-dash distinguishes the forecast from short dashes across GPS gaps.
+      v.projection = new v.m.Polyline({
+        map: v.map,
+        path,
+        strokeWeight: 5,
+        strokeColor: "#ed680d",
+        strokeOpacity: estimate.kind === "waypoint" ? 0.55 : 0.82,
+        strokeStyle: "dashdot",
+      });
+      const pin = animate ? v.marker : document.createElement("div");
+      if (animate) {
+        v.forecastPin = v.overlay;
+      } else {
+        pin.className = "forecast-pin";
+        pin.append(document.createElement("i"));
+        v.forecastPin = new v.m.CustomOverlay({
+          map: v.map,
+          position,
+          content: pin,
+          yAnchor: 0.5,
+          zIndex: 3,
+        });
+      }
+      pin.classList.add("projected");
+      v.badge = document.createElement("span");
+      pin.append(v.badge);
+    } else {
+      v.projection.setPath(path);
+    }
+    if (animate) v.marker.classList.toggle("west", estimate.west);
+    const label =
+      estimate.kind === "waypoint"
+        ? "거점 방향 예상"
+        : estimate.kind === "alternative"
+          ? "대체 경로 예상"
+          : "예상";
+    const text =
+      label +
+      " · " +
+      (estimate.stopped ? "예측 한도" : estimate.speed.toFixed(1) + " km/h");
+    if (v.badge.textContent !== text) v.badge.textContent = text;
+    v.forecastPin.setPosition(position);
+  }, [activeMap, animate, forecast, browsing, plan, estimate]);
   function move(t: number | null) {
     cursor.current = t;
     seek(t);
@@ -558,7 +698,7 @@ export function MapView({
         "map",
         preview ? "preview" : "public-map",
         wide ? "map-wide" : "",
-        !preview && !past && !browsing && open ? "walking" : "",
+        active && animate && !estimate?.stopped ? "walking" : "",
       ].join(" ")}
     >
       <div ref={el} className="map-canvas absolute inset-0" hidden={!!failed} />
@@ -600,7 +740,7 @@ export function MapView({
       )}
       {notes && !past && !preview && !browsing && (
         <PointNotes
-          view={noteMap}
+          view={activeMap}
           points={points}
           notes={notes}
           canWrite={!!auto || !!test}
@@ -658,7 +798,9 @@ export function MapView({
                 const v = view.current;
                 if (!v) return;
                 v.map.setLevel(preview ? 4 : 5);
-                v.map.setCenter(v.center);
+                v.map.setCenter(
+                  v.projection ? v.forecastPin.getPosition() : v.center,
+                );
               }}
             >
               <LocateFixed size={20} />
@@ -750,6 +892,7 @@ export function Tracker({ auto }: { auto?: AutoShare }) {
         points={points}
         bubbles={bubbles}
         notes={notes}
+        liveTracker={!arg.pin}
         past={!!arg.pin}
         empty={empty}
         pending={pending}

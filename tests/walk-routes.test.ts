@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { pathFrom } from "../lib/path";
+import { distance } from "../lib/trip";
+import { planWalk, project } from "../lib/walk-routes";
+
+const noon = Date.parse("2026-12-23T12:00:00+09:00");
+// Synthetic eastbound reports at 4 km/h near a bend on the packed route.
+function pair(lng = 127.4226, lat = 37.5119, at = noon, dir = 1) {
+  return pathFrom(
+    [-1, 0].map((i) => ({
+      id: String(i),
+      at: new Date(at + i * 90000).toISOString(),
+      segment: 0,
+      lng: lng + dir * i * 0.001134,
+      lat,
+    })),
+  );
+}
+test("turn along the road without teleporting from the reported position", () => {
+  const points = pair(),
+    before = structuredClone(points);
+  const plan = planWalk(points)!;
+  assert.equal(plan.kind, "route");
+  const start = points[1];
+  assert.equal(project(plan, noon), null);
+  assert.equal(distance(start, project(plan, noon + 1000)!), 1);
+  const later = project(plan, noon + 111000)!;
+  assert.equal(later.speed, 4);
+  assert.ok(later.index > 1 && later.lat < start.lat - 0.0008);
+  assert.deepEqual(project(plan, noon + 111000), later);
+  assert.deepEqual(points, before);
+  assert.equal(project(plan, noon + 900000), null);
+  assert.equal(project(plan, noon - 1), null);
+});
+test("use a matching offline alternative before heading toward an anchor", () => {
+  const plan = planWalk(pair(127.28652, 37.53211))!;
+  assert.equal(plan.kind, "alternative");
+  assert.ok(project(plan, noon + 120000)!.index > 1);
+});
+test("off route, choose an upcoming anchor and stop at 500 metres", () => {
+  const points = pair(127.4226, 37.516);
+  const plan = planWalk(points)!;
+  assert.equal(plan.kind, "waypoint");
+  assert.ok(plan.line[1].lng > points[1].lng);
+  const early = project(plan, noon + 90000)!;
+  assert.equal(distance(early, points[1]), 100);
+  assert.equal(early.stopped, false);
+  const capped = project(plan, noon + 600000)!;
+  assert.equal(distance(capped, points[1]), 500);
+  assert.equal(capped.stopped, true);
+  assert.deepEqual(capped, project(plan, noon + 899999));
+  assert.equal(planWalk(pair(127.4226, 37.516, noon, -1)), null);
+  assert.equal(planWalk(pair(127.42, 37.7)), null);
+  assert.equal(planWalk(pair())!.kind, "route");
+});
+test("stop at the destination and never predict after bedtime", () => {
+  const plan = planWalk(pair(128.94543, 37.7732))!;
+  const last = project(plan, noon + 120000)!;
+  assert.equal(last.stopped, true);
+  assert.equal(distance(last, { lat: 37.77359, lng: 128.94543 }), 0);
+  assert.equal(planWalk(pair(128.94543, 37.77359)), null);
+  const night = Date.parse("2026-12-23T23:00:00+09:00");
+  const late = planWalk(pair(undefined, undefined, night - 60000))!;
+  assert.ok(project(late, night - 1));
+  assert.equal(project(late, night), null);
+});
+
+test("remember departure across the 100–250 m band until the route is rejoined", () => {
+  const near = pair(127.4226, 37.515);
+  const returning = structuredClone(near);
+  returning[0].lat = 37.516;
+  // Same latest point, but only the second history had left the corridor.
+  assert.equal(planWalk(near)?.kind, "route");
+  assert.equal(planWalk(returning)?.kind, "waypoint");
+  returning.push({
+    ...returning[1],
+    id: "1",
+    lat: 37.5135,
+    at: new Date(noon + 120000).toISOString(),
+  });
+  assert.equal(planWalk(returning)?.kind, "route");
+});
