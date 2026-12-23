@@ -1535,6 +1535,8 @@ button.record-info:disabled {
 }
 .journey-card .journey-summary {
   position: static;
+  display: flex;
+  justify-content: center;
   width: 100%;
   max-width: none;
   margin: 0;
@@ -1644,10 +1646,24 @@ button.record-info:disabled {
 .weather-hours b {
   font-size: 16px;
 }
-.journey-open {
-  left: 14px;
-  top: 70px;
+.journey-card-progress {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--green);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  padding-bottom: 6px;
+}
+.journey-card-progress > .journey-bar {
+  flex: 1;
+  overflow: hidden;
+}
+.journey-card-progress .journey-bar,
+.journey-card-progress .journey-bar span {
+  height: 3px;
 }
 .journey-dialog strong {
   color: var(--green);
@@ -1861,8 +1877,8 @@ button.record-info:disabled {
   width: 19px;
   border-top: 3px dashed #c2621c;
 }
-.journey-open ~ .bridge-note {
-  left: 66px;
+.journey-card:has(.journey-card-progress) ~ .bridge-note {
+  top: 84px;
 }
 .map-wide .bridge-note {
   margin-top: env(safe-area-inset-top);

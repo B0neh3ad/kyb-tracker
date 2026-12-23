@@ -900,8 +900,23 @@ export function MapView({
         : times.find((x) => x > time!);
     if (t !== undefined) move(t);
   }
-  const locationButton = p && !preview && !browsing && (
+  const location = p && !preview && !browsing && (
+    <>
+      <b>
+        <span className={past ? "past-dot" : ""} />
+        {place || (past ? "당시 위치" : ended ? "마지막 위치" : "최근 위치")}
+      </b>
+      <small>
+        {past && "댓글 당시 "}
+        {stamp(p.at)} ·{" "}
+        {journey ? <span className="record-label">기록 </span> : "약 "}
+        {(p.meters / 1000).toFixed(1)} km
+      </small>
+    </>
+  );
+  const locationButton = location && (
     <button
+      type="button"
       className={
         past ? "journey-location" : "route journey-location journey-summary"
       }
@@ -913,16 +928,7 @@ export function MapView({
         v.map.setCenter(v.center);
       }}
     >
-      <b>
-        <span className={past ? "past-dot" : ""} />
-        {place || (past ? "당시 위치" : ended ? "마지막 위치" : "최근 위치")}
-      </b>
-      <small>
-        {past && "댓글 당시 "}
-        {stamp(p.at)} ·{" "}
-        {journey ? <span className="record-label">기록 </span> : "약 "}
-        {(p.meters / 1000).toFixed(1)} km
-      </small>
+      {location}
     </button>
   );
   return (
@@ -983,14 +989,24 @@ export function MapView({
       {test?.controls}
       {auto && <ShareControl auto={auto} />}
       {!past &&
-        locationButton &&
+        location &&
         (journey ? (
-          <JourneyCard journey={journey} now={now} showSpeed={showSpeed}>
-            {locationButton}
-            {liveTracker && p.id && (
-              <WeatherButton key={p.id} point={p.id} place={place} now={now} />
-            )}
-          </JourneyCard>
+          <JourneyCard
+            journey={journey}
+            now={now}
+            showSpeed={showSpeed}
+            location={location}
+            weather={
+              liveTracker && p.id ? (
+                <WeatherButton
+                  key={p.id}
+                  point={p.id}
+                  place={place}
+                  now={now}
+                />
+              ) : undefined
+            }
+          />
         ) : (
           locationButton
         ))}

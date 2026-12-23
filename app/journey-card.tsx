@@ -66,12 +66,14 @@ export function JourneyCard({
   journey,
   now,
   showSpeed,
-  children,
+  location,
+  weather,
 }: {
   journey: Journey;
   now: number;
   showSpeed: boolean;
-  children: ReactNode;
+  location: ReactNode;
+  weather?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [showDaily] = useState(() => localStorage.kybDaily !== "0");
@@ -87,16 +89,27 @@ export function JourneyCard({
   const speedLabel = speed === null ? "—" : speed.toFixed(1) + "km/h";
   return (
     <>
-      <div className="route journey-card">{children}</div>
-      <button
-        type="button"
-        className="round journey-open"
-        aria-label="여정 상세 보기"
-        aria-haspopup="dialog"
-        onClick={() => dialog.current?.showModal()}
-      >
-        <Flag size={18} />
-      </button>
+      <div className="route journey-card">
+        <button
+          type="button"
+          className="journey-location journey-summary"
+          aria-haspopup="dialog"
+          aria-describedby={km !== null ? "map-journey-progress" : undefined}
+          onClick={() => dialog.current?.showModal()}
+        >
+          {location}
+        </button>
+        {weather}
+        {km !== null && (
+          <div className="journey-card-progress" id="map-journey-progress">
+            <JourneyBar value={overall} />
+            <span>
+              <span className="sr-only">전체 여정 진행률 </span>
+              {overall}
+            </span>
+          </div>
+        )}
+      </div>
       <dialog
         ref={dialog}
         className="journey-dialog"

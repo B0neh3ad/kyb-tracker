@@ -55,7 +55,7 @@ export async function testAutoShare(page, ctx, db) {
   });
   await start.click();
   await auto.waitFor();
-  await button("위치 확대").waitFor();
+  await page.locator(".journey-summary").waitFor();
   assert.equal(reports.length, 1);
   assert.equal(reports[0].consent, "automatic-immediate");
   assert.notEqual(reports[0].lat, 37.468712);
