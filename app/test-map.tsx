@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { LocateFixed, Pause, Route, Undo2 } from "lucide-react";
 import { pathFrom, type Sample } from "../lib/path";
+import { roadBetween } from "../lib/walk-routes";
 import { snap, type Geo } from "../lib/trip";
 import { currentPoint } from "./auto-share";
 import { MapView } from "./map";
@@ -32,7 +33,11 @@ export function TestMap() {
   const [locating, busy] = useState(false);
   const [unsaved, warn] = useState(false);
   const { samples, notes } = trial;
-  const points = useMemo(() => pathFrom(samples), [samples]);
+  const points = useMemo(
+    () =>
+      pathFrom(samples, (a, b) => (b.report ? roadBetween(a, b) : undefined)),
+    [samples],
+  );
   const last = samples.at(-1);
   useEffect(() => {
     try {
@@ -131,7 +136,14 @@ export function TestMap() {
             disabled={!routes.length}
             onChange={(e) => {
               const route = routes.find((r) => r.id === e.target.value);
-              if (route) replace({ samples: route.samples, notes: [] });
+              if (route)
+                replace({
+                  samples:
+                    route.kind === "직접 입력"
+                      ? route.samples.map((p) => ({ ...p, report: true }))
+                      : route.samples,
+                  notes: [],
+                });
             }}
           >
             <option value="">

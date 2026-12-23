@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Trash2, MapPin, Plus } from "lucide-react";
 import { api, Choice, Data, Top, useApp } from "./ui";
 import { distance, snap, stamp } from "../lib/trip";
+import { roadBetween } from "../lib/walk-routes";
 import { pathFrom, Sample } from "../lib/path";
 import { MapView } from "./map";
 import { WalkImport } from "./walk";
@@ -200,7 +201,10 @@ export function RouteDemo() {
       () => manual?.samples.at(-1)?.lng.toFixed(5) || "126.9520",
     );
   const samples = manual?.samples || [];
-  const points = useMemo(() => pathFrom(manual?.samples || []), [manual]);
+  const points = useMemo(
+    () => pathFrom(manual?.samples || [], roadBetween),
+    [manual],
+  );
   function selectManual(item?: RouteTest) {
     setManual(item);
     setLat(item?.samples.at(-1)?.lat.toFixed(5) || "37.4600");
@@ -365,7 +369,7 @@ export function RouteDemo() {
                 <RecordRow
                   key={p.id}
                   item={p}
-                  description={i === 0 ? "시작" : "연결"}
+                  description={i === 0 ? "시작" : p.via ? "도보 경로" : "연결"}
                   remove={() => update(samples.filter((s) => s.id !== p.id))}
                 />
               ))}

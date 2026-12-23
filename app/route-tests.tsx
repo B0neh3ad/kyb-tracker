@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef } from "react";
 import { Pencil, Trash2, ChevronRight } from "lucide-react";
+import { roadBetween } from "../lib/walk-routes";
 import { pathFrom, type Sample } from "../lib/path";
 import { stamp } from "../lib/trip";
 import { useApp } from "./ui";
@@ -191,7 +192,13 @@ export function TestList({
               <small className="whitespace-normal">
                 {r.kind === "직접 입력" ? "직접 입력" : "GPX"}　
                 {r.samples.length}개 지점　
-                {(pathFrom(r.samples).at(-1)!.meters / 1000).toFixed(2)} km
+                {(
+                  pathFrom(
+                    r.samples,
+                    r.kind === "직접 입력" ? roadBetween : undefined,
+                  ).at(-1)!.meters / 1000
+                ).toFixed(2)}{" "}
+                km
               </small>
             </span>
             <ChevronRight size={16} />
