@@ -1,5 +1,11 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronRight, CircleHelp, Flag, X } from "lucide-react";
+import {
+  ChevronRight,
+  CircleHelp,
+  Flag,
+  X,
+  createLucideIcon,
+} from "lucide-react";
 import { departure } from "../lib/itinerary";
 import type { Journey } from "../lib/journey";
 import { ItineraryButton } from "./itinerary-button";
@@ -10,10 +16,28 @@ function percent(km: number | null, goal: number) {
   return km === null ? "—" : ((100 * km) / goal).toFixed(1) + "%";
 }
 
-function JourneyBar({ value }: { value: string }) {
-  return (
+const SnuGate = createLucideIcon("SnuGate", [
+  ["path", { d: "M2 21 11 11l9 10V3h-4.5M20 7h2.5M20 10.5h2.5", key: "gate" }],
+]);
+
+function JourneyBar({
+  value,
+  endpoints = false,
+}: {
+  value: string;
+  endpoints?: boolean;
+}) {
+  const track = (
     <span className="journey-bar" aria-hidden="true">
       <span style={{ width: value }} />
+    </span>
+  );
+  if (!endpoints) return track;
+  return (
+    <span className="journey-route-bar" aria-hidden="true">
+      <SnuGate size={15} />
+      {track}
+      <Flag size={15} />
     </span>
   );
 }
@@ -102,9 +126,11 @@ export function JourneyCard({
         {weather}
         {km !== null && (
           <div className="journey-card-progress" id="map-journey-progress">
-            <JourneyBar value={overall} />
+            <JourneyBar value={overall} endpoints />
             <span>
-              <span className="sr-only">전체 여정 진행률 </span>
+              <span className="sr-only">
+                {departure}에서 강릉 안목해변까지 전체 진행률{" "}
+              </span>
               {overall}
             </span>
           </div>
@@ -140,7 +166,7 @@ export function JourneyCard({
                   {km.toFixed(1)} / {total.toFixed(1)} km
                 </b>
               </div>
-              <JourneyBar value={overall} />
+              <JourneyBar value={overall} endpoints />
               <small className="row justify-between mt-2 mb-4">
                 <span>{departure}</span>
                 <span>안목해변까지 {(total - km).toFixed(1)} km</span>

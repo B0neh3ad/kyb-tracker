@@ -1668,10 +1668,21 @@ button.record-info:disabled {
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
 }
-.journey-card-progress > .journey-bar {
+.journey-card-progress > .journey-route-bar {
   flex: 1;
+}
+.journey-route-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--green);
+}
+.journey-route-bar > .journey-bar {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
 }
 .journey-card-progress .journey-bar,
