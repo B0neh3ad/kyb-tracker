@@ -162,6 +162,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
   const [attempt, retry] = useState(0);
   const [journey, setJourney] = useState<Journey | null>(null);
   const [notes, setNotes] = useState<Data[]>([]);
+  const [waypoints, setWaypoints] = useState<string[]>([]);
   const [bubbles, setBubbles] = useState<Data[]>([]);
   const [points, set] = useState<Data[]>(),
     [error, fail] = useState(false);
@@ -173,6 +174,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
     set(undefined);
     setBubbles([]);
     setNotes([]);
+    setWaypoints([]);
     const sync = async () => {
       const i = ++seq;
       if (document.hidden) {
@@ -191,7 +193,15 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
         if (!live || seq !== i) return;
         fail(false);
         if (withBubbles) setBubbles(data.bubbles || []);
-        if (withNotes) setNotes(data.notes || []);
+        if (withNotes) {
+          setNotes(data.notes || []);
+          const next: string[] = data.waypoints || [];
+          setWaypoints((prev) =>
+            prev.length === next.length && prev.every((id, i) => id === next[i])
+              ? prev
+              : next,
+          );
+        }
         if (!data.unchanged) {
           version = data.version ?? "";
           set(data.points);
@@ -203,6 +213,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
           fail(true);
           setBubbles([]);
           setNotes([]);
+          setWaypoints([]);
           set(undefined);
         }
       }
@@ -221,6 +232,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
   return {
     journey,
     notes,
+    waypoints,
     bubbles,
     pending: !points && !error,
     points: points ?? [],
@@ -364,6 +376,7 @@ export function MapView({
   journey,
   bubbles,
   notes,
+  waypoints,
   liveTracker = false,
   past = false,
   empty = false,
@@ -379,6 +392,7 @@ export function MapView({
   auto?: AutoShare;
   bubbles?: Data[];
   notes?: Data[];
+  waypoints?: string[];
   points: Data[];
   journey?: Journey | null;
   liveTracker?: boolean;
@@ -409,7 +423,7 @@ export function MapView({
   const { home, now } = useApp();
   const p = points.at(-1),
     { ended, open } = trip(now);
-  const [{ animate, forecast, showSpeed }] = useState(() => {
+  const [{ animate, forecast, showSpeed, allWaypoints }] = useState(() => {
     const live =
       liveTracker &&
       typeof window !== "undefined" &&
@@ -418,6 +432,8 @@ export function MapView({
       animate: live && localStorage.kybWalk === "1",
       forecast: live && localStorage.kybForecast === "1",
       showSpeed: typeof window !== "undefined" && localStorage.kybSpeed !== "0",
+      allWaypoints:
+        typeof window !== "undefined" && localStorage.kybAllWaypoints === "1",
     };
   });
   const enabled = animate || forecast;
@@ -612,7 +628,7 @@ export function MapView({
       v.initialCenter = map.getCenter();
     }
     function draw(path: any[], bridge = false) {
-      if (path.length === 1 && points.length > 1)
+      if (path.length === 1 && points.length > 1 && !liveTracker && !past)
         add(
           new m.CustomOverlay({
             map,
@@ -653,18 +669,63 @@ export function MapView({
       line.push(position);
     }
     draw(line);
+
+    const marker = document.createElement("div");
+    marker.className = past ? "marker past" : "marker";
+    marker.innerHTML = past
+      ? "<strong>댓글 당시</strong><i></i>"
+      : turtleMarker(animate && open) + "<i></i>";
+    v.marker = marker;
+    v.overlay = add(
+      new m.CustomOverlay({
+        map,
+        position: center,
+        content: marker,
+        zIndex: 2,
+        yAnchor: 0.86,
+      }),
+    );
+    if (cursor.current !== null) move(cursor.current);
+    if (!preview)
+      new m.services.Geocoder().coord2RegionCode(p.lng, p.lat, (r: any[]) => {
+        const address = r?.[0]?.address_name;
+        if (live && typeof address === "string")
+          set(address.split(" ").slice(-2).join(" "));
+      });
+
+    return () => {
+      live = false;
+      for (const layer of layers) layer.setMap(null);
+      v.projection?.setMap(null);
+      if (!animate) v.forecastPin?.setMap(null);
+      v.projection = v.forecastPin = v.overlay = v.forecastCenter = null;
+      v.vertices = v.plan = null;
+    };
+  }, [activeMap, p, liveTracker, preview, past, open, animate, forecast]);
+
+  useEffect(() => {
+    const v = activeMap;
+    if (!v || v !== view.current || !p) return;
+    const { m, map } = v;
+    const pos = (point: Data) => new m.LatLng(point.lat, point.lng);
+    const overlays: { setMap(map: null): void }[] = [];
     const dots = new Map<string, Data>();
+    const visible = new Set(waypoints);
     for (const point of points) {
-      if (point.report || (forecast && point === p))
-        dots.set(point.lat + "," + point.lng, point);
+      const show =
+        liveTracker || past
+          ? allWaypoints || visible.has(point.id)
+          : point.report;
+      if (show) dots.set(point.lat + "," + point.lng, point);
     }
+    if (!dots.size) return;
     const bubble = document.createElement("div");
     bubble.className = "report-time";
     const tooltip = new m.CustomOverlay({
       content: bubble,
       zIndex: 5,
       yAnchor: 1,
-      position: center,
+      position: pos(p),
     });
     let selected: HTMLElement | null = null;
     let pinned = false;
@@ -738,7 +799,7 @@ export function MapView({
           dot.click();
         }
       };
-      add(
+      overlays.push(
         new m.CustomOverlay({
           map,
           position: pos(point),
@@ -748,41 +809,13 @@ export function MapView({
       );
     }
 
-    const marker = document.createElement("div");
-    marker.className = past ? "marker past" : "marker";
-    marker.innerHTML = past
-      ? "<strong>댓글 당시</strong><i></i>"
-      : turtleMarker(animate && open) + "<i></i>";
-    v.marker = marker;
-    v.overlay = add(
-      new m.CustomOverlay({
-        map,
-        position: center,
-        content: marker,
-        zIndex: 2,
-        yAnchor: 0.86,
-      }),
-    );
-    if (cursor.current !== null) move(cursor.current);
-    if (!preview)
-      new m.services.Geocoder().coord2RegionCode(p.lng, p.lat, (r: any[]) => {
-        const address = r?.[0]?.address_name;
-        if (live && typeof address === "string")
-          set(address.split(" ").slice(-2).join(" "));
-      });
-
     return () => {
-      live = false;
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", escape);
       dismiss();
-      for (const layer of layers) layer.setMap(null);
-      v.projection?.setMap(null);
-      if (!animate) v.forecastPin?.setMap(null);
-      v.projection = v.forecastPin = v.overlay = v.forecastCenter = null;
-      v.vertices = v.plan = null;
+      for (const overlay of overlays) overlay.setMap(null);
     };
-  }, [activeMap, p, liveTracker, preview, past, open, animate, forecast]);
+  }, [activeMap, p, points, liveTracker, past, allWaypoints, waypoints]);
 
   // Only move the display overlay. Never feed a prediction back into the
   // route, notes, geocoder, distance counter or time slider.
@@ -1141,8 +1174,17 @@ export function MapView({
 }
 export function Tracker({ auto }: { auto?: AutoShare }) {
   const { arg, donations } = useApp(),
-    { points, pending, empty, error, retry, bubbles, notes, journey } =
-      useTrack(arg.pin, donations && !arg.pin, !arg.pin);
+    {
+      points,
+      pending,
+      empty,
+      error,
+      retry,
+      bubbles,
+      notes,
+      waypoints,
+      journey,
+    } = useTrack(arg.pin, donations && !arg.pin, !arg.pin);
   return (
     <>
       <MapView
@@ -1150,6 +1192,7 @@ export function Tracker({ auto }: { auto?: AutoShare }) {
         journey={journey}
         bubbles={bubbles}
         notes={notes}
+        waypoints={waypoints}
         liveTracker={!arg.pin}
         past={!!arg.pin}
         empty={empty}

@@ -82,7 +82,8 @@ export async function testAutoShare(page, ctx, db) {
   assert.equal((await sent).status(), 200);
   assert.equal(await count(), 2);
   if (process.env.NEXT_PUBLIC_KAKAO_MAP_KEY) {
-    await page.locator(".map .report-dot").nth(1).waitFor();
+    await page.locator(".map .marker").waitFor();
+    assert.equal(await page.locator(".map .report-dot").count(), 0);
     await page.screenshot({ path: ".local/screen-sharing-dots.png" });
   }
   await button("한마디").click();

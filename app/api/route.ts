@@ -25,7 +25,7 @@ import { requestLink, resetPassword, updateEmail } from "../../lib/reset";
 import { requireSender } from "../../lib/mail";
 import { latest, location, pointNotes } from "../../lib/location";
 import { weatherAt } from "../../lib/weather";
-import { content } from "../../lib/content";
+import { content, interactionPoints } from "../../lib/content";
 import { donation, mapDonations } from "../../lib/donation";
 import { operations } from "../../lib/operations";
 import { upload } from "../../lib/media";
@@ -226,8 +226,21 @@ export async function POST(req: NextRequest) {
       ) {
         const result = await location(c, a, b);
         if (a === "track" && !b.pin) {
-          const extra: { notes?: unknown; bubbles?: unknown } = {};
-          if (b.notes === true) extra.notes = await pointNotes(c);
+          const extra: {
+            notes?: unknown;
+            waypoints?: string[];
+            bubbles?: unknown;
+          } = {};
+          if (b.notes === true) {
+            const notes = await pointNotes(c);
+            extra.notes = notes;
+            extra.waypoints = Array.from(
+              new Set([
+                ...(await interactionPoints(c)),
+                ...notes.map(({ point }) => point as string),
+              ]),
+            ).sort();
+          }
           if (b.bubbles === true && process.env.DONATIONS === "1")
             extra.bubbles = await mapDonations(c);
           return { ...result, ...extra };

@@ -1,16 +1,16 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { Context, one, rows, check, audit } from "./db";
-import { pathFrom, linkMeters, type Sample } from "./path";
-import { snap, distance, trip, day } from "./trip";
+import { pathFrom, type Sample } from "./path";
+import { snap, distance, trip, day, type Geo } from "./trip";
 import { journeyProgress } from "./journey";
 import { roadBetween } from "./walk-routes";
 
 // Keep the route published before this change intact, even after a recalculation.
 const roadStart = Date.parse("2026-12-23T06:23:02Z");
-function connectReports(a: Sample, b: Sample) {
-  if (Date.parse(b.at) < roadStart || (a.segment < 0 && b.segment < 0)) return;
-  return roadBetween(a, b);
+function connectReports(a: Sample, b: Sample, anchor?: Geo) {
+  if (Date.parse(b.at) < roadStart || a.segment < 0 || b.segment < 0) return;
+  return roadBetween(a, b, anchor);
 }
 
 // Only suppress repeated reports within the same grid cell. This never splits a route.
@@ -191,7 +191,7 @@ export async function location(c: Context, a: string, b: any) {
       from kyb.points t where ${visible} and (${target}::uuid is null or t.id=${target}) order by at desc,segment desc limit 1`,
     );
     if (!p) return { points: [], version: "" };
-    const version = "roads-v1:" + p.id + ":" + p.n;
+    const version = "roads-v2:" + p.id + ":" + p.n;
     if (version === b.version) return { unchanged: true };
     const samples = await rows(
       tx,
@@ -432,17 +432,10 @@ export async function location(c: Context, a: string, b: any) {
     );
 
   const at = new Date(now).toISOString();
-  const current = { id, ...g, at, segment: state.version };
-  const step = last
-    ? linkMeters(
-        last as Sample,
-        current,
-        connectReports(last as Sample, current),
-      )
-    : null;
   await tx.execute(
-    sql`insert into kyb.points(id,uid,consent,sharing_version,segment,observed,at,visible,lat,lng,meters) values(${id},${c.me!.id},2,${state.version},${state.version},${new Date(observed).toISOString()},${at},${at}::timestamptz,${g.lat},${g.lng},${(last?.meters || 0) + (step ?? 0)})`,
+    sql`insert into kyb.points(id,uid,consent,sharing_version,segment,observed,at,visible,lat,lng,meters) values(${id},${c.me!.id},2,${state.version},${state.version},${new Date(observed).toISOString()},${at},${at}::timestamptz,${g.lat},${g.lng},0)`,
   );
+  await recalculate(c);
   await audit(c, automatic ? "autoReport" : "report", id);
   if (writing) {
     await addNote(id);

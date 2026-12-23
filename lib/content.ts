@@ -4,6 +4,16 @@ import { Context, one, rows, check, audit } from "./db";
 import { latest } from "./location";
 import { alias } from "./auth";
 const readable = sql`not e.hidden and e.published and not exists(select from kyb.entries p left join kyb.entries g on g.id=p.parent where p.id=e.parent and (p.hidden or not p.published or g.hidden or not g.published))`;
+export async function interactionPoints({ tx }: Context) {
+  const points = await rows(
+    tx,
+    sql`select distinct e.point
+      from kyb.entries e join kyb.points l on l.id=e.point
+      where ${readable} and not l.hidden and l.visible<=now()
+      order by e.point`,
+  );
+  return points.map(({ point }) => point as string);
+}
 export async function content(c: Context, a: string, b: any) {
   const { tx, actor, me, admin } = c;
   const id = b.id ? z.uuid().parse(b.id) : null;

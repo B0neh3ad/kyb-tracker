@@ -35,7 +35,9 @@ export function TestMap() {
   const { samples, notes } = trial;
   const points = useMemo(
     () =>
-      pathFrom(samples, (a, b) => (b.report ? roadBetween(a, b) : undefined)),
+      pathFrom(samples, (a, b, anchor) =>
+        a.report && b.report ? roadBetween(a, b, anchor) : undefined,
+      ),
     [samples],
   );
   const last = samples.at(-1);

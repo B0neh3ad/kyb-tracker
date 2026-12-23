@@ -376,6 +376,9 @@ function SettingsPage() {
   const [walking, setWalking] = useState(localStorage.kybWalk === "1");
   const [daily, setDaily] = useState(localStorage.kybDaily !== "0");
   const [speed, setSpeed] = useState(localStorage.kybSpeed !== "0");
+  const [allWaypoints, setAllWaypoints] = useState(
+    localStorage.kybAllWaypoints === "1",
+  );
   return (
     <>
       <Top title="설정" />
@@ -447,6 +450,14 @@ function SettingsPage() {
           set={(v) => {
             setSpeed(v);
             localStorage.kybSpeed = v ? "1" : "0";
+          }}
+        />
+        <Switch
+          label="전체 위치 점 표시"
+          value={allWaypoints}
+          set={(value) => {
+            setAllWaypoints(value);
+            localStorage.kybAllWaypoints = value ? "1" : "0";
           }}
         />
         {me?.role === "admin" && (

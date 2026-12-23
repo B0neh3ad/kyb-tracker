@@ -1,6 +1,7 @@
 import { distance, Geo } from "./trip";
 
 export type Sample = Geo & { id: string; at: string; segment: number };
+export type RoadLink = { start: Geo; end: Geo; via: Geo[] };
 export type PathPoint = Sample & {
   meters: number;
   bridge?: boolean;
@@ -24,14 +25,29 @@ export function linkMeters(a: Sample, b: Sample, via?: Geo[]) {
 // boundary for GPX export/import, but include the link in distance and time.
 export function pathFrom<T extends Sample>(
   samples: T[],
-  connect?: (a: T, b: T) => Geo[] | undefined,
+  connect?: (a: T, b: T, anchor?: Geo) => RoadLink | undefined,
 ): PathPoint[] {
+  const adjusted = samples.slice();
+  const bends: (Geo[] | undefined)[] = [];
+  let anchor: Geo | undefined;
+  for (let i = 1; connect && i < samples.length; i++) {
+    const a = samples[i - 1],
+      b = samples[i];
+    const link =
+      Date.parse(a.at) < Date.parse(b.at) ? connect(a, b, anchor) : undefined;
+    anchor = link?.end;
+    if (!link) continue;
+    adjusted[i - 1] = { ...a, ...link.start };
+    adjusted[i] = { ...b, ...link.end };
+    bends[i] = link.via;
+  }
+
   let meters = 0,
     segment = 0;
-  return samples.map((p, i) => {
-    const prev = samples[i - 1];
+  return adjusted.map((p, i) => {
+    const prev = adjusted[i - 1];
     if (prev) {
-      const via = connect?.(prev, p);
+      const via = bends[i];
       const step = linkMeters(prev, p, via);
       meters += step ?? 0;
       const boundary = prev.segment !== p.segment || step === null;

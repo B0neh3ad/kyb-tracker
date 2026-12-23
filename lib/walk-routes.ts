@@ -1,7 +1,7 @@
 // This module and the generated geometry are one lazy, content-hashed chunk.
 import packed from "./walk-data.json";
 import { distance, type Geo } from "./trip";
-import type { PathPoint } from "./path";
+import type { PathPoint, RoadLink } from "./path";
 import {
   forecastAge,
   recentWalk,
@@ -85,22 +85,25 @@ function nearest(route: Route, p: Geo, limit: number) {
   return best;
 }
 // Match measured endpoints independently of the optional live forecast.
-// Never switch roads halfway through a link or move the actual report pins.
+// Continue from an already matched endpoint only when the next road shares it.
 const roadRadius = 100;
 const roads = [main, ...alternatives];
-export function roadBetween(a: Geo, b: Geo): Geo[] | undefined {
+export function roadBetween(
+  a: Geo,
+  b: Geo,
+  anchor?: Geo,
+): RoadLink | undefined {
   const direct = distance(a, b);
-  if (!direct) return;
   let best: { start: Match; end: Match; score: number } | undefined;
   for (const route of roads) {
     const start = nearest(route, a, roadRadius);
-    if (!start) continue;
+    if (!start || (anchor && distance(anchor, start.point) > 1)) continue;
     const end = nearest(route, b, roadRadius);
     if (!end) continue;
     const along = Math.abs(end.point.meters - start.point.meters);
     const offset = start.offset + end.offset;
     // At a hairpin or crossing, nearby positions can project kilometres apart.
-    if (along < 1 || along + offset > direct * 3 + roadRadius) continue;
+    if (along > direct * 3 + roadRadius) continue;
     const score = offset + Math.abs(along - direct) * 0.1;
     if (!best || score < best.score) best = { start, end, score };
   }
@@ -110,12 +113,14 @@ export function roadBetween(a: Geo, b: Geo): Geo[] | undefined {
   const [first, last] = reverse ? [end, start] : [start, end];
   const middle = first.route.points.slice(first.index + 1, last.index + 1);
   if (reverse) middle.reverse();
+  const coord = ({ lat, lng }: Geo): Geo => ({ lat, lng });
+  const from = anchor ?? coord(start.point);
+  const to = coord(end.point);
   const via: Geo[] = [];
-  for (const v of [start.point, ...middle, end.point]) {
-    if (distance(via.at(-1) ?? a, v) && distance(v, b))
-      via.push({ lat: +v.lat.toFixed(6), lng: +v.lng.toFixed(6) });
+  for (const v of middle) {
+    if (distance(via.at(-1) ?? from, v) && distance(v, to)) via.push(coord(v));
   }
-  return via.length ? via : undefined;
+  return { start: from, end: to, via };
 }
 
 // Distance on the planned route, independent of heading and forecast settings.
