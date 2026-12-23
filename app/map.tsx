@@ -688,8 +688,9 @@ export function MapView({
     if (cursor.current !== null) move(cursor.current);
     if (!preview)
       new m.services.Geocoder().coord2RegionCode(p.lng, p.lat, (r: any[]) => {
-        if (live && r?.length)
-          set(r[0].address_name.split(" ").slice(-2).join(" "));
+        const address = r?.[0]?.address_name;
+        if (live && typeof address === "string")
+          set(address.split(" ").slice(-2).join(" "));
       });
 
     return () => {
