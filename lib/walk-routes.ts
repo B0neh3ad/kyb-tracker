@@ -118,6 +118,12 @@ export function roadBetween(a: Geo, b: Geo): Geo[] | undefined {
   return via.length ? via : undefined;
 }
 
+// Distance on the planned route, independent of heading and forecast settings.
+export function routeMeters(p: Geo) {
+  return nearest(main, p, 2000)?.point.meters ?? null;
+}
+export const dayEnds = packed[0].dayEnds!;
+
 function ahead(w: Walk, a: Geo, b: Geo) {
   const cos = Math.cos((a.lat * Math.PI) / 180);
   return (

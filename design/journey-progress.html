@@ -55,7 +55,7 @@ main .note{font-size:13px;margin-top:14px}
   </div>
   <div class="options">
     <label>오늘 진행률<input id="kyb-today" type="checkbox" role="switch" checked></label>
-    <label>오늘 페이스<input id="kyb-pace" type="checkbox" role="switch" checked></label>
+    <label>오늘 평균 속도<input id="kyb-pace" type="checkbox" role="switch" checked></label>
   </div>
 </div>
 <div id="kyb-design">
@@ -319,7 +319,7 @@ SOFTWARE.
  const icon = name => `<svg aria-hidden="true"><use href="#kyb-${name}"/></svg>`;
  const distances = [28,25,32,29.6,28.4,18.3,38,24.9,30,18];
  const progress = '<span class="kyb-track"><i></i></span>';
- const extra = '<span class="kyb-extra"><span class="kyb-daily">오늘 <b>39.1%</b></span><span class="kyb-pace">페이스 <b>22′35″/km</b></span></span>';
+ const extra = '<span class="kyb-extra"><span class="kyb-daily">오늘 <b>39.1%</b></span><span class="kyb-pace">평균 <b>2.7 km/h</b></span></span>';
  const label = 'type="button" class="kyb-trigger cursor-interaction" aria-label="전체 여정 24.1% · 상세 보기" aria-expanded="false"';
  const msg = (who,rank,amount,line) => `
   <div class="kyb-cheer"><span class="kyb-avatar">${icon('CircleUserRound')}</span>
@@ -334,7 +334,7 @@ SOFTWARE.
      <div class="kyb-leg">${icon('Flag')} DAY 3　국수 → 용문 → 단월</div>
      <div class="kyb-sub kyb-daily">오늘 진행률<b>39.1%</b></div>
      <div class="kyb-meta kyb-daily">계획상 12.5 / 32 km · 단월까지 19.5 km</div>
-     <div class="kyb-sub kyb-pace">오늘 평균 페이스<b>22′35″/km</b></div>
+     <div class="kyb-sub kyb-pace">오늘 평균 속도<b>2.7 km/h</b></div>
      <div class="kyb-meta kyb-pace">09:23–13:46 · 휴식 포함 · 실측 11.65 km</div>
      <div class="kyb-seal">12.23 13:46 마지막 기록 기준 · 예상 이동 제외<br>계획 거리 예시 · 둘째 날 25 km 가정</div>
     </div>
@@ -420,7 +420,7 @@ SOFTWARE.
  <div class="rules">
   <div><strong>전체 24.1%</strong><p>서울부터 국수까지 53 km에 오늘 계획상 12.5 km를 더했습니다. 예상 이동은 제외하고 마지막 위치 기록만 반영합니다.</p></div>
   <div><strong>오늘 39.1%</strong><p>국수에서 단월까지 도보 경로 32.5 km 중 약 12.72 km 지점입니다. 이 비율을 일정표의 32 km에 적용합니다.</p></div>
-  <div><strong>오늘 페이스 22분 35초/km</strong><p>오늘 첫 기록부터 마지막 기록까지 휴식 포함 4시간 23분 동안 실제로 기록된 11.65 km를 기준으로 합니다.</p></div>
+  <div><strong>오늘 평균 속도 2.7 km/h</strong><p>오늘 첫 기록부터 마지막 기록까지 휴식 포함 4시간 23분 동안 실제로 기록된 11.65 km를 기준으로 합니다.</p></div>
  </div>
 </section>
 <p class="note">* 12월 21일 관악 → 하남은 첫날 길찾기의 28 km, 22일 하남 → 국수는 임시로 25 km를 사용했습니다. 트래커의 31.2 km는 팔당에서 기록이 시작된 뒤의 누적 거리입니다. 응원 메시지는 예시입니다.</p>

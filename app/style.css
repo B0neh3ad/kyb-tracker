@@ -1520,6 +1520,127 @@ button.record-info:disabled {
 .map-wide .journey-summary {
   margin-top: env(safe-area-inset-top);
 }
+.journey-card {
+  top: 14px;
+  display: block;
+  width: min(206px, 100% - 132px);
+  height: auto;
+  padding: 0 12px;
+  border-radius: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.map-wide .journey-card {
+  margin-top: env(safe-area-inset-top);
+}
+.journey-card .journey-summary {
+  position: static;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  gap: 2px;
+}
+.journey-open {
+  display: block;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  padding: 6px 0 11px;
+  font-weight: 730;
+  line-height: 1.28;
+}
+.journey-open strong,
+.journey-sheet strong {
+  color: var(--green);
+  font-weight: 800;
+  font-size: 19px;
+}
+.journey-bar,
+.journey-bar span {
+  display: block;
+  height: 6px;
+  border-radius: 8px;
+  background: var(--line);
+}
+.journey-bar span {
+  background: var(--green);
+}
+.journey-open .journey-bar {
+  margin-top: 4px;
+}
+.journey-extra {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  color: #526f65;
+  font-size: 11px;
+  font-weight: 600;
+}
+.journey-extra b {
+  color: var(--ink);
+  font-size: 12px;
+}
+.journey-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  width: min(100%, 460px);
+  margin: 0 auto;
+  max-width: 100%;
+  max-height: 90dvh;
+  border-radius: 24px 24px 0 0;
+  color: var(--ink);
+  font-size: 14px;
+  background: white;
+  overscroll-behavior: contain;
+}
+.journey-sheet::backdrop {
+  background: #08282066;
+}
+.journey-sheet section {
+  padding: 12px 20px calc(22px + env(safe-area-inset-bottom));
+}
+.journey-sheet button {
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+}
+.journey-sheet strong {
+  font-size: 32px;
+}
+.journey-sheet .journey-bar,
+.journey-sheet .journey-bar span {
+  height: 9px;
+}
+.journey-leg {
+  padding: 11px 12px;
+  border-radius: 12px;
+  background: var(--light);
+}
+.journey-leg svg {
+  color: var(--green);
+}
+.journey-card ~ .bridge-note {
+  left: 12px;
+  max-width: 48px;
+  flex-direction: column;
+  font-size: 11px;
+}
+@media (max-width: 360px) {
+  .journey-card {
+    padding-inline: 8px;
+  }
+}
+@media (max-height: 490px) {
+  .journey-open .journey-extra,
+  .journey-open .journey-bar {
+    display: none;
+  }
+  .journey-open {
+    padding: 4px 0;
+  }
+}
 .past-summary .journey-location {
   flex: 1;
 }

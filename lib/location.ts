@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Context, one, rows, check, audit } from "./db";
 import { pathFrom, linkMeters, type Sample } from "./path";
 import { snap, distance, trip, day } from "./trip";
+import { journeyProgress } from "./journey";
 import { roadBetween } from "./walk-routes";
 
 // Keep the route published before this change intact, even after a recalculation.
@@ -11,6 +12,7 @@ function connectReports(a: Sample, b: Sample) {
   if (Date.parse(b.at) < roadStart || (a.segment < 0 && b.segment < 0)) return;
   return roadBetween(a, b);
 }
+
 // Only suppress repeated reports within the same grid cell. This never splits a route.
 const sameCellCooldown = 15 * 60_000;
 export const visible = sql`not hidden and visible<=now()`;
@@ -197,7 +199,12 @@ export async function location(c: Context, a: string, b: any) {
     );
     if (samples.at(-1)?.id !== p.id || samples.length !== Number(p.n))
       return { points: [], version: "" };
-    return { version, points: recordedPath(samples) };
+    const points = recordedPath(samples);
+    return {
+      version,
+      points,
+      journey: target ? undefined : journeyProgress(points),
+    };
   }
   check(owner);
   if (a === "locationHistory") {
