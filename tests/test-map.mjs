@@ -7,6 +7,7 @@ const page = await browser.newPage({
   viewport: { width: 390, height: 844 },
   isMobile: true,
   hasTouch: true,
+  reducedMotion: "no-preference",
   permissions: ["geolocation"],
   geolocation: { latitude: 37.5, longitude: 127, accuracy: 9 },
 });
@@ -15,6 +16,7 @@ const errors = [];
 const calls = [];
 page.on("pageerror", (e) => errors.push(e.message));
 let role;
+const points = [];
 const click = (name) =>
   page.getByRole("button", { name, exact: true }).first().click();
 const link = page.getByText("테스트 지도", { exact: true });
@@ -33,7 +35,7 @@ try {
       });
     calls.push(req.postDataJSON().a);
     return route.fulfill({
-      json: { points: [], items: [], count: 0, active: false },
+      json: { points, items: [], count: 0, active: false },
     });
   });
   for (role of [null, "member", "owner", "admin"]) {
@@ -43,6 +45,34 @@ try {
     await page.getByText("움직임 줄이기").waitFor();
     assert.equal(await link.count(), +(role === "admin"));
   }
+  const motion = (name) => page.getByRole("switch", { name, exact: true });
+  const reduce = motion("움직임 줄이기");
+  const options = [motion("캐릭터 걷기"), motion("예상 진행 경로 표시")];
+  const checkMotion = async (blocked) => {
+    await page.locator("#motion-restriction").waitFor({
+      state: blocked ? "visible" : "detached",
+    });
+    for (const option of options) {
+      assert.equal(await option.isDisabled(), blocked);
+      assert.equal(await option.isChecked(), !blocked);
+      assert.equal(
+        await option.getAttribute("aria-describedby"),
+        blocked ? "motion-restriction" : null,
+      );
+    }
+  };
+  for (const option of options) {
+    assert.equal(await option.isChecked(), false);
+    await option.click();
+  }
+  await reduce.click();
+  await checkMotion(true);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByText(/둘 다 끄면/).waitFor();
+  await reduce.click();
+  await checkMotion(true);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await checkMotion(false);
   calls.length = 0;
   await link.click();
   await click("경로 테스트");
@@ -61,8 +91,11 @@ try {
   page.once("dialog", (d) => d.accept());
   await click("한마디 삭제");
   await page.locator(".current-note").waitFor({ state: "detached" });
-  await page.locator(".map-canvas").tap({ position: { x: 120, y: 240 } });
+  // The imported manual sample is also a report. Tapping adds a second one.
   await page.locator(".report-dot").waitFor();
+  await page.locator(".map-canvas").tap({ position: { x: 120, y: 240 } });
+  await page.locator(".report-dot").nth(1).waitFor();
+  assert.equal(await page.locator(".report-dot").count(), 2);
   await click("위치 공유 테스트");
   await page.waitForFunction(
     () =>
@@ -100,6 +133,18 @@ try {
     await hold;
     await route.continue();
   });
+  const report = (i) => ({
+    id: String(i),
+    segment: 0,
+    report: true,
+    meters: i * 100,
+    lat: 37.5119,
+    lng: 127.4226 + (i - 3) * 0.001134,
+    at: new Date(
+      Date.parse("2026-12-22T11:59:00+09:00") + (i - 3) * 90000,
+    ).toISOString(),
+  });
+  points.push(...[0, 1, 2].map(report));
   await page.goto(site, { waitUntil: "domcontentloaded" });
   const pendingTiles = '.map-canvas img[src*="/tile/"]';
   await page.waitForFunction(
@@ -114,6 +159,8 @@ try {
     .evaluateAll((images) =>
       Object.fromEntries(images.map((i) => [i.src, i.fetchPriority])),
     );
+  // The forecast must not wait for tile completion or a fallback timeout.
+  await page.locator(".walking .marker.projected").waitFor({ timeout: 2500 });
   const session = await page.context().newCDPSession(page);
   const touch = (type, y) =>
     session.send("Input.dispatchTouchEvent", {
@@ -134,6 +181,29 @@ try {
   await touch("touchEnd");
   release();
   console.log("Pending tiles reprioritized during drag");
+  const mapRoot = await page
+    .locator(".map-canvas")
+    .evaluateHandle((node) => node.firstElementChild);
+  points.push(report(3));
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("kyb-location-reported")),
+  );
+  await page.waitForFunction(
+    () => document.querySelectorAll(".report-dot").length === 4,
+  );
+  await page.locator(".walking .marker.projected").waitFor();
+  assert(
+    await mapRoot.evaluate(
+      (root) =>
+        root === document.querySelector(".map-canvas").firstElementChild,
+    ),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".marker.projected").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".walking").count(), 0);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.locator(".walking .marker.projected").waitFor();
+  console.log("Motion settings, early forecast and live map reuse verified");
   assert.deepEqual(errors, []);
   console.log(
     "Private admin map, access, routes, notes, GPS and reset verified",

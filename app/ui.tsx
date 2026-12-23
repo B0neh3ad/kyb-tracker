@@ -182,20 +182,41 @@ export function Choice({
     </div>
   );
 }
+const motionQuery = "(prefers-reduced-motion: reduce)";
+export function useDeviceReducedMotion() {
+  const [reduced, setReduced] = useState(
+    () => typeof window !== "undefined" && matchMedia(motionQuery).matches,
+  );
+  useEffect(() => {
+    const media = matchMedia(motionQuery);
+    const change = () => setReduced(media.matches);
+    change();
+    media.addEventListener("change", change);
+    return () => media.removeEventListener("change", change);
+  }, []);
+  return reduced;
+}
+
 export function Switch({
   label,
   value,
   set,
+  disabled = false,
+  describedBy,
 }: {
   label: string;
   value: boolean;
   set: (v: boolean) => void;
+  disabled?: boolean;
+  describedBy?: string;
 }) {
   return (
     <button
       type="button"
       className="row w-full min-h-11 justify-between font-semibold"
       role="switch"
+      disabled={disabled}
+      aria-describedby={describedBy}
       aria-checked={value}
       onClick={() => set(!value)}
     >
