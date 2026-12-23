@@ -38,7 +38,7 @@ export function JourneyCard({
   const overall = percent(km, total);
   const dailyPercent = percent(daily, goal);
   const speed = currentSpeed(forecast, now);
-  const speedLabel = speed === null ? "—" : speed.toFixed(1) + " km/h";
+  const speedLabel = speed === null ? "—" : speed.toFixed(1) + "km/h";
   return (
     <div className="route journey-card">
       {children}
@@ -63,7 +63,7 @@ export function JourneyCard({
             )}
             {showSpeed && (
               <span>
-                예상 <b>{speedLabel}</b>
+                속도 <b>{speedLabel}</b>
               </span>
             )}
           </span>
