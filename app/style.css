@@ -2088,6 +2088,18 @@ button.record-info:disabled {
   padding: 1px 6px;
   font-size: 12px;
 }
+/* On short screens the journey card occupies the space above the marker. */
+@media (max-height: 800px) {
+  .public-map:has(.journey-card) .current-note {
+    top: 24px;
+    bottom: auto;
+  }
+  .public-map:has(.journey-card) .current-note::after {
+    top: auto;
+    bottom: calc(100% - 1px);
+    transform: translateX(-50%) rotate(180deg);
+  }
+}
 @media (max-height: 720px) {
   .current-note {
     bottom: 82px;
