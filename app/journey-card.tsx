@@ -7,6 +7,14 @@ function percent(km: number | null, goal: number) {
   return km === null ? "—" : ((100 * km) / goal).toFixed(1) + "%";
 }
 
+function JourneyBar({ value }: { value: string }) {
+  return (
+    <span className="journey-bar" aria-hidden="true">
+      <span style={{ width: value }} />
+    </span>
+  );
+}
+
 export function JourneyCard({
   journey,
   now,
@@ -26,12 +34,8 @@ export function JourneyCard({
       ? "오늘"
       : stamp(at).slice(0, 5);
   const overall = percent(km, total);
+  const dailyPercent = percent(daily, goal);
   const average = speed === null ? "—" : speed.toFixed(1) + " km/h";
-  const bar = km !== null && (
-    <span className="journey-bar">
-      <span style={{ width: overall }} />
-    </span>
-  );
   return (
     <div className="route journey-card">
       {children}
@@ -46,12 +50,12 @@ export function JourneyCard({
           <strong className="ml-auto">{overall}</strong>
           <ChevronRight size={15} />
         </span>
-        {bar}
+        {km !== null && <JourneyBar value={overall} />}
         {(showDaily || showSpeed) && (
           <span className="journey-extra">
             {showDaily && (
               <span>
-                {date} <b>{percent(daily, goal)}</b>
+                {date} <b>{dailyPercent}</b>
               </span>
             )}
             {showSpeed && (
@@ -92,7 +96,7 @@ export function JourneyCard({
                   {km.toFixed(1)} / {total.toFixed(1)} km
                 </b>
               </div>
-              {bar}
+              <JourneyBar value={overall} />
               <small className="row justify-between mt-2 mb-4">
                 <span>관악</span>
                 <span>안목해변까지 {(total - km).toFixed(1)} km</span>
@@ -106,13 +110,18 @@ export function JourneyCard({
           {showDaily && (
             <>
               <div className="row justify-between mt-4">
-                {date} 진행률<b>{percent(daily, goal)}</b>
+                {date} 진행률<b>{dailyPercent}</b>
               </div>
               {daily !== null && (
-                <small>
-                  계획상 {daily.toFixed(1)} / {goal} km ·{" "}
-                  {(goal - daily).toFixed(1)} km 남음
-                </small>
+                <>
+                  <div className="my-2">
+                    <JourneyBar value={dailyPercent} />
+                  </div>
+                  <small>
+                    계획상 {daily.toFixed(1)} / {goal} km ·{" "}
+                    {(goal - daily).toFixed(1)} km 남음
+                  </small>
+                </>
               )}
             </>
           )}
