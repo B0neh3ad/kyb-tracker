@@ -64,14 +64,14 @@ export function JourneyCard({
       </button>
       <dialog
         ref={dialog}
-        className="journey-sheet"
+        className="journey-dialog"
         aria-labelledby="journey-title"
         onClick={(e) => {
           if (e.target === e.currentTarget) dialog.current?.close();
         }}
       >
         <section>
-          <div className="row justify-between">
+          <div className="journey-dialog-title row justify-between">
             <h3 id="journey-title">서울에서 강릉까지</h3>
             <button
               aria-label="여정 상세 닫기"
