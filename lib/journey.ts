@@ -1,17 +1,21 @@
 import type { PathPoint } from "./path";
 import { day, dayIndex, start, trip } from "./trip";
-import { dayEnds, planWalk, routeMeters } from "./walk-routes";
+import goals from "./walk-goals.json";
+import { originalEnds, planWalk, routeMeters } from "./walk-routes";
 import { itinerary, total } from "./itinerary";
 
-// Scale each road segment independently so a longer or shorter routing result
-// never changes the planned distance of a completed day.
+// Moving the overnight boundary must not change progress at a given location.
+// The original routes still split at Seowon (29.6 km + 28.4 km).
+const originalKm: number[] = itinerary.map(([, km]) => km);
+originalKm.splice(3, 2, 29.6, 28.4);
+
 export function plannedKm(meters: number) {
   let km: number = itinerary[0][1];
-  for (const [i, end] of dayEnds.entries()) {
-    const length = itinerary[i + 1][1];
+  for (const [i, end] of originalEnds.entries()) {
+    const length = originalKm[i + 1];
     if (meters < end) {
       if (!i) return km + length - (end - meters) / 1000;
-      const from = dayEnds[i - 1];
+      const from = originalEnds[i - 1];
       return km + (length * (meters - from)) / (end - from);
     }
     km += length;
@@ -28,9 +32,9 @@ export function journeyProgress(points: PathPoint[]) {
   if (!trip(at).open) return null;
   const index = dayIndex(at);
   const [leg, planned] = itinerary[index];
-  const target = itinerary
-    .slice(0, index + 1)
-    .reduce((sum, [, km]) => sum + km, 0);
+  // Use the exact flag position, not the rounded distance in the schedule.
+  const destination = goals[index - 1];
+  const target = destination ? plannedKm(destination.meters) : planned;
   const meters = routeMeters(last);
   const km = meters === null ? null : plannedKm(meters);
 

@@ -61,11 +61,14 @@ function encode(value) {
 }
 // Keep the nine planned destinations available without loading the route chunk.
 const goals = [];
+function goal({ x, y, m }) {
+  return { lat: +y.toFixed(5), lng: +x.toFixed(5), meters: +m.toFixed(1) };
+}
 function pack(routes, primary) {
   const p = [],
     dayEnds = [],
     stops = [];
-  for (const route of routes) {
+  for (const [index, route] of routes.entries()) {
     for (const leg of route.legs) {
       for (const step of leg.steps) {
         if (!step.path) continue;
@@ -79,10 +82,15 @@ function pack(routes, primary) {
         }
       }
       stops.push(p.length - 1);
+      // Dec 24 now ends at the first stop on the original Dec 25 route.
+      if (primary && 22 + index === 25 && leg === route.legs[0]) {
+        assert.equal(leg.steps.at(-1).turnDesc, "횡성읍");
+        goals[index - 1] = goal(p.at(-1));
+      }
     }
-    const { x, y, m } = p.at(-1);
-    dayEnds.push(Math.round(m * 10) / 10);
-    if (primary) goals.push({ lat: +y.toFixed(5), lng: +x.toFixed(5) });
+    // Keep the original route boundaries for the overall distance scale.
+    dayEnds.push(Math.round(p.at(-1).m * 10) / 10);
+    if (primary) goals.push(goal(p.at(-1)));
   }
   assert(p.length > 1);
   // Pin the intermediate landmarks used in the replay to the nearest route vertex.

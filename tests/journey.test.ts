@@ -3,8 +3,9 @@ import test from "node:test";
 import { dailyPlan, itinerary } from "../lib/itinerary";
 import { start, day, end } from "../lib/trip";
 import { journeyProgress, plannedKm } from "../lib/journey";
+import goals from "../lib/walk-goals.json";
 import { currentSpeed } from "../lib/walk-estimate";
-import { dayEnds, planWalk, project } from "../lib/walk-routes";
+import { originalEnds, planWalk, project } from "../lib/walk-routes";
 
 function sample(at: string, meters: number) {
   return {
@@ -19,11 +20,34 @@ function sample(at: string, meters: number) {
 
 test("match the scheduled distances at all nine packed day boundaries", () => {
   assert.deepEqual(
-    dayEnds.map((m) => Number(plannedKm(m).toFixed(1))),
+    originalEnds.map((m) => Number(plannedKm(m).toFixed(1))),
     [53, 85, 114.6, 143, 161.3, 199.3, 224.2, 254.2, 272.2],
   );
-  assert.equal(plannedKm((dayEnds[0] + dayEnds[1]) / 2), 69);
+  assert.equal(plannedKm((originalEnds[0] + originalEnds[1]) / 2), 69);
   assert.equal(plannedKm(0).toFixed(1), "33.8");
+});
+
+test("Dec 24 continues past Seowon to Hoengseong, then Dec 25 ends at Saemal", () => {
+  const start = { ...sample("24T08:00", 0), ...goals[1] };
+  const seowon = {
+    ...sample("24T14:00", 26000),
+    lat: 37.48688,
+    lng: 127.85053,
+  };
+  const town = { ...sample("24T20:00", 48500), ...goals[2] };
+  const midway = journeyProgress([start, seowon])!;
+  assert.equal(midway.km, 114.6);
+  assert.ok(midway.daily! < midway.goal);
+  const arrival = journeyProgress([start, seowon, town])!;
+  assert.equal(arrival.daily, arrival.goal);
+  assert.equal(arrival.goal.toFixed(1), "48.2");
+  assert.equal(arrival.total.toFixed(1), "272.2");
+  const next = { ...town, at: sample("25T10:00", 48500).at };
+  const finish = { ...sample("25T13:00", 60300), ...goals[3] };
+  const following = journeyProgress([town, next, finish])!;
+  assert.equal(following.goal.toFixed(1), "9.8");
+  assert.equal(following.daily, following.goal);
+  assert.equal(following.km, 143);
 });
 
 test("use the live forecast speed even when earlier reports make the daily average different", () => {
@@ -120,7 +144,7 @@ test("start at the first matched public point of the day even before reaching ye
   const points = [previous, marker, detached, first];
   const initial = journeyProgress(points)!;
   assert.equal(initial.daily, 0);
-  assert.equal(initial.goal, 114.6 - initial.km!);
+  assert.equal(initial.goal, plannedKm(goals[2].meters) - initial.km!);
   const j = journeyProgress([...points, last])!;
   assert.ok(j.km! < 85 && j.daily! > 0);
   assert.equal(j.daily, j.km! - initial.km!);

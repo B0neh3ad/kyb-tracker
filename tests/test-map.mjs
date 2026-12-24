@@ -245,10 +245,10 @@ try {
   console.log("Speed preference verified on both forecast markers");
   // Keep both dialogs open across KST midnight, without a new track.
   const midnight = Date.parse("2026-12-23T00:00:00+09:00");
-  // The SDK detaches off-screen overlays. Frame both destinations before
+  // The SDK detaches off-screen overlays. Frame the destinations before
   // opening the dialogs so the rollover can be checked without recentering.
   points[0].lng = 127.35;
-  points.at(-1).lng = 127.73;
+  points.at(-1).lng = 128.26;
   now = midnight - 1;
   journey = {
     at: points.at(-1).at,
@@ -283,6 +283,20 @@ try {
   );
   await detail.getByText("0.0%", { exact: true }).waitFor();
   await detail.getByText(/첫 위치 기록/).waitFor();
+  await detail.locator(".journey-leg").click();
+  for (const [date, destination, leg, km] of [
+    ["12.24", "횡성읍", "단월 → 청운 → 서원면 → 횡성읍", "48.2"],
+    ["12.25", "새말", "횡성읍 → 새말", "9.8"],
+    ["12.26", "둔내", "새말 → 둔내", "18.3"],
+  ]) {
+    await page.clock.setFixedTime(
+      Date.parse("2026-12-" + date.slice(3) + "T00:00:00+09:00"),
+    );
+    await selected.getByText(date).waitFor({ timeout: 2500 });
+    assert.equal(await goal.innerText(), "오늘 목표 · " + destination);
+    assert.equal(await selected.locator("span").innerText(), leg);
+    assert.equal(await selected.locator("b").last().innerText(), km + " km");
+  }
   assert.equal(reports(), beforeMidnight);
   console.log("KST date, itinerary and progress updated without a new report");
   const origin = page.getByRole("button", { name: "출발 서울대 정문" });

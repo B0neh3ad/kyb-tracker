@@ -107,7 +107,7 @@ export function roadBetween(
 export function routeMeters(p: Geo) {
   return nearest(main, p, 2000)?.point.meters ?? null;
 }
-export const dayEnds = packed[0].dayEnds!;
+export const originalEnds = packed[0].dayEnds!;
 
 function ahead(w: Walk, a: Geo, b: Geo) {
   const cos = Math.cos((a.lat * Math.PI) / 180);
