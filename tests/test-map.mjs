@@ -325,6 +325,20 @@ try {
   await page.keyboard.press("Escape");
   await pinInfo.waitFor({ state: "hidden" });
   console.log("Departure and goal pin details verified");
+  await page.locator(".turtle-trigger").click();
+  const roadviewTrigger = page.getByRole("button", {
+    name: "김용범의 시선",
+    exact: true,
+  });
+  await roadviewTrigger.waitFor();
+  await roadviewTrigger.click();
+  const roadviewDialog = page.locator(
+    'dialog[aria-labelledby="roadview-title"]',
+  );
+  await roadviewDialog.waitFor();
+  await click("로드뷰 닫기");
+  await roadviewDialog.waitFor({ state: "detached" });
+  console.log("Turtle menu and roadview dialog verified");
   assert.deepEqual(errors, []);
   console.log(
     "Private admin map, access, routes, notes, GPS and reset verified",

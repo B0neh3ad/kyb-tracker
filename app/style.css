@@ -2585,7 +2585,6 @@ button.record-info:disabled {
 .map-canvas div:has(> .marker:not(.past)) {
   pointer-events: none;
 }
-
 .goal-anchor {
   width: 0;
   height: 0;
@@ -2712,4 +2711,147 @@ button.record-info:disabled {
 }
 .goal-detail[data-pin="origin"] > svg {
   color: #123e35;
+}
+.turtle-trigger {
+  pointer-events: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+}
+.turtle-trigger:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+.turtle-menu-anchor {
+  width: 0;
+  height: 0;
+}
+.turtle-menu {
+  position: absolute;
+  left: 0;
+  bottom: var(--turtle-gap, 68px);
+  width: max-content;
+  transform: translateX(calc(-50% + var(--turtle-shift, 0px)));
+  filter: drop-shadow(0 2px 4px #102a233d) drop-shadow(0 6px 14px #102a2326);
+  --turtle-tail: clamp(14px, 50% - var(--turtle-shift, 0px), 100% - 14px);
+}
+.turtle-menu[data-below="true"] {
+  top: var(--turtle-gap, 18px);
+  bottom: auto;
+}
+.turtle-menu::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: var(--turtle-tail);
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--ink);
+  pointer-events: none;
+}
+.turtle-menu[data-below="true"]::after {
+  top: auto;
+  bottom: calc(100% - 1px);
+  border-top-color: transparent;
+  border-bottom-color: var(--ink);
+}
+.turtle-view-button {
+  min-height: 40px;
+  padding: 0 13px 0 14px;
+  gap: 6px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: white;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.turtle-view-button svg:first-child {
+  color: #9be8c2;
+}
+.turtle-view-button svg:last-child {
+  opacity: 0.72;
+  margin-left: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce) .turtle-view-button {
+    animation: note-expand 160ms ease-out both;
+  }
+}
+.journey-dialog.roadview-dialog {
+  width: min(720px, 100% - 24px);
+  overflow: hidden;
+}
+.roadview-dialog section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+.roadview-head {
+  min-width: 0;
+}
+.roadview-head h3 {
+  gap: 7px;
+}
+.roadview-head h3 svg {
+  color: var(--green);
+}
+.roadview-head small {
+  margin-top: 2px;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roadview-stage {
+  position: relative;
+  width: 100%;
+  height: min(64dvh, 480px);
+  min-height: 280px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--light);
+}
+.roadview-canvas {
+  width: 100%;
+  height: 100%;
+}
+.roadview-state {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 20px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--light);
+}
+.roadview-state b {
+  font-size: 15px;
+}
+.roadview-state small {
+  max-width: 260px;
+  line-height: 1.5;
+}
+.roadview-foot {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.roadview-foot small {
+  flex: 1;
+  min-width: 180px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.roadview-foot .chip {
+  min-height: 34px;
+  font-weight: 650;
+}
+.roadview-foot .chip svg {
+  color: var(--green);
 }
