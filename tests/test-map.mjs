@@ -248,11 +248,11 @@ try {
   // The SDK detaches off-screen overlays. Frame the destinations before
   // opening the dialogs so the rollover can be checked without recentering.
   points[0].lng = 127.35;
-  points.at(-1).lng = 128.26;
+  points.at(-1).lng = 129.0;
   now = midnight - 1;
   journey = {
     at: points.at(-1).at,
-    total: 259.8,
+    total: 245.7,
     km: 48,
     daily: 20,
     goal: 25,
@@ -271,7 +271,7 @@ try {
   await detail.locator(".journey-leg").click();
   const selected = page.locator('li[aria-current="date"]');
   await selected.getByText("12.22").waitFor();
-  await page.getByText("10일 · 259.8 km", { exact: true }).waitFor();
+  await page.getByText("10일 · 245.7 km", { exact: true }).waitFor();
   const reports = () => calls.filter((a) => a === "track").length;
   const beforeMidnight = reports();
   await page.clock.setFixedTime(midnight);
@@ -287,8 +287,12 @@ try {
   await detail.locator(".journey-leg").click();
   for (const [date, destination, leg, km] of [
     ["12.24", "횡성읍", "단월 → 청운 → 횡성읍", "35.8"],
-    ["12.25", "새말", "횡성읍 → 새말", "9.8"],
-    ["12.26", "둔내", "새말 → 둔내", "18.3"],
+    ["12.25", "새말", "횡성읍 → 새말", "11.8"],
+    ["12.26", "둔내", "새말 → 둔내", "19.8"],
+    ["12.27", "장평", "둔내 → 면온 → 장평", "26.5"],
+    ["12.28", "진부", "장평 → 진부", "18.7"],
+    ["12.29", "횡계", "진부 → 횡계", "16.9"],
+    ["12.30", "안목해변", "횡계 → 대관령 정상(일출) → 안목해변", "31.2"],
   ]) {
     await page.clock.setFixedTime(
       Date.parse("2026-12-" + date.slice(3) + "T00:00:00+09:00"),
