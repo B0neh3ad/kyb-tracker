@@ -445,10 +445,11 @@ export class Engine {
     return { away: km - this.km, at: reachedAt(this.table, km) };
   }
   async shops(): Promise<Shops<Shop & Stop>> {
-    const { store, food, toilet } = await shopsAhead(this.track, this.km);
-    const reach = <T extends Shop | null | undefined>(shop: T) =>
-      shop && { ...shop, ...this.stop(shop.km) };
-    return { store: reach(store), food: reach(food), toilet: reach(toilet) };
+    const found = await shopsAhead(this.track, this.km);
+    const reach = (shop: Shop) => ({ ...shop, ...this.stop(shop.km) });
+    return Object.fromEntries(
+      Object.entries(found).map(([kind, shops]) => [kind, shops.map(reach)]),
+    );
   }
 
   // Up into space, or down from there.

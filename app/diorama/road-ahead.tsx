@@ -3,9 +3,11 @@
 import { useEffect, useState } from "react";
 import {
   Check,
+  ChevronDown,
   ChevronRight,
   ExternalLink,
   PenLine,
+  Pill,
   Store,
   Toilet,
   Utensils,
@@ -19,9 +21,10 @@ import type { Shop, Shops } from "./shops";
 import { proofOf, score, type Sight } from "./sights";
 
 const kinds = [
-  { kind: "store", label: "편의점", icon: <Store /> },
+  { kind: "store", label: "가게", icon: <Store /> },
   { kind: "food", label: "밥집", icon: <Utensils /> },
   { kind: "toilet", label: "화장실", icon: <Toilet /> },
+  { kind: "pharmacy", label: "약국", icon: <Pill /> },
 ] as const;
 
 export function distance(km: number) {
@@ -114,21 +117,38 @@ export function RoadAhead({
       </div>
       <ul className="diorama-shops" hidden={!ahead.length}>
         {kinds.map(({ kind, label, icon }) => {
-          const shop = shops?.[kind];
-          if (shops && shop === undefined) return null;
+          const found = shops?.[kind];
+          if (shops && !found) return null;
           return (
             <li key={kind}>
-              {icon}
-              {shop ? (
-                <a href={shop.url} target="_blank" rel="noreferrer">
-                  <b>{shop.name}</b>
-                  <ExternalLink aria-label="카카오맵에서 열기" />
-                  <Reach {...shop} />
-                </a>
+              {found?.length ? (
+                // Closed it tells the next one, open it lists the next few.
+                <details name="shops">
+                  <summary>
+                    {icon}
+                    <b>{found[0].name}</b>
+                    <strong>{label}</strong>
+                    <ChevronDown />
+                    <Reach {...found[0]} />
+                  </summary>
+                  {found.map((shop) => (
+                    <a
+                      key={shop.url}
+                      href={shop.url}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <b>{shop.name}</b>
+                      <ExternalLink aria-label="카카오맵에서 열기" />
+                      <Reach {...shop} />
+                    </a>
+                  ))}
+                </details>
               ) : (
-                <span>
+                <p>
+                  {icon}
                   {label} {shops ? "못 찾았어요" : "찾는 중"}
-                </span>
+                </p>
               )}
             </li>
           );

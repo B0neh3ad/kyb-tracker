@@ -606,15 +606,29 @@
 .diorama-road .diorama-shops {
   padding-bottom: 8px;
 }
-.diorama-shops li,
-.diorama-shops a {
+.diorama-shops summary,
+.diorama-shops a,
+.diorama-road .diorama-shops p {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  height: 36px;
+  margin: 0;
 }
-.diorama-shops li {
-  height: 34px;
+.diorama-road .diorama-shops p {
+  color: #62796f;
+}
+.diorama-shops summary {
+  cursor: pointer;
+  list-style: none;
+}
+.diorama-shops summary::-webkit-details-marker,
+.diorama-shops strong,
+.diorama-shops [open] summary > :is(b, small) {
+  display: none;
+}
+.diorama-shops [open] strong {
+  display: block;
 }
 .diorama-shops svg {
   flex: none;
@@ -622,32 +636,34 @@
   height: 18px;
   color: var(--green);
 }
-.diorama-shops a {
-  flex: 1;
-  height: 100%;
-}
-.diorama-shops a svg {
-  width: 13px;
-  height: 13px;
-  margin: 0 auto 0 -3px;
+.diorama-shops :is(a svg, summary svg ~ svg) {
+  width: 14px;
+  height: 14px;
+  margin-left: -3px;
   color: #62796f;
+}
+.diorama-shops [open] summary svg ~ svg {
+  rotate: 180deg;
+}
+.diorama-shops a {
+  padding-left: 26px;
 }
 .diorama-shops b {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.diorama-shops span {
-  color: #62796f;
+.diorama-road .diorama-shops small {
+  margin-left: auto;
 }
-.diorama-road details {
+.diorama-road > details {
   padding-top: 10px;
   border-top: 1px solid #e6ede9;
   color: #4d6b62;
   font-size: 12px;
   line-height: 1.45;
 }
-.diorama-road details[open] summary {
+.diorama-road > details[open] summary {
   margin-bottom: 8px;
 }
 /* Room to keep the time bar in reach. */
