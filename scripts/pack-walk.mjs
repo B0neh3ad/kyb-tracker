@@ -126,6 +126,14 @@ function pack(routes, primary) {
     anchors.push(kept.length - 1);
     prev = end;
   }
+  if (primary) {
+    // The saved routes split at Eoheul-ri. Move only the overnight goal
+    // to the Kkotbatyangji-gil junction in Hoenggye, before the summit.
+    const junction = { x: 128.70881, y: 37.68371 };
+    const stop = kept.find((point) => distance(point, junction) < 3);
+    assert(stop, "Missing Hoenggye junction on the walking route");
+    goals[29 - 22] = goal(stop);
+  }
   const data = [],
     blocks = [];
   let x = 0,

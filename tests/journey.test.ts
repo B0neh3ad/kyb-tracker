@@ -21,7 +21,7 @@ function sample(at: string, meters: number) {
 test("match the scheduled distances at all nine packed day boundaries", () => {
   assert.deepEqual(
     goals.map(({ meters }) => Number(plannedKm(meters).toFixed(1))),
-    [53, 85, 120.8, 130.6, 148.9, 186.9, 211.8, 241.8, 259.8],
+    [53, 85, 120.8, 132.6, 152.4, 178.9, 197.6, 214.5, 245.7],
   );
   assert.equal(plannedKm((goals[0].meters + goals[1].meters) / 2), 69);
   assert.equal(plannedKm(0).toFixed(1), "33.8");
@@ -44,13 +44,13 @@ test("Dec 24 follows the direct road to Hoengseong and Dec 25 starts there", () 
   const arrival = journeyProgress([start, gonggeun, town])!;
   assert.equal(arrival.daily, arrival.goal);
   assert.equal(arrival.goal.toFixed(1), "35.8");
-  assert.equal(arrival.total.toFixed(1), "259.8");
+  assert.equal(arrival.total.toFixed(1), "245.7");
   const next = { ...town, at: sample("25T10:00", 35717).at };
   const finish = { ...sample("25T13:00", 47533), ...goals[3] };
   const following = journeyProgress([town, next, finish])!;
-  assert.equal(following.goal.toFixed(1), "9.8");
+  assert.equal(following.goal.toFixed(1), "11.8");
   assert.equal(following.daily, following.goal);
-  assert.equal(following.km, 130.6);
+  assert.equal(following.km, 132.6);
 });
 
 test("use the live forecast speed even when earlier reports make the daily average different", () => {
@@ -176,4 +176,27 @@ test("a sparse road interval supplies the same speed to the card and the moving 
   const speed = currentSpeed(journeyProgress(points)!.forecast, now);
   assert.equal(speed?.toFixed(1), "4.5");
   assert.equal(project(planWalk(points)!, now)?.speed, speed);
+});
+
+test("Hoenggye ends Dec 29 and the sunrise walk counts toward Dec 30 before forecasts resume", () => {
+  const jinbu = { ...sample("29T10:00", 0), ...goals[6] };
+  const town = { ...sample("29T16:00", 0), ...goals[7] };
+  const arrival = journeyProgress([jinbu, town])!;
+  assert.equal(arrival.leg, "진부 → 횡계");
+  assert.equal(arrival.goal.toFixed(1), "16.9");
+  assert.equal(arrival.daily, arrival.goal);
+  const next = { ...town, at: sample("30T05:30", 0).at };
+  const summit = {
+    ...sample("30T07:30", 186100),
+    lat: 37.68472,
+    lng: 128.75773,
+  };
+  const morning = journeyProgress([town, next, summit])!;
+  assert.equal(morning.goal.toFixed(1), "31.2");
+  assert.ok(Math.abs(morning.daily! - 5) < 0.1);
+  assert.equal(morning.forecast, null);
+  const finish = { ...sample("30T17:00", 0), ...goals[8] };
+  const done = journeyProgress([town, next, summit, finish])!;
+  assert.equal(done.daily, done.goal);
+  assert.equal(done.km, done.total);
 });
