@@ -2585,3 +2585,102 @@ button.record-info:disabled {
 .map-canvas div:has(> .marker:not(.past)) {
   pointer-events: none;
 }
+
+.goal-anchor {
+  width: 0;
+  height: 0;
+  position: relative;
+  font-family: var(--app-font);
+}
+.goal-anchor button {
+  position: absolute;
+  font-family: var(--app-font);
+  touch-action: manipulation;
+}
+.goal-pin {
+  --edge: 34px;
+  --gap: 10px;
+  bottom: -7px;
+  right: calc(-1 * var(--edge));
+  padding-bottom: calc(var(--gap) + 7px);
+  color: white;
+  pointer-events: none;
+}
+.goal-pin[data-below="true"] {
+  bottom: auto;
+  top: -7px;
+  padding: calc(var(--gap) + 7px) 0 0;
+}
+.goal-pin[data-below="true"]::before {
+  top: 7px;
+  bottom: auto;
+}
+.goal-pin[data-below="true"]::after {
+  top: 0;
+  bottom: auto;
+}
+.goal-pin span {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 13px;
+  padding: 8px 10px;
+  font: 750 13px/1.25 var(--app-font);
+  background: #ae364f;
+  box-shadow: 0 3px 12px #142c2633;
+}
+.goal-pin::before,
+.goal-pin::after {
+  position: absolute;
+  content: "";
+  background: #ae364f;
+}
+.goal-pin::before {
+  width: 2px;
+  height: var(--gap);
+  bottom: 7px;
+  right: calc(var(--edge) - 1px);
+}
+.goal-pin::after {
+  pointer-events: auto;
+  right: calc(var(--edge) - 7px);
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #142c2633;
+}
+.goal-detail {
+  position: absolute;
+  z-index: 8;
+  bottom: var(--chat-bottom);
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px 8px 14px;
+  background: white;
+  color: var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 3px 14px #142c2633;
+  max-width: calc(100% - 80px);
+  font-size: 14px;
+}
+.goal-detail small {
+  display: block;
+  color: #526d63;
+  margin-top: 2px;
+  font-size: 12px;
+}
+.goal-detail > svg {
+  color: #ae364f;
+}
+.goal-detail button {
+  width: 44px;
+  height: 44px;
+}
+.map:has(.goal-detail) :is(.recent-donor, .chat-toggle) {
+  visibility: hidden;
+}

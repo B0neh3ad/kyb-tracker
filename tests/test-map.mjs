@@ -245,6 +245,10 @@ try {
   console.log("Speed preference verified on both forecast markers");
   // Keep both dialogs open across KST midnight, without a new track.
   const midnight = Date.parse("2026-12-23T00:00:00+09:00");
+  // The SDK detaches off-screen overlays. Frame both destinations before
+  // opening the dialogs so the rollover can be checked without recentering.
+  points[0].lng = 127.35;
+  points.at(-1).lng = 127.73;
   now = midnight - 1;
   journey = {
     at: points.at(-1).at,
@@ -257,6 +261,10 @@ try {
   };
   await page.clock.setFixedTime(now);
   await page.goto(site, { waitUntil: "domcontentloaded" });
+  await page.locator(".marker").first().waitFor();
+  await click("전체 경로");
+  const goal = page.locator(".goal-pin");
+  assert.equal(await goal.innerText(), "오늘 목표 · 국수");
   await page.locator(".journey-summary").click();
   const detail = page.locator('dialog[aria-labelledby="journey-title"]');
   await detail.getByText("80.0%").waitFor();
@@ -267,6 +275,7 @@ try {
   const beforeMidnight = reports();
   await page.clock.setFixedTime(midnight);
   await selected.getByText("12.23").waitFor({ timeout: 2500 });
+  assert.equal(await goal.innerText(), "오늘 목표 · 단월");
   await click("전체 여정 닫기");
   assert.match(
     await detail.locator(".journey-leg").innerText(),

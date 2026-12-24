@@ -39,7 +39,9 @@ import {
   ShareControl,
   type AutoShare,
 } from "./auto-share";
-import { stamp, trip, type Geo } from "../lib/trip";
+import { dayIndex, stamp, trip, type Geo } from "../lib/trip";
+import { plannedGoal } from "../lib/daily-goal";
+import { GoalPin } from "./goal-pin";
 import { loadFont } from "./typography";
 import { forecastAge, recentWalk, walkingHours } from "../lib/walk-estimate";
 type Routes = typeof import("../lib/walk-routes");
@@ -568,6 +570,8 @@ export function MapView({
     window.addEventListener("keydown", escape);
     return () => window.removeEventListener("keydown", escape);
   }, [wide]);
+  const today = dayIndex(now);
+  const goal = liveTracker && p ? plannedGoal(today) : null;
   function fitAll() {
     const v = view.current;
     if (!v || points.length < 2) return;
@@ -580,6 +584,7 @@ export function MapView({
     if (v.projection) {
       for (const vertex of v.projection.getPath()) bounds.extend(vertex);
     }
+    if (goal) bounds.extend(new v.m.LatLng(goal.lat, goal.lng));
     const panel = el.current?.parentElement;
     const chat = panel?.querySelector(".recent-donor");
     const bottom =
@@ -596,7 +601,7 @@ export function MapView({
     v.map.setBounds(
       bounds,
       (top ? top + 24 : 75) + offset,
-      65,
+      goal ? 48 : 65,
       28 + bottom,
       34,
     );
@@ -1191,6 +1196,20 @@ export function MapView({
           showPins={!liveTracker || showNotes}
           canWrite={!!auto || !!test}
           test={test}
+        />
+      )}
+      {activeMap && !browsing && !failed && goal && (
+        <GoalPin
+          key={today}
+          view={activeMap}
+          goal={goal}
+          remaining={
+            journey &&
+            dayIndex(Date.parse(journey.at)) === today &&
+            journey.daily !== null
+              ? journey.goal - journey.daily
+              : null
+          }
         />
       )}
       {test?.controls}

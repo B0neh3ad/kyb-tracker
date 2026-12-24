@@ -56,6 +56,8 @@ function encode(value) {
   }
   return s + String.fromCharCode(63 + n);
 }
+// Keep the nine planned destinations available without loading the route chunk.
+const goals = [];
 function pack(routes, primary) {
   const p = [],
     dayEnds = [],
@@ -75,7 +77,9 @@ function pack(routes, primary) {
       }
       stops.push(p.length - 1);
     }
-    dayEnds.push(Math.round(p.at(-1).m * 10) / 10);
+    const { x, y, m } = p.at(-1);
+    dayEnds.push(Math.round(m * 10) / 10);
+    if (primary) goals.push({ lat: +y.toFixed(5), lng: +x.toFixed(5) });
   }
   assert(p.length > 1);
   // Pin the intermediate landmarks used in the replay to the nearest route vertex.
@@ -160,6 +164,10 @@ const alternatives = days.flatMap((routes) =>
   routes
     .filter((r) => r.summary.option !== "reco")
     .map((route) => pack([route], false)),
+);
+writeFileSync(
+  new URL("../lib/walk-goals.json", import.meta.url),
+  JSON.stringify(goals) + "\n",
 );
 const json = JSON.stringify([main, ...alternatives]);
 writeFileSync(new URL("../lib/walk-data.json", import.meta.url), json + "\n");
