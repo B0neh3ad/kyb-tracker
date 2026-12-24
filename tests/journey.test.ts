@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { dailyPlan, itinerary } from "../lib/itinerary";
+import { start, day, end } from "../lib/trip";
 import { journeyProgress, plannedKm } from "../lib/journey";
 import { currentSpeed } from "../lib/walk-estimate";
 import { dayEnds, planWalk, project } from "../lib/walk-routes";
@@ -33,8 +35,8 @@ test("use the live forecast speed even when earlier reports make the daily avera
   const j = journeyProgress(points)!;
   const at = Date.parse(j.at);
   const hour = 3600000;
-  assert.equal(j.goal, 32);
-  assert.equal(j.daily, j.km! - 53);
+  assert.equal(j.goal, 85 - j.km!);
+  assert.equal(j.daily, 0);
   assert.equal(currentSpeed(j.forecast, at + 1000), 4);
   assert.equal(
     currentSpeed(j.forecast, at + 1000),
@@ -81,4 +83,59 @@ test("reaching the beach completes the entire plan even ahead of schedule", () =
   ])!;
   assert.equal(j.km, j.total);
   assert.equal(j.daily, j.goal);
+});
+
+test("advance the plan at each KST midnight without a new track response", () => {
+  for (let i = 1; i < itinerary.length; i++) {
+    const midnight = start + i * day;
+    const j = journeyProgress([
+      { ...sample("23T12:00", 0), at: new Date(midnight - 1).toISOString() },
+    ])!;
+    const before = dailyPlan(j, midnight - 1);
+    assert.equal(before.label, "DAY " + i);
+    assert.equal(before.waiting, false);
+    for (const time of [midnight, midnight + 10 * 3600000]) {
+      assert.deepEqual(dailyPlan(j, time), {
+        label: "DAY " + (i + 1),
+        leg: itinerary[i][0],
+        date: "오늘",
+        waiting: true,
+        daily: 0,
+        goal: itinerary[i][1],
+      });
+    }
+  }
+  const old = journeyProgress([sample("23T21:00", 0)])!;
+  assert.equal(dailyPlan(old, end - 1).label, "DAY 10");
+  assert.equal(dailyPlan(old, end).date, "12.23");
+  assert.equal(dailyPlan(old, end).waiting, false);
+});
+
+test("start at the first matched public point of the day even before reaching yesterday's goal", () => {
+  const previous = sample("23T22:00", 0);
+  const marker = { ...sample("24T09:30", 0), markerOnly: true };
+  const detached = { ...sample("24T09:40", 0), lat: 37.8 };
+  const first = { ...sample("24T10:54", 100), lng: 127.42 };
+  const last = sample("24T11:10", 420);
+  const points = [previous, marker, detached, first];
+  const initial = journeyProgress(points)!;
+  assert.equal(initial.daily, 0);
+  assert.equal(initial.goal, 114.6 - initial.km!);
+  const j = journeyProgress([...points, last])!;
+  assert.ok(j.km! < 85 && j.daily! > 0);
+  assert.equal(j.daily, j.km! - initial.km!);
+  assert.equal(j.goal, initial.goal);
+  assert.equal(j.km, journeyProgress([last])!.km);
+  const today = dailyPlan(j, Date.parse(last.at));
+  assert.equal(today.waiting, false);
+  assert.equal(today.daily, j.daily);
+  assert.equal(today.label, "DAY 4");
+  assert.equal(
+    journeyProgress([
+      ...points,
+      last,
+      { ...first, at: sample("24T11:30", 500).at, lng: 127.419 },
+    ])!.daily,
+    0,
+  );
 });

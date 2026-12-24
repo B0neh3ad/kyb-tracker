@@ -8,6 +8,8 @@ const wake = 10,
   sleep = 23;
 const maxSpeed = 6;
 export const reportWindow = 15 * minute;
+const sparseWindow = 30 * minute;
+const minSample = 30_000;
 // A rolling 24 hours includes at most one day's worth of walking.
 export const maxTravelMeters = (sleep - wake) * maxSpeed * 1000;
 
@@ -25,16 +27,20 @@ export function recentWalk(points: PathPoint[]) {
   if (!walkingHours(at)) return null;
 
   let start = last;
+  let hasBends = false;
   for (let i = points.length - 2; i >= 0; i--) {
     const p = points[i];
     if (p.markerOnly) continue;
     const t = Date.parse(p.at);
+    const from = Date.parse(start.at);
+    // Reach further back only until we have enough time to measure speed.
+    const window = at - from < minSample ? sparseWindow : reportWindow;
     if (
       start.bridge ||
       p.segment !== last.segment ||
       !walkingHours(t) ||
-      t >= Date.parse(start.at) ||
-      at - t > reportWindow
+      t >= from ||
+      at - t > window
     )
       break;
     // Stop averaging at an abrupt turn. Otherwise the previous heading
@@ -48,12 +54,15 @@ export function recentWalk(points: PathPoint[]) {
         (last.lng - start.lng) * (start.lng - p.lng) * east * east;
       if (alignment <= 0) break;
     }
+    if (start.via?.length) hasBends = true;
     start = p;
     if (at - t >= 3 * minute) break;
   }
   const elapsed = at - Date.parse(start.at);
-  const meters = distance(start, last);
-  if (elapsed < 30_000 || meters < 30) return null;
+  // The recorded cumulative distance already includes matched road bends.
+  // Keep net displacement for raw grid samples to avoid counting GPS jitter.
+  const meters = hasBends ? last.meters - start.meters : distance(start, last);
+  if (elapsed < minSample || meters < 30) return null;
   const kmh = (meters * 3600) / elapsed;
   if (!Number.isFinite(kmh) || kmh < 0.6 || kmh > 10) return null;
   const speed = Math.min(maxSpeed, kmh);

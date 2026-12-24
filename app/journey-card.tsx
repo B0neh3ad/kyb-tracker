@@ -6,14 +6,15 @@ import {
   X,
   createLucideIcon,
 } from "lucide-react";
-import { departure } from "../lib/itinerary";
+import { dailyPlan, departure } from "../lib/itinerary";
 import type { Journey } from "../lib/journey";
 import { ItineraryButton } from "./itinerary-button";
 import { currentSpeed, walkingHours } from "../lib/walk-estimate";
-import { day, stamp, start, trip } from "../lib/trip";
+import { trip } from "../lib/trip";
 
 function percent(km: number | null, goal: number) {
-  return km === null ? "—" : ((100 * km) / goal).toFixed(1) + "%";
+  if (km === null) return "—";
+  return goal === 0 ? "100.0%" : ((100 * km) / goal).toFixed(1) + "%";
 }
 
 const SnuGate = createLucideIcon("SnuGate", [
@@ -101,12 +102,8 @@ export function JourneyCard({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [showDaily] = useState(() => localStorage.kybDaily !== "0");
-  const { km, total, daily, goal, leg, forecast, at } = journey;
-  const time = Date.parse(at);
-  const date =
-    Math.floor((time - start) / day) === Math.floor((now - start) / day)
-      ? "오늘"
-      : stamp(at).slice(0, 5);
+  const { km, total, forecast } = journey;
+  const { daily, goal, date, label, leg, waiting } = dailyPlan(journey, now);
   const overall = percent(km, total);
   const dailyPercent = percent(daily, goal);
   const speed = currentSpeed(forecast, now);
@@ -176,7 +173,7 @@ export function JourneyCard({
           <ItineraryButton now={now} className="journey-leg row gap-2">
             <Flag size={15} />
             <span>
-              {trip(time).label}　{leg}
+              {label}　{leg}
             </span>
             <ChevronRight className="ml-auto" size={16} />
           </ItineraryButton>
@@ -191,8 +188,11 @@ export function JourneyCard({
                     <JourneyBar value={dailyPercent} />
                   </div>
                   <small>
-                    계획상 {daily.toFixed(1)} / {goal} km ·{" "}
-                    {(goal - daily).toFixed(1)} km 남음
+                    {waiting
+                      ? "오늘의 첫 위치 기록을 기다리고 있어요."
+                      : goal === 0
+                        ? "계획한 도착 지점에 이미 도달했어요."
+                        : `첫 기록부터 ${daily.toFixed(1)} / ${goal.toFixed(1)} km · ${(goal - daily).toFixed(1)} km 남음`}
                   </small>
                 </>
               )}

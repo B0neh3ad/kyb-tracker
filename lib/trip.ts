@@ -1,8 +1,11 @@
 export const start = Date.parse("2026-12-21T00:00:00+09:00"),
   day = 86400000,
   end = start + 10 * day;
+export function dayIndex(time: number) {
+  return Math.floor((time - start) / day);
+}
 export function trip(now: number) {
-  const n = Math.floor((now - start) / day) + 1;
+  const n = dayIndex(now) + 1;
   return {
     label: n < 1 ? "출발 전" : "DAY " + Math.min(10, n),
     ended: now >= end,

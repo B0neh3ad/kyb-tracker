@@ -85,7 +85,49 @@ test("expire after 24 wall-clock hours but exclude the KST night from movement",
   assert.equal(forecastAge(walk, noon + 24 * hour), null);
 });
 test("a 24-hour horizon does not extend the speed sample or the trip", () => {
-  assert.equal(recentWalk(pathFrom([point(-901, -901), point(0, 0)])), null);
+  assert.equal(recentWalk(pathFrom([point(-1801, -1801), point(0, 0)])), null);
   const last = Date.parse("2026-12-30T15:00:00+09:00");
   assert.equal(forecastAge(recentWalk(pair(last)), last + 20 * 3600000), null);
+});
+
+test("use up to 30 minutes for sparse reports without diluting a fresh pair", () => {
+  for (const gap of [901, 960, 1800]) {
+    const points = pathFrom([point(-gap, -gap), point(0, 0)]);
+    assert.equal(recentWalk(points)?.speed, 3.6);
+    points[1].bridge = true;
+    assert.equal(recentWalk(points), null);
+  }
+  const sparse = point(-1200, -600);
+  assert.equal(
+    recentWalk(pathFrom([sparse, point(-10, -10), point(0, 0)]))?.speed,
+    1.8,
+  );
+  assert.equal(
+    recentWalk(pathFrom([sparse, point(-90, -100), point(0, 0)]))?.speed,
+    4,
+  );
+  assert.equal(
+    recentWalk(
+      pathFrom([point(-960, -960, kst("10:15")), point(0, 0, kst("10:15"))]),
+    ),
+    null,
+  );
+});
+
+test("measure speed along recorded bends without changing the heading", () => {
+  const points = pathFrom([point(-960, -1000), point(0, 0)], (start, end) => ({
+    start,
+    end,
+    via: [
+      {
+        lat: 37 - 500 / 111200,
+        lng: 127 + 300 / (111200 * Math.cos((37 * Math.PI) / 180)),
+      },
+    ],
+  }));
+  const walk = recentWalk(points)!;
+  assert.ok(points[1].meters > 1000);
+  assert.equal(walk.speed, (points[1].meters * 3600) / 960000);
+  assert.ok(walk.latPerMs > 0);
+  assert.equal(walk.lngPerMs, 0);
 });
