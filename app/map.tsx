@@ -40,8 +40,9 @@ import {
   type AutoShare,
 } from "./auto-share";
 import { dayIndex, stamp, trip, type Geo } from "../lib/trip";
+import { approachFor } from "../lib/approach";
 import { plannedGoal } from "../lib/daily-goal";
-import { GoalPin } from "./goal-pin";
+import { TripPins } from "./goal-pin";
 import { loadFont } from "./typography";
 import { forecastAge, recentWalk, walkingHours } from "../lib/walk-estimate";
 type Routes = typeof import("../lib/walk-routes");
@@ -572,10 +573,13 @@ export function MapView({
   }, [wide]);
   const today = dayIndex(now);
   const goal = liveTracker && p ? plannedGoal(today) : null;
+  const approach = liveTracker ? approachFor(points[0]) : null;
   function fitAll() {
     const v = view.current;
     if (!v || points.length < 2) return;
     const bounds = new v.m.LatLngBounds();
+    for (const point of approach ?? [])
+      bounds.extend(new v.m.LatLng(point.lat, point.lng));
     for (const point of points) {
       bounds.extend(new v.m.LatLng(point.lat, point.lng));
       for (const bend of point.via ?? [])
@@ -750,6 +754,7 @@ export function MapView({
           }),
         );
     }
+    if (approach) draw([...approach.map(pos), pos(points[0])]);
     let line: any[] = [];
     const route = points.filter((point) => !point.markerOnly);
     for (let i = 0; i < route.length; i++) {
@@ -797,7 +802,17 @@ export function MapView({
       v.projection = v.forecastPin = v.overlay = v.forecastCenter = null;
       v.vertices = v.plan = null;
     };
-  }, [activeMap, p, liveTracker, preview, past, open, animate, forecast]);
+  }, [
+    activeMap,
+    p,
+    liveTracker,
+    preview,
+    past,
+    open,
+    animate,
+    forecast,
+    approach,
+  ]);
 
   // When the turtle moves to the forecast, keep a timestamped pin at
   // the last report even if routine waypoints are hidden. Its identity
@@ -1198,10 +1213,11 @@ export function MapView({
           test={test}
         />
       )}
-      {activeMap && !browsing && !failed && goal && (
-        <GoalPin
+      {activeMap && !browsing && !failed && (goal || approach) && (
+        <TripPins
           key={today}
           view={activeMap}
+          origin={approach?.[0]}
           goal={goal}
           remaining={
             journey &&

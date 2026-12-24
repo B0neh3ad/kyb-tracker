@@ -1,3 +1,4 @@
+import { decodeWalk } from "./decode-walk";
 // This module and the generated geometry are one lazy, content-hashed chunk.
 import packed from "./walk-data.json";
 import { distance, type Geo } from "./trip";
@@ -12,28 +13,7 @@ import {
 type Vertex = Geo & { meters: number };
 type Walk = NonNullable<ReturnType<typeof recentWalk>>;
 function decode({ data, blocks, anchors }: (typeof packed)[number]) {
-  let cursor = 0,
-    x = 0,
-    y = 0,
-    m = 0;
-  function delta() {
-    let n = 0,
-      shift = 0,
-      b;
-    do {
-      b = data.charCodeAt(cursor++) - 63;
-      n |= (b & 31) << shift;
-      shift += 5;
-    } while (b >= 32);
-    return n & 1 ? ~(n >>> 1) : n >>> 1;
-  }
-  const points: Vertex[] = [];
-  while (cursor < data.length) {
-    x += delta();
-    y += delta();
-    m += delta();
-    points.push({ lng: x / 1e5, lat: y / 1e5, meters: m / 10 });
-  }
+  const points = decodeWalk(data);
   return { points, blocks, anchors: anchors.map((i) => points[i]) };
 }
 type Route = ReturnType<typeof decode>;
