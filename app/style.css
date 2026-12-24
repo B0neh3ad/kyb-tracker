@@ -2542,7 +2542,7 @@ button.record-info:disabled {
 .report-time {
   left: var(--shift, 0px);
   position: relative;
-  bottom: 18px;
+  bottom: var(--lift, 18px);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -2564,11 +2564,21 @@ button.record-info:disabled {
   content: "";
   position: absolute;
   bottom: -4px;
-  left: calc(50% - 5px - var(--shift, 0px));
+  left: clamp(6px, 50% - 5px - var(--shift, 0px), 100% - 16px);
   width: 10px;
   height: 10px;
   background: white;
   transform: rotate(45deg);
+}
+.report-time[data-side="below"]::after {
+  top: -4px;
+}
+.report-time:is([data-side="right"], [data-side="left"])::after {
+  top: calc(50% - 5px);
+  left: -4px;
+}
+.report-time[data-side="left"]::after {
+  left: calc(100% - 6px);
 }
 .map-canvas div:has(> .report-time),
 .map-canvas div:has(> .marker:not(.past)) {
