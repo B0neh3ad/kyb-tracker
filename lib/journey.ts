@@ -1,21 +1,17 @@
 import type { PathPoint } from "./path";
 import { day, dayIndex, start, trip } from "./trip";
 import goals from "./walk-goals.json";
-import { originalEnds, planWalk, routeMeters } from "./walk-routes";
+import { planWalk, routeMeters } from "./walk-routes";
 import { itinerary, total } from "./itinerary";
 
-// Moving the overnight boundary must not change progress at a given location.
-// The original routes still split at Seowon (29.6 km + 28.4 km).
-const originalKm: number[] = itinerary.map(([, km]) => km);
-originalKm.splice(3, 2, 29.6, 28.4);
-
+// Scale each packed day to the distance shown in the itinerary.
 export function plannedKm(meters: number) {
   let km: number = itinerary[0][1];
-  for (const [i, end] of originalEnds.entries()) {
-    const length = originalKm[i + 1];
+  for (const [i, { meters: end }] of goals.entries()) {
+    const length = itinerary[i + 1][1];
     if (meters < end) {
       if (!i) return km + length - (end - meters) / 1000;
-      const from = originalEnds[i - 1];
+      const from = goals[i - 1].meters;
       return km + (length * (meters - from)) / (end - from);
     }
     km += length;
