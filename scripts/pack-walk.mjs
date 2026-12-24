@@ -6,10 +6,13 @@ import assert from "node:assert/strict";
 
 const source = process.argv[2];
 if (!source) throw Error("Usage: node scripts/pack-walk.mjs <directory>");
+const approach = process.argv[3] === "--approach";
 const days = Array.from(
-  { length: 9 },
+  { length: approach ? 2 : 9 },
   (_, i) =>
-    JSON.parse(readFileSync(join(source, 22 + i + ".json"), "utf8")).routes,
+    JSON.parse(
+      readFileSync(join(source, (approach ? 21 : 22) + i + ".json"), "utf8"),
+    ).routes,
 );
 const east = 88000,
   north = 111195;
@@ -68,7 +71,7 @@ function pack(routes, primary) {
         if (!step.path) continue;
         for (const pair of step.path.trim().split(/\s+/)) {
           const [x, y] = pair.split(",").map(Number);
-          assert(x > 127 && x < 130 && y > 37 && y < 39);
+          assert(x > (approach ? 126 : 127) && x < 130 && y > 37 && y < 39);
           const last = p.at(-1);
           const gap = last ? distance(last, { x, y }) : 0;
           if (last && gap < 0.1) continue;
@@ -156,10 +159,18 @@ function pack(routes, primary) {
     dayEnds: primary ? dayEnds : undefined,
   };
 }
-const main = pack(
-  days.map((routes) => routes.find((r) => r.summary.option === "reco")),
-  true,
+const recommended = days.map((routes) =>
+  routes.find((r) => r.summary.option === "reco"),
 );
+if (approach) {
+  const { data } = pack(recommended, false);
+  writeFileSync(
+    new URL("../lib/approach.json", import.meta.url),
+    JSON.stringify(data) + "\n",
+  );
+  process.exit(0);
+}
+const main = pack(recommended, true);
 const alternatives = days.flatMap((routes) =>
   routes
     .filter((r) => r.summary.option !== "reco")

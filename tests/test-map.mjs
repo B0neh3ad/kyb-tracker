@@ -285,6 +285,32 @@ try {
   await detail.getByText(/첫 위치 기록/).waitFor();
   assert.equal(reports(), beforeMidnight);
   console.log("KST date, itinerary and progress updated without a new report");
+  const origin = page.getByRole("button", { name: "출발 서울대 정문" });
+  assert.equal(await origin.count(), 0);
+  // Replay the first public report and one later point on the same route.
+  points.splice(
+    0,
+    points.length,
+    {
+      ...points[0],
+      lat: 37.540468,
+      lng: 127.254237,
+      at: "2026-12-22T04:33:15.284Z",
+    },
+    { ...points.at(-1), at: "2026-12-22T13:30:00.000Z" },
+  );
+  await page.goto(site, { waitUntil: "domcontentloaded" });
+  await page.locator(".marker").first().waitFor();
+  await click("전체 경로");
+  await origin.tap();
+  const pinInfo = page.locator(".goal-detail");
+  assert.match(await pinInfo.innerText(), /네이버 지도/);
+  await goal.locator("span").tap();
+  assert.equal(await pinInfo.count(), 1);
+  assert.match(await pinInfo.innerText(), /오늘 목표/);
+  await page.keyboard.press("Escape");
+  await pinInfo.waitFor({ state: "hidden" });
+  console.log("Departure and goal pin details verified");
   assert.deepEqual(errors, []);
   console.log(
     "Private admin map, access, routes, notes, GPS and reset verified",

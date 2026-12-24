@@ -2,23 +2,17 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Flag, X } from "lucide-react";
 import type { DailyGoal } from "../lib/daily-goal";
-import { day, stamp, start } from "../lib/trip";
+import { departure } from "../lib/itinerary";
+import { day, stamp, start, type Geo } from "../lib/trip";
 import type { Data } from "./ui";
 import { markerMovedEvent } from "./point-notes";
 
-export function GoalPin({
-  view,
-  goal,
-  remaining,
-}: {
-  view: Data;
-  goal: DailyGoal;
-  remaining: number | null;
-}) {
-  const [open, setOpen] = useState(false);
+function useAnchor(view: Data, point?: Geo | null) {
   const [host, setHost] = useState<HTMLDivElement>();
-  const { lat, lng, destination, index } = goal;
+  const lat = point?.lat,
+    lng = point?.lng;
   useEffect(() => {
+    if (lat === undefined || lng === undefined) return;
     const element = document.createElement("div");
     element.className = "goal-anchor";
     const overlay = new view.m.CustomOverlay({
@@ -33,6 +27,23 @@ export function GoalPin({
       overlay.setMap(null);
     };
   }, [view, lat, lng]);
+  return point ? host : undefined;
+}
+
+export function TripPins({
+  view,
+  origin,
+  goal,
+  remaining,
+}: {
+  view: Data;
+  origin?: Geo;
+  goal: DailyGoal | null;
+  remaining: number | null;
+}) {
+  const [open, setOpen] = useState<"origin" | "goal" | null>(null);
+  const originHost = useAnchor(view, origin);
+  const host = useAnchor(view, goal);
 
   useEffect(() => {
     if (!host) return;
@@ -64,7 +75,7 @@ export function GoalPin({
       let above = 10,
         below = 14;
       for (const obstacle of canvas.querySelectorAll(
-        ".marker, .marker.projected span, .forecast-pin, .note-popover",
+        ".marker, .marker.projected span, .forecast-pin, .note-popover, .origin-pin",
       )) {
         const rect = obstacle.getBoundingClientRect();
         if (rect.right < left - 6 || rect.left > right + 6) continue;
@@ -98,18 +109,18 @@ export function GoalPin({
       m.event.removeListener(map, "idle", schedule);
       canvas.removeEventListener(markerMovedEvent, schedule);
     };
-  }, [view, host]);
+  }, [view, host, originHost]);
 
   useEffect(() => {
     if (!open) return;
     function outside(e: PointerEvent) {
       if (!(e.target as Element).closest(".goal-anchor, .goal-detail"))
-        setOpen(false);
+        setOpen(null);
     }
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
-        setOpen(false);
+        setOpen(null);
       }
     }
     document.addEventListener("pointerdown", outside, true);
@@ -119,39 +130,65 @@ export function GoalPin({
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
-  if (!host) return null;
-  const date = stamp(start + index * day).slice(0, 5);
+  const fromStart = open === "origin";
   return (
     <>
-      {createPortal(
-        <button
-          type="button"
-          className="goal-pin"
-          aria-label={"오늘 목표 " + destination}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          <span>
+      {originHost &&
+        createPortal(
+          <button
+            type="button"
+            className="origin-pin"
+            aria-label={"출발 " + departure}
+            aria-expanded={fromStart}
+            onClick={() => setOpen(fromStart ? null : "origin")}
+          >
             <Flag size={16} />
-            오늘 목표 · {destination}
-          </span>
-        </button>,
-        host,
-      )}
-      {open && (
-        <div className="goal-detail" role="status">
+            출발
+          </button>,
+          originHost,
+        )}
+      {host &&
+        goal &&
+        createPortal(
+          <button
+            type="button"
+            className="goal-pin"
+            aria-label={"오늘 목표 " + goal.destination}
+            aria-expanded={open === "goal"}
+            onClick={() => setOpen(open === "goal" ? null : "goal")}
+          >
+            <span>
+              <Flag size={16} />
+              오늘 목표 · {goal.destination}
+            </span>
+          </button>,
+          host,
+        )}
+      {open && (fromStart ? originHost : host) && (
+        <div className="goal-detail" data-pin={open} role="status">
           <Flag size={20} />
-          <div>
-            <b>오늘 목표 · {destination}</b>
-            <small>
-              {date} 계획
-              {remaining !== null && ` · ${remaining.toFixed(1)} km 남음`}
-            </small>
-          </div>
+          {fromStart ? (
+            <div>
+              <b>
+                {departure} · {stamp(start).slice(0, 5)} 출발
+              </b>
+              <small>첫 기록까지는 네이버 지도 도보 경로로 추정했어요.</small>
+            </div>
+          ) : (
+            goal && (
+              <div>
+                <b>오늘 목표 · {goal.destination}</b>
+                <small>
+                  {stamp(start + goal.index * day).slice(0, 5)} 계획
+                  {remaining !== null && ` · ${remaining.toFixed(1)} km 남음`}
+                </small>
+              </div>
+            )
+          )}
           <button
             aria-label="지점 정보 닫기"
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={() => setOpen(null)}
           >
             <X size={18} />
           </button>
