@@ -1,3 +1,4 @@
+import type { Geo } from "../../lib/trip";
 import type { Spot } from "../../lib/voyage";
 import { clamp, lerp, toScene } from "./projection";
 
@@ -42,6 +43,25 @@ export class Track {
       sum.lng += p.lng / 5;
     }
     return sum;
+  }
+
+  // Where the road comes closest to a place, and how far away it is there.
+  near(place: Geo) {
+    const { x, z } = toScene(place);
+    let km = 0,
+      away = Infinity;
+    for (let i = 1; i < this.vertices.length; i++) {
+      const a = this.vertices[i - 1],
+        b = this.vertices[i];
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const f = clamp(
+        ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1),
+      );
+      const d = Math.hypot(a.x + dx * f - x, a.z + dz * f - z);
+      if (d < away) [away, km] = [d, lerp(a.km, b.km, f)];
+    }
+    return { km, away };
   }
 
   // Yaw of a model that faces south (+z) when it is not turned.

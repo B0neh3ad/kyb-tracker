@@ -22,17 +22,24 @@ export class Rig {
   private yaw = 0;
   private pitch = 0;
   private zoom = 1;
+  // The visitor has turned the camera since the last change of view.
+  held = false;
 
   constructor(private readonly ground: Ground) {}
 
   drag(x: number, y: number) {
+    this.held = true;
     this.yaw -= x * 0.006;
     this.pitch = clamp(this.pitch + y * 0.004, -0.5, 1);
+  }
+  spin(by: number) {
+    this.yaw += by;
   }
   scale(by: number) {
     this.zoom = clamp(this.zoom * by, 0.45, 3.2);
   }
   reset() {
+    this.held = false;
     this.yaw = this.pitch = 0;
     this.zoom = 1;
   }
@@ -98,6 +105,49 @@ export class Rig {
       y: turtle.y + turtle.size * lerp(0.62, 1.32, low),
       z: turtle.z,
       fov: lerp(46, 58, low * Math.min(1, 1 / aspect)),
+    };
+  }
+
+  // The turtle and a sight next to each other.
+  beside(
+    turtle: { x: number; y: number; z: number },
+    sight: { x: number; z: number },
+    road: number,
+    aspect: number,
+  ): Pose {
+    const x = sight.x - turtle.x,
+      z = sight.z - turtle.z;
+    const across = Math.atan2(x, -z);
+    // Look at them from the side that is closer to the direction of the road.
+    const [yaw] = [across - 1.1, across + 1.1].toSorted(
+      (a, b) => Math.abs(turn(road, a)) - Math.abs(turn(road, b)),
+    );
+    return {
+      yaw,
+      pitch: 0.17,
+      distance: (Math.hypot(x, z) + 1.6) * (aspect < 1 ? 3.8 : 2.7),
+      x: turtle.x + x * 0.55,
+      // On phones a card covers the lower half.
+      y: turtle.y + (aspect < 1 ? 0.6 : 2),
+      z: turtle.z + z * 0.55,
+      fov: 46,
+    };
+  }
+
+  // Low behind a small turtle, so that the mountains stand tall around it.
+  among(
+    turtle: { x: number; y: number; z: number; size: number },
+    yaw: number,
+    aspect: number,
+  ): Pose {
+    return {
+      yaw,
+      pitch: 0.05,
+      distance: 8.6,
+      x: turtle.x,
+      y: turtle.y + turtle.size * 1.6,
+      z: turtle.z,
+      fov: aspect < 1 ? 54 : 44,
     };
   }
 
