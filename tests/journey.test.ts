@@ -5,7 +5,7 @@ import { start, day, end } from "../lib/trip";
 import { journeyProgress, plannedKm } from "../lib/journey";
 import goals from "../lib/walk-goals.json";
 import { currentSpeed } from "../lib/walk-estimate";
-import { originalEnds, planWalk, project } from "../lib/walk-routes";
+import { planWalk, project, routeMeters } from "../lib/walk-routes";
 
 function sample(at: string, meters: number) {
   return {
@@ -20,34 +20,37 @@ function sample(at: string, meters: number) {
 
 test("match the scheduled distances at all nine packed day boundaries", () => {
   assert.deepEqual(
-    originalEnds.map((m) => Number(plannedKm(m).toFixed(1))),
-    [53, 85, 114.6, 143, 161.3, 199.3, 224.2, 254.2, 272.2],
+    goals.map(({ meters }) => Number(plannedKm(meters).toFixed(1))),
+    [53, 85, 120.8, 130.6, 148.9, 186.9, 211.8, 241.8, 259.8],
   );
-  assert.equal(plannedKm((originalEnds[0] + originalEnds[1]) / 2), 69);
+  assert.equal(plannedKm((goals[0].meters + goals[1].meters) / 2), 69);
   assert.equal(plannedKm(0).toFixed(1), "33.8");
 });
 
-test("Dec 24 continues past Seowon to Hoengseong, then Dec 25 ends at Saemal", () => {
-  const start = { ...sample("24T08:00", 0), ...goals[1] };
-  const seowon = {
-    ...sample("24T14:00", 26000),
-    lat: 37.48688,
-    lng: 127.85053,
+test("Dec 24 follows the direct road to Hoengseong and Dec 25 starts there", () => {
+  const start = { ...sample("24T10:00", 0), ...goals[1] };
+  const gonggeun = {
+    ...sample("24T16:00", 24945),
+    lat: 37.52654,
+    lng: 127.90302,
   };
-  const town = { ...sample("24T20:00", 48500), ...goals[2] };
-  const midway = journeyProgress([start, seowon])!;
-  assert.equal(midway.km, 114.6);
-  assert.ok(midway.daily! < midway.goal);
-  const arrival = journeyProgress([start, seowon, town])!;
+  const town = { ...sample("24T20:00", 35717), ...goals[2] };
+  const midway = journeyProgress([start, gonggeun])!;
+  assert.equal(midway.leg, "단월 → 청운 → 횡성읍");
+  assert.equal(midway.daily?.toFixed(1), "25.0");
+  assert.equal((midway.goal - midway.daily!).toFixed(1), "10.8");
+  // The old waypoint at Seowon township office is outside the new corridor.
+  assert.equal(routeMeters({ lat: 37.48688, lng: 127.85053 }), null);
+  const arrival = journeyProgress([start, gonggeun, town])!;
   assert.equal(arrival.daily, arrival.goal);
-  assert.equal(arrival.goal.toFixed(1), "48.2");
-  assert.equal(arrival.total.toFixed(1), "272.2");
-  const next = { ...town, at: sample("25T10:00", 48500).at };
-  const finish = { ...sample("25T13:00", 60300), ...goals[3] };
+  assert.equal(arrival.goal.toFixed(1), "35.8");
+  assert.equal(arrival.total.toFixed(1), "259.8");
+  const next = { ...town, at: sample("25T10:00", 35717).at };
+  const finish = { ...sample("25T13:00", 47533), ...goals[3] };
   const following = journeyProgress([town, next, finish])!;
   assert.equal(following.goal.toFixed(1), "9.8");
   assert.equal(following.daily, following.goal);
-  assert.equal(following.km, 143);
+  assert.equal(following.km, 130.6);
 });
 
 test("use the live forecast speed even when earlier reports make the daily average different", () => {

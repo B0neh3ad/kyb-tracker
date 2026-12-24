@@ -95,3 +95,11 @@ test("continue along the road beyond 1.5 km, resume in the morning and expire", 
   assert.equal(project(plan, noon + 24 * hour - 1)?.stopped, false);
   assert.equal(project(plan, noon + 24 * hour), null);
 });
+
+test("the direct forecast continues east through Yuhyeon to Gonggeun", () => {
+  const at = Date.parse("2026-12-24T14:00:00+09:00");
+  const plan = planWalk(pair(127.81278, 37.5268, at))!;
+  assert.equal(plan.kind, "route");
+  const later = project(plan, at + 2 * 3600000)!;
+  assert.ok(distance(later, { lat: 37.52654, lng: 127.90302 }) < 500);
+});

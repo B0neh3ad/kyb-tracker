@@ -252,7 +252,7 @@ try {
   now = midnight - 1;
   journey = {
     at: points.at(-1).at,
-    total: 272.2,
+    total: 259.8,
     km: 48,
     daily: 20,
     goal: 25,
@@ -271,6 +271,7 @@ try {
   await detail.locator(".journey-leg").click();
   const selected = page.locator('li[aria-current="date"]');
   await selected.getByText("12.22").waitFor();
+  await page.getByText("10일 · 259.8 km", { exact: true }).waitFor();
   const reports = () => calls.filter((a) => a === "track").length;
   const beforeMidnight = reports();
   await page.clock.setFixedTime(midnight);
@@ -285,7 +286,7 @@ try {
   await detail.getByText(/첫 위치 기록/).waitFor();
   await detail.locator(".journey-leg").click();
   for (const [date, destination, leg, km] of [
-    ["12.24", "횡성읍", "단월 → 청운 → 서원면 → 횡성읍", "48.2"],
+    ["12.24", "횡성읍", "단월 → 청운 → 횡성읍", "35.8"],
     ["12.25", "새말", "횡성읍 → 새말", "9.8"],
     ["12.26", "둔내", "새말 → 둔내", "18.3"],
   ]) {

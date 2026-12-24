@@ -66,9 +66,8 @@ function goal({ x, y, m }) {
 }
 function pack(routes, primary) {
   const p = [],
-    dayEnds = [],
     stops = [];
-  for (const [index, route] of routes.entries()) {
+  for (const route of routes) {
     for (const leg of route.legs) {
       for (const step of leg.steps) {
         if (!step.path) continue;
@@ -82,14 +81,7 @@ function pack(routes, primary) {
         }
       }
       stops.push(p.length - 1);
-      // Dec 24 now ends at the first stop on the original Dec 25 route.
-      if (primary && 22 + index === 25 && leg === route.legs[0]) {
-        assert.equal(leg.steps.at(-1).turnDesc, "횡성읍");
-        goals[index - 1] = goal(p.at(-1));
-      }
     }
-    // Keep the original route boundaries for the overall distance scale.
-    dayEnds.push(Math.round(p.at(-1).m * 10) / 10);
     if (primary) goals.push(goal(p.at(-1)));
   }
   assert(p.length > 1);
@@ -164,7 +156,6 @@ function pack(routes, primary) {
     data: data.join(""),
     blocks,
     anchors: primary ? anchors : [],
-    dayEnds: primary ? dayEnds : undefined,
   };
 }
 const recommended = days.map((routes) =>
@@ -178,6 +169,8 @@ if (approach) {
   );
   process.exit(0);
 }
+// Reject the previous split at Seowon before replacing the packed files.
+assert.equal(recommended[2].legs.at(-1).steps.at(-1).turnDesc, "횡성읍");
 const main = pack(recommended, true);
 const alternatives = days.flatMap((routes) =>
   routes
