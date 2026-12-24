@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { departure, itinerary, total } from "../lib/itinerary";
-import { day, start } from "../lib/trip";
+import { day, dayIndex, start } from "../lib/trip";
 
 function dateLabel(index: number) {
   const date = new Date(start + index * day + 9 * 3600000);
@@ -19,7 +19,7 @@ export function ItineraryButton({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
-  const today = Math.floor((now - start) / day);
+  const today = dayIndex(now);
   useEffect(() => {
     const dialog = ref.current;
     if (!open || !dialog) return;

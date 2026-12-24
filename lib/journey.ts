@@ -1,5 +1,5 @@
 import type { PathPoint } from "./path";
-import { day, start, trip } from "./trip";
+import { day, dayIndex, start, trip } from "./trip";
 import { dayEnds, planWalk, routeMeters } from "./walk-routes";
 import { itinerary, total } from "./itinerary";
 
@@ -26,12 +26,30 @@ export function journeyProgress(points: PathPoint[]) {
   if (!last) return null;
   const at = Date.parse(last.at);
   if (!trip(at).open) return null;
-  const index = Math.floor((at - start) / day);
-  const [leg, goal] = itinerary[index];
-  const before = itinerary.slice(0, index).reduce((sum, [, km]) => sum + km, 0);
+  const index = dayIndex(at);
+  const [leg, planned] = itinerary[index];
+  const target = itinerary
+    .slice(0, index + 1)
+    .reduce((sum, [, km]) => sum + km, 0);
   const meters = routeMeters(last);
   const km = meters === null ? null : plannedKm(meters);
-  const daily = km === null ? null : Math.max(0, Math.min(goal, km - before));
+
+  // Keep the scheduled destination, but start from today's first public
+  // position on the route, even if yesterday ended short of its goal.
+  let goal: number = planned;
+  let daily = null;
+  if (km !== null) {
+    const midnight = start + index * day;
+    for (const point of points) {
+      if (point.markerOnly || Date.parse(point.at) < midnight) continue;
+      const first = point === last ? meters : routeMeters(point);
+      if (first === null) continue;
+      const from = plannedKm(first);
+      goal = Math.max(0, target - from);
+      daily = Math.max(0, Math.min(goal, km - from));
+      break;
+    }
+  }
 
   // Share only the forecast parameters. The speed display doesn't need
   // the route geometry, even when the map overlay is switched off.
