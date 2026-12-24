@@ -156,6 +156,15 @@ export function kmAt({ knots }: Timetable, time: number) {
   return a.km + ((b.km - a.km) * (time - a.at)) / (b.at - a.at);
 }
 
+// When the turtle first gets this far along the line.
+export function reachedAt({ knots }: Timetable, km: number) {
+  const i = knots.findIndex((k) => k.km >= km);
+  if (i < 1) return knots.at(i)!.at;
+  const a = knots[i - 1],
+    b = knots[i];
+  return a.at + ((b.at - a.at) * (km - a.km)) / (b.km - a.km);
+}
+
 // Length of the stop around this time, or 0 while walking.
 export function stopAt({ knots }: Timetable, time: number) {
   const i = before(knots, time);

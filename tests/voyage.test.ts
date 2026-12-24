@@ -3,7 +3,7 @@ import test from "node:test";
 import { start, day, end } from "../lib/trip";
 import type { PathPoint } from "../lib/path";
 import goals from "../lib/walk-goals.json";
-import { kmAt, stopAt, timetable, voyageOf } from "../lib/voyage";
+import { kmAt, reachedAt, stopAt, timetable, voyageOf } from "../lib/voyage";
 
 const hour = 3600_000;
 const time = (at: string) => Date.parse("2026-12-" + at + "+09:00");
@@ -38,6 +38,18 @@ test("wait at the last report, then follow the itinerary day by day", () => {
     assert.ok(knot.at > date && knot.at < date + day, String(stop.day));
   }
   assert.ok(t.to < end);
+});
+
+test("a place is reached at the first moment the turtle gets that far", () => {
+  const v = voyageOf([report("23T18:00", goals[1])])!;
+  const t = timetable(v, time("23T20:00"));
+  for (const km of [5, 40.5, v.stops[0].km, v.summit!, v.stops.at(-1)!.km]) {
+    const at = reachedAt(t, km);
+    assert.ok(Math.abs(kmAt(t, at) - km) < 1e-6, String(km));
+    assert.ok(kmAt(t, at - 60_000) < km, String(km));
+  }
+  assert.equal(reachedAt(t, 0), t.from);
+  assert.equal(reachedAt(t, v.stops.at(-1)!.km + 1), t.to);
 });
 
 test("stand on the pass before the sunrise on the last day", () => {
