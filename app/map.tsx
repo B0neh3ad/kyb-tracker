@@ -794,6 +794,10 @@ export function MapView({
     };
   }, [activeMap, p, liveTracker, preview, past, open, animate, forecast]);
 
+  // When the turtle moves to the forecast, keep a timestamped pin at
+  // the last report even if routine waypoints are hidden. Its identity
+  // stays stable as the forecast advances each second.
+  const recordedPin = animate && estimate ? p : null;
   useEffect(() => {
     const v = activeMap;
     if (!v || v !== view.current || !p) return;
@@ -807,7 +811,8 @@ export function MapView({
         liveTracker || past
           ? showWaypoints && visible.has(point.id)
           : point.report;
-      if (show) dots.set(point.lat + "," + point.lng, point);
+      if (show || point === recordedPin)
+        dots.set(point.lat + "," + point.lng, point);
     }
     if (!dots.size) return;
     const bubble = document.createElement("div");
@@ -893,9 +898,13 @@ export function MapView({
     document.addEventListener("keydown", escape);
     for (const point of dots.values()) {
       const dot = document.createElement("span");
-      dot.className = "report-dot";
+      const recorded = point === recordedPin;
+      dot.className = recorded ? "report-dot recorded-pin" : "report-dot";
       const [date, time] = stamp(point.at).split(/\s+/);
-      dot.setAttribute("aria-label", date + " " + time);
+      dot.setAttribute(
+        "aria-label",
+        (recorded ? "마지막 실측 위치 " : "") + date + " " + time,
+      );
       dot.setAttribute("role", "button");
       dot.tabIndex = 0;
       const show = () => {
@@ -942,7 +951,7 @@ export function MapView({
           map,
           position: pos(point),
           content: dot,
-          zIndex: 1,
+          zIndex: recorded ? 2 : 1,
         }),
       );
     }
@@ -956,7 +965,16 @@ export function MapView({
       dismiss();
       for (const overlay of overlays) overlay.setMap(null);
     };
-  }, [activeMap, p, points, liveTracker, past, showWaypoints, waypoints]);
+  }, [
+    activeMap,
+    p,
+    points,
+    liveTracker,
+    past,
+    showWaypoints,
+    waypoints,
+    recordedPin,
+  ]);
 
   // Only move the display overlay. Never feed a prediction back into the
   // route, notes, geocoder, distance counter or time slider.

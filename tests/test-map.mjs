@@ -38,7 +38,8 @@ try {
     return route.fulfill({
       json: {
         points,
-        waypoints: points.map((p) => p.id),
+        // The fourth report is a routine update, not an activity waypoint.
+        waypoints: points.slice(0, 3).map((p) => p.id),
         journey,
         items: [],
         count: 0,
@@ -169,6 +170,10 @@ try {
     );
   // The forecast must not wait for tile completion or a fallback timeout.
   await page.locator(".walking .marker.projected").waitFor({ timeout: 2500 });
+  const recorded = page.locator(".recorded-pin");
+  assert.equal(await page.locator(".report-dot").count(), 3);
+  assert.equal(await recorded.count(), 1);
+  assert.match(await recorded.getAttribute("aria-label"), /11:57$/);
   const session = await page.context().newCDPSession(page);
   const touch = (type, y) =>
     session.send("Input.dispatchTouchEvent", {
@@ -206,9 +211,19 @@ try {
         root === document.querySelector(".map-canvas").firstElementChild,
     ),
   );
+  assert.equal(await recorded.count(), 1);
+  assert.match(await recorded.getAttribute("aria-label"), /11:59$/);
+  await page.getByLabel("지도 표시 설정").click();
+  const waypoints = motion("활동 지점 표시");
+  await waypoints.click();
+  assert.equal(await page.locator(".report-dot").count(), 1);
+  assert.equal(await recorded.count(), 1);
+  await waypoints.click();
+  await page.getByLabel("지도 표시 설정").click();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator(".marker.projected").waitFor({ state: "detached" });
   assert.equal(await page.locator(".walking").count(), 0);
+  assert.equal(await recorded.count(), 0);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.locator(".walking .marker.projected").waitFor();
   console.log("Motion settings, early forecast and live map reuse verified");
@@ -225,6 +240,7 @@ try {
       .locator(walking ? ".marker.projected" : ".forecast-pin")
       .waitFor();
     assert.equal(await badge.innerText(), "예상 위치");
+    assert.equal(await recorded.count(), walking ? 1 : 0);
   }
   console.log("Speed preference verified on both forecast markers");
   // Keep both dialogs open across KST midnight, without a new track.
