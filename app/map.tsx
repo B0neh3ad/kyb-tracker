@@ -28,6 +28,12 @@ import {
   money,
 } from "./ui";
 import { markerMovedEvent, PointNotes, type TestNotes } from "./point-notes";
+import {
+  RoadviewDialog,
+  TurtleViewMenu,
+  type RoadviewTarget,
+} from "./roadview";
+import { headingFor } from "../lib/roadview";
 import { positionAt, type PathPoint } from "../lib/path";
 import { JourneyCard } from "./journey-card";
 import { WeatherButton } from "./weather";
@@ -486,6 +492,8 @@ export function MapView({
   pick?: (p: Geo) => void;
 }) {
   const [activeMap, setActiveMap] = useState<Data | null>(null);
+  const [turtleMenu, setTurtleMenu] = useState(false);
+  const [roadview, setRoadview] = useState<RoadviewTarget | null>(null);
   const el = useRef<HTMLDivElement>(null),
     view = useRef<any>(null);
   const pickRef = useRef(pick);
@@ -614,10 +622,13 @@ export function MapView({
   // Previews and test maps still start at the selected point.
   const mapSource = liveTracker ? !!p : p;
   const latestPoint = useEffectEvent(() => p);
+  const toggleTurtleMenu = useEffectEvent(() => setTurtleMenu((v) => !v));
   useEffect(() => {
     let live = true;
     set("");
     fail(null);
+    setTurtleMenu(false);
+    setRoadview(null);
     cursor.current = null;
     seek(null);
     toggle(false);
@@ -770,17 +781,36 @@ export function MapView({
     }
     draw(line);
 
+    const interactive = !past && !preview;
     const marker = document.createElement("div");
     marker.className = past ? "marker past" : "marker";
-    marker.innerHTML = past
-      ? "<strong>댓글 당시</strong><i></i>"
-      : turtleMarker(animate && open) + "<i></i>";
+    if (interactive) {
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "turtle-trigger";
+      trigger.setAttribute("aria-label", "김용범의 시선 메뉴");
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.innerHTML = turtleMarker(animate && open);
+      trigger.addEventListener("pointerdown", (event) =>
+        event.stopPropagation(),
+      );
+      trigger.addEventListener("click", (event) => {
+        event.stopPropagation();
+        toggleTurtleMenu();
+      });
+      marker.append(trigger, document.createElement("i"));
+    } else {
+      marker.innerHTML = past
+        ? "<strong>댓글 당시</strong><i></i>"
+        : turtleMarker(animate && open) + "<i></i>";
+    }
     v.marker = marker;
     v.overlay = add(
       new m.CustomOverlay({
         map,
         position: center,
         content: marker,
+        clickable: interactive,
         zIndex: 10,
         yAnchor: 0.86,
       }),
@@ -1092,6 +1122,57 @@ export function MapView({
     v.forecastPin.setPosition(position);
     if (animate) v.canvas.dispatchEvent(new Event(markerMovedEvent));
   }, [activeMap, animate, forecast, showSpeed, browsing, plan, estimate]);
+  useEffect(() => {
+    view.current?.marker
+      ?.querySelector(".turtle-trigger")
+      ?.setAttribute("aria-expanded", String(turtleMenu));
+  }, [turtleMenu, activeMap, p]);
+
+  function openRoadview() {
+    const spot = browsing
+      ? selected
+        ? { lat: selected.lat, lng: selected.lng }
+        : null
+      : animate && estimate
+        ? { lat: estimate.lat, lng: estimate.lng }
+        : p
+          ? { lat: p.lat, lng: p.lng }
+          : null;
+    if (!spot) return;
+    const forecastSegment: [Geo, Geo] | null =
+      !browsing && animate && estimate && plan && estimate.index > 0
+        ? [plan.line[estimate.index - 1], plan.line[estimate.index]]
+        : null;
+    setRoadview({
+      ...spot,
+      heading: headingFor(points as PathPoint[], {
+        time: browsing ? time : null,
+        forecastSegment,
+      }),
+      place: !browsing ? place || undefined : undefined,
+      subtitle: browsing
+        ? stamp(time!)
+        : animate && estimate
+          ? "예상 위치"
+          : p
+            ? stamp(p.at)
+            : undefined,
+    });
+  }
+
+  const turtleSpot =
+    !past && !preview
+      ? browsing
+        ? selected
+          ? { lat: selected.lat, lng: selected.lng }
+          : null
+        : animate && estimate
+          ? { lat: estimate.lat, lng: estimate.lng }
+          : p
+            ? { lat: p.lat, lng: p.lng }
+            : null
+      : null;
+
   function move(t: number | null) {
     cursor.current = t;
     seek(t);
@@ -1099,6 +1180,7 @@ export function MapView({
     if (!v?.overlay) return;
     const sample = t === null ? p : positionAt(points as PathPoint[], t);
     if (!sample) {
+      setTurtleMenu(false);
       v.overlay.setMap(null);
       return;
     }
@@ -1107,6 +1189,7 @@ export function MapView({
     v.overlay.setPosition(position);
     v.overlay.setMap(v.map);
     v.map.setCenter(position);
+    v.canvas.dispatchEvent(new Event(markerMovedEvent));
   }
   function step(direction: number) {
     const times = points.map((v) => Date.parse(v.at));
@@ -1226,6 +1309,22 @@ export function MapView({
               ? journey.goal - journey.daily
               : null
           }
+        />
+      )}
+      {!past && !preview && (
+        <TurtleViewMenu
+          view={activeMap}
+          position={turtleSpot}
+          open={turtleMenu && !!turtleSpot}
+          onOpenRoadview={openRoadview}
+          onClose={() => setTurtleMenu(false)}
+        />
+      )}
+      {roadview && activeMap?.m && (
+        <RoadviewDialog
+          maps={activeMap.m}
+          target={roadview}
+          onClose={() => setRoadview(null)}
         />
       )}
       {test?.controls}
