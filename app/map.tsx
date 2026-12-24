@@ -35,6 +35,7 @@ import {
 } from "./roadview";
 import { headingFor } from "../lib/roadview";
 import { positionAt, type PathPoint } from "../lib/path";
+import { DioramaButton } from "./diorama-button";
 import { JourneyCard } from "./journey-card";
 import { WeatherButton } from "./weather";
 import type { Journey } from "../lib/journey";
@@ -1408,6 +1409,9 @@ export function MapView({
             </button>
           )}
         </>
+      )}
+      {liveTracker && !browsing && (
+        <DioramaButton points={points} notes={notes ?? []} empty={empty} />
       )}
       {timeline && !browsing && (
         <button

@@ -1388,6 +1388,16 @@ button.record-info:disabled {
 .tracker-all {
   top: 128px;
 }
+.diorama-button {
+  top: 184px;
+  justify-content: center;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 800;
+}
+.diorama-button[aria-busy="true"] {
+  opacity: 0.42;
+}
 
 .preview-all {
   top: 68px;
