@@ -163,3 +163,14 @@ test("start at the first matched public point of the day even before reaching ye
     0,
   );
 });
+
+test("a sparse road interval supplies the same speed to the card and the moving pin", () => {
+  const points = [
+    { ...sample("24T11:10", 0), lng: 127.39 },
+    { ...sample("24T11:51", 3053), via: [{ lat: 37.51, lng: 127.405 }] },
+  ];
+  const now = Date.parse(points[1].at) + 60000;
+  const speed = currentSpeed(journeyProgress(points)!.forecast, now);
+  assert.equal(speed?.toFixed(1), "4.5");
+  assert.equal(project(planWalk(points)!, now)?.speed, speed);
+});

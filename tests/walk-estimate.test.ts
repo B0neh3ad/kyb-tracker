@@ -85,13 +85,13 @@ test("expire after 24 wall-clock hours but exclude the KST night from movement",
   assert.equal(forecastAge(walk, noon + 24 * hour), null);
 });
 test("a 24-hour horizon does not extend the speed sample or the trip", () => {
-  assert.equal(recentWalk(pathFrom([point(-1801, -1801), point(0, 0)])), null);
+  assert.equal(recentWalk(pathFrom([point(-5401, -5401), point(0, 0)])), null);
   const last = Date.parse("2026-12-30T15:00:00+09:00");
   assert.equal(forecastAge(recentWalk(pair(last)), last + 20 * 3600000), null);
 });
 
-test("use up to 30 minutes for sparse reports without diluting a fresh pair", () => {
-  for (const gap of [901, 960, 1800]) {
+test("use up to 90 minutes for sparse reports without diluting a fresh pair", () => {
+  for (const gap of [901, 960, 1800, 1801, 2460, 3600, 5400]) {
     const points = pathFrom([point(-gap, -gap), point(0, 0)]);
     assert.equal(recentWalk(points)?.speed, 3.6);
     points[1].bridge = true;
@@ -130,4 +130,61 @@ test("measure speed along recorded bends without changing the heading", () => {
   assert.equal(walk.speed, (points[1].meters * 3600) / 960000);
   assert.ok(walk.latPerMs > 0);
   assert.equal(walk.lngPerMs, 0);
+});
+
+test("long gaps require sustained progress, not a stop, a grid shift or a vehicle jump", () => {
+  for (const [gap, meters] of [
+    [800, 81],
+    [2460, 0],
+    [3600, 1100],
+    [3600, 6500],
+  ]) {
+    assert.equal(
+      recentWalk(pathFrom([point(-gap, -meters), point(0, 0)])),
+      null,
+    );
+  }
+  const morning = kst("10:45");
+  assert.equal(
+    recentWalk(pathFrom([point(-3600, -3600, morning), point(0, 0, morning)])),
+    null,
+  );
+  assert.equal(
+    recentWalk(pathFrom([point(-3600, -3600), { ...point(0, 0), segment: 1 }])),
+    null,
+  );
+});
+
+test("blend sparse progress with the median of three prior walks but stop at a break", () => {
+  // Three five-minute legs at 3.6, 6 and 3 km/h, then 50 min at 2.4.
+  const points = pathFrom([
+    point(-3900, -3050),
+    point(-3600, -2750),
+    point(-3300, -2250),
+    point(-3000, -2000),
+    point(0, 0),
+  ]);
+  assert.equal(recentWalk(points)?.speed, 3);
+  assert.equal(recentWalk(points.slice(1))?.speed, 2.4);
+  assert.equal(
+    recentWalk([...points, { ...point(90, 100), meters: 3150 }])?.speed,
+    4,
+  );
+  assert.equal(
+    recentWalk([...points, { ...point(900, 0), meters: 3050 }]),
+    null,
+  );
+  points[2].bridge = true;
+  assert.equal(recentWalk(points)?.speed, 2.4);
+});
+
+test("a single rounded cell right after a sparse report does not erase the speed", () => {
+  const points = pathFrom([point(-3035, -2050), point(-35, -100), point(0, 0)]);
+  const walk = recentWalk(points)!;
+  assert.equal(walk.speed, (2050 * 3600) / 3035000);
+  assert.ok(walk.latPerMs > 0);
+  assert.equal(
+    recentWalk(pathFrom([point(-3035, -2050), point(-35, 100), point(0, 0)])),
+    null,
+  );
 });
