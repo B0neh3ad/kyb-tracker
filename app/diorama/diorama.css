@@ -1,0 +1,436 @@
+.diorama {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #0b1a2c;
+  color: var(--ink);
+  font-size: 14px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.diorama-root {
+  --top: max(14px, env(safe-area-inset-top));
+  --bottom: max(14px, env(safe-area-inset-bottom));
+  --side: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.diorama-view,
+.diorama-view canvas,
+.diorama-flash {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.diorama-view canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.diorama-view canvas:active {
+  cursor: grabbing;
+}
+.diorama-flash {
+  background: radial-gradient(circle, #fff 30%, #dcebf2 100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.diorama-pins,
+.diorama-bubble {
+  pointer-events: none;
+}
+.diorama-pin,
+.diorama-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  text-align: center;
+}
+.diorama-pin {
+  padding: 5px 11px 6px;
+  border-radius: 13px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 3px 12px rgb(6 30 25 / 22%);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition: opacity 0.3s;
+}
+.diorama-pin b,
+.diorama-pin.wide span {
+  display: block;
+}
+.diorama-pin span {
+  display: none;
+  font-size: 11.5px;
+  color: #4d6b62;
+}
+.diorama-pin.me {
+  background: var(--green);
+  color: #fff;
+}
+.diorama-pin.me span {
+  color: #d5efe2;
+}
+.diorama-pin.dot::after,
+.diorama-pin.me::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -13px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 3px #fff;
+}
+.diorama-pin.me::after {
+  background: #ff7a28;
+}
+.diorama-pin.below::after {
+  bottom: auto;
+  top: -14px;
+}
+.diorama-bubble {
+  max-width: 200px;
+  padding: 8px 13px 9px;
+  border-radius: 17px;
+  background: #fff;
+  box-shadow: 0 5px 20px rgb(6 30 25 / 28%);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.diorama-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 3px;
+  background: #fff;
+  transform: rotate(45deg);
+}
+.diorama-bubble img {
+  width: 132px;
+  height: 88px;
+  margin: 1px auto 7px;
+  border-radius: 11px;
+  object-fit: cover;
+}
+.diorama-bubble span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+.diorama [hidden] {
+  display: none;
+}
+
+.diorama-card,
+.diorama-side button,
+.diorama-now,
+.diorama-credits,
+.diorama-loading {
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 4px 16px rgb(6 30 25 / 16%);
+}
+.diorama-card {
+  position: absolute;
+  left: var(--side);
+  top: var(--top);
+  max-width: calc(100% - 2 * var(--side) - 58px);
+  padding: 10px 15px 11px;
+  border-radius: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.diorama-card > b {
+  display: block;
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+.diorama-card small,
+.diorama-card ul,
+.diorama-card li {
+  display: flex;
+  align-items: center;
+}
+.diorama-card small {
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 13px;
+}
+.diorama-card em {
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: #e6f3ec;
+  color: var(--green);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.diorama-card ul {
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 6px 0 0;
+  padding: 0;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+}
+.diorama-card li {
+  gap: 4px;
+}
+.diorama-card svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 2.1;
+}
+
+.diorama-side {
+  position: absolute;
+  right: var(--side);
+  top: var(--top);
+  display: grid;
+  gap: 10px;
+}
+.diorama-side button {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.diorama-credits {
+  position: absolute;
+  right: calc(var(--side) + 56px);
+  top: calc(var(--top) + 56px);
+  max-width: min(290px, 100% - 2 * var(--side) - 56px);
+  padding: 11px 15px;
+  border-radius: 18px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.diorama-credits p {
+  margin: 0 0 7px;
+}
+.diorama-credits p:last-child {
+  margin: 0;
+}
+.diorama-credits b,
+.diorama-credits a {
+  display: block;
+}
+.diorama-credits a {
+  color: #4d6b62;
+  text-decoration: underline;
+}
+
+.diorama-ground {
+  transition:
+    opacity 0.4s,
+    visibility 0.4s;
+}
+/* The road and its times are out of sight from space. */
+.diorama-root.space .diorama-ground {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.diorama-time {
+  position: absolute;
+  left: 50%;
+  bottom: var(--bottom);
+  width: min(660px, 100% - 2 * var(--side));
+  display: grid;
+  grid-template: 28px 46px / 48px minmax(0, 1fr);
+  gap: 4px 11px;
+  padding: 8px 10px 10px 11px;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 95%);
+  box-shadow: 0 4px 18px rgb(6 30 25 / 20%);
+  transform: translateX(-50%);
+}
+.diorama-play {
+  grid-row: 1 / 3;
+  align-self: center;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+}
+.diorama-play svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+.diorama-days {
+  display: flex;
+  touch-action: none;
+}
+.diorama-days button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.diorama-days span {
+  min-width: 25px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.diorama-days .later {
+  color: #62796f;
+}
+.diorama-days .today::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -1px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #ff7a28;
+}
+@media (max-width: 330px) {
+  .diorama-days button {
+    font-size: 11.5px;
+  }
+  .diorama-days span {
+    min-width: 20px;
+    height: 20px;
+  }
+}
+.diorama-days [aria-pressed="true"] span {
+  background: var(--green);
+  color: #fff;
+}
+.diorama-tape {
+  position: relative;
+  border-radius: 14px;
+  touch-action: none;
+  cursor: grab;
+}
+.diorama-tape:active {
+  cursor: grabbing;
+}
+.diorama-tape canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+}
+.diorama-tape img {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 34px;
+  height: 34px;
+  max-width: none;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgb(6 30 25 / 45%));
+}
+.diorama-now {
+  position: absolute;
+  right: max(var(--side), 50% - 330px);
+  bottom: calc(var(--bottom) + 108px);
+  padding: 9px 14px;
+  border-radius: 18px;
+  color: var(--green);
+  font-weight: 700;
+}
+.diorama :focus-visible {
+  outline: 3px solid #ff9a4a;
+  outline-offset: 2px;
+}
+.diorama-root.diorama-root:focus {
+  outline: 0;
+}
+
+.diorama-loading {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom) + 130px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 18px 6px 10px;
+  border-radius: 30px;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.diorama-loading img {
+  animation: diorama-hop 0.7s ease-in-out infinite alternate;
+}
+.diorama-error {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  background: var(--light);
+  font-size: 16px;
+}
+.diorama-side {
+  z-index: 1;
+}
+@keyframes diorama-hop {
+  from {
+    transform: translateY(3px) rotate(-5deg);
+  }
+  to {
+    transform: translateY(-4px) rotate(5deg);
+  }
+}
+.reduce .diorama-loading img {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .diorama-loading img {
+    animation: none;
+  }
+}
+/* Phones on their side: keep the view free. */
+@media (max-height: 460px) {
+  .diorama-side {
+    grid-auto-flow: column;
+    direction: rtl;
+  }
+  .diorama-now {
+    right: auto;
+    left: var(--side);
+  }
+}

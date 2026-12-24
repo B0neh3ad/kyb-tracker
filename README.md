@@ -20,6 +20,7 @@ Node.js 24에서 검증했다. 최초 실행 시 `npm ci`와 `npx playwright ins
 | app/page.tsx, app/ui.tsx, app/style.css | 탭, 메뉴 전환, 공통 화면과 통신 |
 | app/account.tsx, lib/auth.ts | 회원가입, 로그인, 이메일 재설정 링크, 관리자 패스키, 프로필 |
 | app/map.tsx, app/locations.tsx, lib/trip.ts, lib/path.ts, lib/location.ts | KST 일정, 격자, 즉시 공개, 중단, 긴급 숨김, 지도와 거리 |
+| app/diorama-button.tsx, app/diorama, lib/voyage.ts, lib/relief.ts, lib/snow.ts | 3D 지도, 하늘 띠, 지난 시각과 예상 시간표, 적설 |
 | app/social.tsx, lib/content.ts, lib/media.ts | 게시물, 응원, 댓글, 당시 위치, WebP 처리 |
 | app/support.tsx, lib/donation.ts | 계좌, 입금 신청, 연결 승인, 원장, 공개 순위와 이력 |
 | app/operations.tsx, lib/operations.ts | 건의, 확인 처리, 탭 방문 기록과 통계 |
@@ -82,6 +83,24 @@ Node.js 24에서 검증했다. 최초 실행 시 `npm ci`와 `npx playwright ins
 - 12월 24일은 단월면사무소 → 청운면사무소 → 횡성읍 추천 경로(35.76 km)를 사용한다. 25일은 횡성읍에서 새말삼거리까지다. 경로를 다시 만들 때도 횡성읍에서 두 날짜를 나눈다. 날짜별 마지막 좌표와 누적 거리가 목표 깃발과 진행률 계산의 공통 기준이다.
 - 12월 29일 목표는 횡계 꽃밭양지길과 대관령순환로가 만나는 지점이다. 30일은 횡계에서 대관령 정상 일출을 거쳐 안목해변까지 걷는다. 기존 29일과 30일 도보 검색 결과는 어흘리에서 나뉘므로 경로를 합친 뒤 횡계에서 날짜를 나눈다. 새벽 공개 기록은 진행률에 반영하며, 오전 10시 전까지는 기존대로 예상 이동을 표시하지 않는다.
 - 일반 빌드는 저장된 `lib/walk-data.json`을 사용한다. 목표 좌표는 같은 스크립트가 생성하는 `lib/walk-goals.json`에서 별도로 읽으므로 예측을 켤 필요가 없다. 갱신할 때만 날짜별 도보 결과 `22.json`부터 `30.json`까지를 한 폴더에 두고 `node scripts/pack-walk.mjs <폴더>`를 실행한다. 입력은 `routes[].summary.option`의 추천 경로(`reco`)와 대체 경로, `legs[].steps[].path`의 공백으로 구분된 경도·위도 쌍이다. 스크립트는 3m 허용 오차로 선을 단순화하고 누적 거리, 거점과 32개 구간 단위의 검색 범위를 저장한다. 원본 응답과 실제 이동 기록은 포함하지 않는다.
+
+## 3D 지도
+
+- 공개 지점이 두 개 이상이면 지도 오른쪽 ‘3D’ 버튼으로 연다. 지구에서 내려와 실제 지형 위의 거북이를 따라간다. 이 비행은 페이지를 연 뒤 한 번만 나오며 ‘움직임 줄이기’나 기기의 ‘동작 줄이기’가 켜져 있으면 생략한다. 카카오맵을 불러오지 못해도 열 수 있다.
+- 아래 막대에서 날짜를 누르거나 하늘 띠를 밀어 시각을 고른다. 해와 달의 위치, 달 모양, 밝기와 그림자는 그 시각과 장소에 맞춰 계산한다. 12월 30일 대관령 정상의 일출은 평평한 지평선을 기준으로 07:39이며 화면에서는 산등성이에 가려 조금 늦게 보인다.
+- 지난 시각은 공개 기록 사이를 이어 계산한다. 현재는 마지막 공개 지점에 머물고, 이후 시각은 일정표에 맞춰 시속 4.3km로 걷는다고 가정해 ‘예상’으로 표시한다. 이 값은 서버에 보내지 않는다. 새 기록이 공개되면 거북이가 그 지점까지 걸어간다. 여정이 끝나면 마지막 기록 두 시간 뒤의 장면에서 멈춘다. 긴급 숨김 등으로 공개 지점이 모두 사라지면 3D 지도도 닫힌다.
+- 공개된 글은 작성 시각 무렵에 말풍선으로 나온다. 지난 시각에는 게시물의 첫 사진도 함께 보인다.
+- `POST /api`의 `snow`는 지도 범위를 20×8칸으로 나눈 고정 좌표의 적설을 [Open-Meteo](https://open-meteo.com/en/docs)에서 받아 3시간마다 재검증한다. 김용범의 위치는 보내지 않는다. 조회에 실패하면 눈 없이 표시하고 1분 동안 다시 요청하지 않는다.
+- three.js와 그림은 버튼을 누른 뒤에만 불러온다. 거북이, 용과 건물은 모델 파일 없이 `app/diorama/models`의 코드로 만든다. 프레임이 느린 기기에서는 해상도를 단계적으로 낮춘다.
+- `app/diorama/assets`의 그림은 `lib/relief.ts`의 범위로 자른 웹 메르카토르 투영이다. `relief.webp`는 높이(m)에 450을 더한 16비트 값을 R 상위 5비트, G 상위 4비트, B 상위 4비트에 나눠 담으므로 손실 압축으로 다시 저장하면 안 된다.
+
+| 자료 | 출처 |
+|---|---|
+| relief.webp | [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, SRTM, ETOPO1) |
+| satellite.webp | [EOxCloudless](https://cloudless.eox.at) 2016 by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| water.webp, turbines.json | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, ODbL |
+| lights.webp, earth-\*.webp, korea-\*.webp | [NASA GIBS](https://earthdata.nasa.gov/gibs), Blue Marble과 Black Marble |
+| towns.json | [행정동 경계](https://github.com/vuski/admdongkor) 2023년 7월판에서 뽑은 읍면동 이름과 대표 지점 |
 
 ## 비공개 GPX 테스트
 
