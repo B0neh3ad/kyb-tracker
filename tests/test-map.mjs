@@ -15,7 +15,8 @@ page.setDefaultTimeout(10000);
 const errors = [];
 const calls = [];
 page.on("pageerror", (e) => errors.push(e.message));
-let role;
+let role, journey;
+let now = Date.parse("2026-12-22T12:00:00+09:00");
 const points = [];
 const click = (name) =>
   page.getByRole("button", { name, exact: true }).first().click();
@@ -30,12 +31,19 @@ try {
           me: role
             ? { id: "abc", nickname: "test", email: "a@example.test", role }
             : null,
-          now: Date.parse("2026-12-22T12:00:00+09:00"),
+          now,
         },
       });
     calls.push(req.postDataJSON().a);
     return route.fulfill({
-      json: { points, items: [], count: 0, active: false },
+      json: {
+        points,
+        waypoints: points.map((p) => p.id),
+        journey,
+        items: [],
+        count: 0,
+        active: false,
+      },
     });
   });
   for (role of [null, "member", "owner", "admin"]) {
@@ -219,6 +227,39 @@ try {
     assert.equal(await badge.innerText(), "예상 위치");
   }
   console.log("Speed preference verified on both forecast markers");
+  // Keep both dialogs open across KST midnight, without a new track.
+  const midnight = Date.parse("2026-12-23T00:00:00+09:00");
+  now = midnight - 1;
+  journey = {
+    at: points.at(-1).at,
+    total: 272.2,
+    km: 48,
+    daily: 20,
+    goal: 25,
+    leg: "하남 → 팔당 → 국수",
+    forecast: null,
+  };
+  await page.clock.setFixedTime(now);
+  await page.goto(site, { waitUntil: "domcontentloaded" });
+  await page.locator(".journey-summary").click();
+  const detail = page.locator('dialog[aria-labelledby="journey-title"]');
+  await detail.getByText("80.0%").waitFor();
+  await detail.locator(".journey-leg").click();
+  const selected = page.locator('li[aria-current="date"]');
+  await selected.getByText("12.22").waitFor();
+  const reports = () => calls.filter((a) => a === "track").length;
+  const beforeMidnight = reports();
+  await page.clock.setFixedTime(midnight);
+  await selected.getByText("12.23").waitFor({ timeout: 2500 });
+  await click("전체 여정 닫기");
+  assert.match(
+    await detail.locator(".journey-leg").innerText(),
+    /DAY 3\s+국수 → 용문 → 단월/,
+  );
+  await detail.getByText("0.0%", { exact: true }).waitFor();
+  await detail.getByText(/첫 위치 기록/).waitFor();
+  assert.equal(reports(), beforeMidnight);
+  console.log("KST date, itinerary and progress updated without a new report");
   assert.deepEqual(errors, []);
   console.log(
     "Private admin map, access, routes, notes, GPS and reset verified",
