@@ -56,7 +56,7 @@ const epilogue = 2 * hour;
 const followSize = 4.4,
   overviewSize = 11;
 
-export type Note = { id: string; at: number; text: string };
+export type Note = { id: string; at: number; text: string; photo?: string };
 // What the buttons and the card need to know.
 export type Shown = {
   place: string;
@@ -133,7 +133,6 @@ export class Engine {
   private tableAt = 0;
   private clock: { now: number; at: number };
   private notes: Note[] = [];
-  private photos: Record<string, string> = {};
   private snow: Snow | null = null;
 
   private time: number;
@@ -341,9 +340,6 @@ export class Engine {
       ? (this.notes.find((n) => n.id === this.note?.id) ?? null)
       : this.noteNear(this.time);
     this.strip.refresh();
-  }
-  setPhotos(photos: Record<string, string>) {
-    this.photos = photos;
   }
 
   setSnow(snow: Snow | null) {
@@ -715,7 +711,7 @@ export class Engine {
     // The present shows only words, so that the picture does not hide the view.
     return {
       text: note.text,
-      photo: this.live ? undefined : this.photos[note.id],
+      photo: this.live ? undefined : note.photo,
     };
   }
 

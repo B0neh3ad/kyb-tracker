@@ -97,18 +97,25 @@ function Card({ shown }: { shown: Shown }) {
   );
 }
 
-// The first photo of every post, by post.
-async function firstPhotos() {
-  const photos: Record<string, string> = {};
+// Everything the walker posted. Posts by the site's admins are left out,
+// because the turtle says these words.
+async function walkerPosts() {
+  const posts: Note[] = [];
   let cursor: string | undefined;
   for (let page = 0; page < 12; page++) {
     const { items } = await api("feed", { kind: "post", cursor });
-    for (const { id, photos: all } of items)
-      if (all?.length) photos[id] = `/media/${all[0]}?thumb`;
+    for (const { id, at, body, photos, verified } of items as Data[])
+      if (verified)
+        posts.push({
+          id,
+          at: Date.parse(at),
+          text: body,
+          photo: photos?.length ? `/media/${photos[0]}?thumb` : undefined,
+        });
     if (items.length < 20) break;
     cursor = items.at(-1).id;
   }
-  return photos;
+  return posts;
 }
 
 export function Diorama({
@@ -140,6 +147,7 @@ export function Diorama({
     "loading",
   );
   const [shown, setShown] = useState<Shown | null>(null);
+  const [posts, setPosts] = useState<Note[]>([]);
   const [about, setAbout] = useState(false);
 
   useLayoutEffect(() => {
@@ -220,17 +228,32 @@ export function Diorama({
     const voyage = voyageOf(points as PathPoint[], ended);
     if (voyage) engine.current?.setVoyage(voyage);
   }, [points, ended]);
+  // The track only brings the short notes without photos.
   useEffect(() => {
     if (!points.length) return;
-    engine.current?.setNotes(
-      notes.map((n): Note => ({
-        id: n.id,
-        at: Date.parse(n.at),
-        text: n.body,
-      })),
-    );
-  }, [points, notes, attempt]);
-  // The map works without snow and photos, so a failure stays silent.
+    const known = new Set(posts.map((p) => p.id));
+    engine.current?.setNotes([
+      ...posts,
+      ...notes
+        .filter((n) => !known.has(n.id))
+        .map((n) => ({ id: n.id, at: Date.parse(n.at), text: n.body })),
+    ]);
+  }, [points, notes, posts, attempt]);
+  // Read the posts again whenever a report or a note came or went.
+  const edition =
+    points.length &&
+    [points.length, points.at(-1)!.at, ...notes.map((n) => n.id)].join();
+  useEffect(() => {
+    if (status !== "ready" || !edition) return;
+    let live = true;
+    walkerPosts()
+      .catch(() => [])
+      .then((all) => live && setPosts(all));
+    return () => {
+      live = false;
+    };
+  }, [status, edition]);
+  // The map works without snow, so a failure stays silent.
   useEffect(() => {
     let live = true;
     api("snow")
@@ -240,16 +263,6 @@ export function Diorama({
       live = false;
     };
   }, [attempt]);
-  useEffect(() => {
-    if (status !== "ready") return;
-    let live = true;
-    firstPhotos()
-      .then((photos) => live && engine.current?.setPhotos(photos))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [status]);
 
   return (
     <dialog
