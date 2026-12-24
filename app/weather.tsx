@@ -1,42 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  Cloud,
-  CloudDrizzle,
-  CloudFog,
-  CloudHail,
-  CloudLightning,
-  CloudMoon,
-  CloudRain,
-  CloudSnow,
-  CloudSun,
-  Moon,
-  Sun,
-  X,
-} from "lucide-react";
+import { ChevronRight, CloudOff, ShieldCheck, X } from "lucide-react";
 import type { Weather } from "../lib/weather";
-import { stamp } from "../lib/trip";
+import { stamp, trip } from "../lib/trip";
 import { api } from "./ui";
-
-const icons = {
-  맑음: Sun,
-  "맑은 밤": Moon,
-  "구름 조금": CloudSun,
-  "구름 낀 밤": CloudMoon,
-  흐림: Cloud,
-  안개: CloudFog,
-  이슬비: CloudDrizzle,
-  "어는 비": CloudRain,
-  비: CloudRain,
-  소나기: CloudRain,
-  눈: CloudSnow,
-  뇌우: CloudLightning,
-  우박: CloudHail,
-};
-
-function Sky({ sky, size }: { sky: Weather["sky"]; size: number }) {
-  const Icon = icons[sky];
-  return <Icon aria-hidden size={size} data-sky={sky} />;
-}
+import { RouteOutlook } from "./route-outlook";
+import { Sky, WeatherSource } from "./weather-ui";
 
 function outlook(hours: Weather["hours"]) {
   const next = hours.find(
@@ -71,7 +39,14 @@ export function WeatherButton({
   now: number;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [weather, setWeather] = useState<Weather | null>(null);
+  const entry = useRef<HTMLButtonElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const showRoute = expanded && trip(now).open;
+  function back() {
+    setExpanded(false);
+    requestAnimationFrame(() => entry.current?.focus());
+  }
+  const [report, setWeather] = useState<Weather | null>();
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -89,81 +64,127 @@ export function WeatherButton({
       clearTimeout(timer);
     };
   }, [point]);
-  if (!weather || now - weather.at > 30 * 60_000) return null;
-  const { sky, temperature, feels } = weather;
-  const hours = weather.hours.filter((h) => h.at > now).slice(0, 3);
+  if (report === undefined) return null;
+  const weather = report && now - report.at <= 30 * 60_000 ? report : null;
+  if (!weather && !trip(now).open) return null;
+  const hours = weather?.hours.filter((h) => h.at > now).slice(0, 3) ?? [];
   return (
     <>
       <button
         type="button"
         className="weather-button"
         aria-haspopup="dialog"
-        aria-label={`날씨 ${sky} ${temperature}도, 체감 ${feels}도, 3시간 예보 보기`}
+        aria-label={
+          weather
+            ? `날씨 ${weather.sky} ${weather.temperature}도, 체감 ${weather.feels}도, 3시간 예보 보기`
+            : "현재 날씨 조회 불가, 여정 예보 보기"
+        }
         onClick={() => dialog.current?.showModal()}
       >
         <span className="row">
-          <Sky sky={sky} size={17} />
-          {temperature}°C
+          {weather ? (
+            <>
+              <Sky sky={weather.sky} size={17} />
+              {weather.temperature}°C
+            </>
+          ) : (
+            <>
+              <CloudOff size={16} aria-hidden />
+              예보
+            </>
+          )}
         </span>
       </button>
       <dialog
         ref={dialog}
-        className="journey-dialog weather-dialog"
-        aria-labelledby="weather-title"
+        className={`journey-dialog weather-dialog${showRoute ? " route-outlook" : ""}`}
+        aria-labelledby={showRoute ? "outlook-title" : "weather-title"}
+        onClose={() => setExpanded(false)}
+        onCancel={(event) => {
+          if (showRoute) {
+            event.preventDefault();
+            back();
+          }
+        }}
         onClick={(e) => {
           if (e.target === e.currentTarget) dialog.current?.close();
         }}
       >
-        <section>
-          <div className="journey-dialog-title row justify-between">
-            <h3 id="weather-title">{place || "최근 공개 위치"} 날씨</h3>
-            <button
-              aria-label="날씨 닫기"
-              onClick={() => dialog.current?.close()}
-            >
-              <X size={20} />
-            </button>
-          </div>
-          <div className="row gap-4 my-4">
-            <Sky sky={sky} size={48} />
-            <div>
-              <strong>
-                {sky} {temperature}°C
-              </strong>
-              <p>체감 {feels}°C</p>
+        {showRoute ? (
+          <RouteOutlook
+            now={now}
+            back={back}
+            close={() => dialog.current?.close()}
+          />
+        ) : (
+          <section>
+            <div className="journey-dialog-title row justify-between">
+              <h3 id="weather-title">{place || "최근 공개 위치"} 날씨</h3>
+              <button
+                aria-label="날씨 닫기"
+                onClick={() => dialog.current?.close()}
+              >
+                <X size={20} />
+              </button>
             </div>
-          </div>
-          {hours.length === 3 && (
-            <>
-              <p className="weather-outlook">{outlook(hours)}</p>
-              <div className="weather-hours">
-                {hours.map((h) => (
-                  <div key={h.at}>
-                    {stamp(h.at, true)}
-                    <Sky sky={h.sky} size={25} />
-                    <b>{h.temperature}°C</b>
-                    {h.sky}
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          <small>
-            최근 공개 위치 · {stamp(weather.at)} 기준
-            <br />
-            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
-              Open-Meteo
-            </a>{" "}
-            모델 예보 · 기온 반올림 ·{" "}
-            <a
-              href="https://creativecommons.org/licenses/by/4.0/"
-              target="_blank"
-              rel="noreferrer"
+            <div
+              className="weather-scroll"
+              role="region"
+              aria-label="현재 날씨와 시간별 예보"
+              tabIndex={0}
             >
-              CC BY 4.0
-            </a>
-          </small>
-        </section>
+              {weather ? (
+                <div className="row gap-4 my-4">
+                  <Sky sky={weather.sky} size={48} />
+                  <div>
+                    <strong>
+                      {weather.sky} {weather.temperature}°C
+                    </strong>
+                    <p>체감 {weather.feels}°C</p>
+                  </div>
+                </div>
+              ) : (
+                <p role="status" className="my-4">
+                  현재 날씨를 불러오지 못했어요.
+                </p>
+              )}
+              {hours.length === 3 && (
+                <>
+                  <p className="weather-outlook">{outlook(hours)}</p>
+                  <div className="weather-hours">
+                    {hours.map((h) => (
+                      <div key={h.at}>
+                        {stamp(h.at, true)}
+                        <Sky sky={h.sky} size={25} />
+                        <b>{h.temperature}°C</b>
+                        {h.sky}
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+              {trip(now).open && (
+                <button
+                  type="button"
+                  ref={entry}
+                  className="outlook-entry"
+                  onClick={() => setExpanded(true)}
+                >
+                  <ShieldCheck size={19} aria-hidden />
+                  남은 여정 날씨와 안전 수칙
+                  <ChevronRight size={18} aria-hidden />
+                </button>
+              )}
+              {weather && (
+                <small>
+                  최근 공개 위치 · {stamp(weather.at)} 기준
+                  <br />
+                  <WeatherSource /> · 기온 반올림
+                </small>
+              )}
+            </div>
+          </section>
+        )}
       </dialog>
     </>
   );

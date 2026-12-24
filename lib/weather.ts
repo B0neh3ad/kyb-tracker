@@ -19,7 +19,7 @@ const forecast = z.object({
 });
 
 // WMO weather interpretation codes returned by Open-Meteo.
-function condition(code: number, isDay: number) {
+export function condition(code: number, isDay: number) {
   switch (code) {
     case 0:
     case 1:

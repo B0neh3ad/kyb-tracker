@@ -1621,6 +1621,26 @@ button.record-info:disabled {
 .journey-dialog.weather-dialog {
   width: min(350px, 100% - 32px);
   font-weight: 550;
+  overflow: hidden;
+}
+.journey-dialog.weather-dialog > section {
+  --inset: clamp(16px, 5vw, 22px);
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  padding: 0 6px 16px;
+}
+.weather-dialog .journey-dialog-title {
+  flex: none;
+  padding-inline: calc(var(--inset) - 6px);
+}
+.weather-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 calc(var(--inset) - 6px) 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #9ab6ab transparent;
+  outline-offset: -2px;
 }
 .journey-dialog.weather-dialog strong {
   color: var(--ink);
@@ -1659,6 +1679,108 @@ button.record-info:disabled {
 }
 .weather-hours b {
   font-size: 16px;
+}
+.outlook-entry {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #e4f4eb;
+  color: #096847;
+  font-weight: 700;
+}
+.outlook-entry svg:last-child {
+  margin-left: auto;
+}
+.outlook-entry:hover {
+  background: #d5efdf;
+}
+.journey-dialog.weather-dialog.route-outlook {
+  width: min(428px, 100% - 24px);
+  line-height: 1.5;
+}
+.route-outlook .journey-dialog-title {
+  justify-content: space-between;
+  padding-block: 6px;
+  z-index: 1;
+}
+.route-outlook .journey-dialog-title button:first-child {
+  margin-inline: -12px 0;
+}
+.route-outlook h3 {
+  font-size: clamp(15px, 4.5vw, 18px);
+}
+.route-outlook h4 {
+  font-size: 16px;
+  font-weight: 720;
+}
+.outlook-stale {
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff0ed;
+  color: #8a301e;
+  font-size: 13px;
+}
+.outlook-tips:not(:empty) {
+  padding: 14px;
+  border-radius: 14px;
+  background: #fff6e8;
+  color: #763d0a;
+}
+.outlook-tips > div {
+  display: flex;
+  gap: 8px;
+}
+.outlook-tips > div + div {
+  margin-top: 12px;
+}
+.outlook-tips b {
+  text-wrap: balance;
+}
+.outlook-tips svg {
+  margin-top: 2px;
+}
+.outlook-tips p {
+  color: #504536;
+  margin-top: 2px;
+  font-weight: 500;
+}
+.outlook-check {
+  margin: 12px 0 18px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--light);
+}
+.outlook-check a {
+  margin-top: 6px;
+  font-weight: 700;
+  color: var(--green);
+}
+.route-outlook li {
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.route-outlook li > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  font-weight: 700;
+}
+.route-outlook li > div + div,
+.outlook-caption {
+  color: #526f65;
+  font-size: 13px;
+  font-weight: 550;
+  margin-top: 3px;
+}
+.route-outlook small:last-child {
+  margin-top: 14px;
+}
+.route-outlook .outlook-time {
+  margin: 0 0 12px;
 }
 .journey-card-progress {
   grid-column: 1 / -1;
