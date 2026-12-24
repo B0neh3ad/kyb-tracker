@@ -814,12 +814,69 @@ export function MapView({
     bubble.className = "report-time";
     const tooltip = new m.CustomOverlay({
       content: bubble,
-      zIndex: 5,
+      zIndex: 11,
       yAnchor: 1,
       position: pos(p),
     });
     let selected: HTMLElement | null = null;
     let pinned = false;
+    let frame = 0;
+    function place() {
+      frame = 0;
+      if (!selected || !bubble.isConnected) return;
+      const bounds = v!.canvas.getBoundingClientRect();
+      const rect = selected.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const width = bubble.offsetWidth;
+      const height = bubble.offsetHeight;
+      const marker = v!.marker;
+      const obstacles = [
+        marker,
+        marker?.querySelector("span"),
+        ...v!.canvas.querySelectorAll(".note-popover"),
+      ]
+        .filter((node) => node?.isConnected)
+        .map((node) => node.getBoundingClientRect());
+      const left = Math.max(
+        bounds.left + 6,
+        Math.min(x - width / 2, bounds.right - width - 6),
+      );
+      const above = { side: "above", left, top: y - 18 - height };
+      const candidates = [
+        above,
+        { side: "right", left: x + 36, top: y - height / 2 },
+        { side: "left", left: x - 36 - width, top: y - height / 2 },
+        { side: "below", left, top: y + 18 },
+      ];
+      const fits = (c: typeof above) =>
+        c.left >= bounds.left + 5 &&
+        c.left + width <= bounds.right - 5 &&
+        c.top >= bounds.top + 5 &&
+        c.top + height <= bounds.bottom - 5;
+      const choice =
+        candidates.find(
+          (c) =>
+            fits(c) &&
+            !obstacles.some(
+              (r) =>
+                c.left < r.right + 4 &&
+                c.left + width > r.left - 4 &&
+                c.top < r.bottom + 4 &&
+                c.top + height > r.top - 4,
+            ),
+        ) ??
+        candidates.find(fits) ??
+        above;
+      bubble.dataset.side = choice.side;
+      bubble.style.setProperty("--shift", choice.left + width / 2 - x + "px");
+      bubble.style.setProperty("--lift", y - height - choice.top + "px");
+    }
+    function schedule() {
+      if (selected && !frame) frame = requestAnimationFrame(place);
+    }
+    m.event.addListener(map, "bounds_changed", schedule);
+    v.canvas.addEventListener(markerMovedEvent, schedule);
     function dismiss() {
       selected?.classList.remove("selected");
       selected = null;
@@ -851,17 +908,7 @@ export function MapView({
         bubble.replaceChildren(day, time);
         tooltip.setPosition(pos(point));
         tooltip.setMap(map);
-        const bounds = dot.closest(".map-canvas")?.getBoundingClientRect();
-        if (bounds) {
-          const rect = dot.getBoundingClientRect();
-          const x = rect.left + rect.width / 2;
-          const margin = bubble.offsetWidth / 2 + 6;
-          const shift = Math.max(
-            bounds.left + margin - x,
-            Math.min(0, bounds.right - margin - x),
-          );
-          bubble.style.setProperty("--shift", shift + "px");
-        }
+        place();
       };
       dot.onpointerenter = (e) => {
         if (e.pointerType === "mouse") show();
@@ -901,6 +948,9 @@ export function MapView({
     }
 
     return () => {
+      cancelAnimationFrame(frame);
+      m.event.removeListener(map, "bounds_changed", schedule);
+      v.canvas.removeEventListener(markerMovedEvent, schedule);
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", escape);
       dismiss();
