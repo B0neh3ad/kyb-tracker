@@ -4,6 +4,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -14,6 +15,7 @@ import {
   Map as Whole,
   Moon,
   Mountain,
+  MountainSnow,
   Pause,
   Play,
   RotateCw,
@@ -27,7 +29,10 @@ import type { PathPoint } from "../../lib/path";
 import { stamp, trip } from "../../lib/trip";
 import { voyageOf } from "../../lib/voyage";
 import { api, Turtle, useApp, useDeviceReducedMotion, type Data } from "../ui";
+import { Credits } from "./credits";
 import { Engine, type Note, type Shown } from "./engine";
+import { distance, RoadAhead, SightCard } from "./road-ahead";
+import { score } from "./sights";
 import "./diorama.css";
 
 const badges = { past: "", now: "지금", last: "마지막 위치", future: "예상" };
@@ -36,30 +41,6 @@ const suns = {
   sunrise: { icon: <Sunrise />, label: "일출" },
   sunset: { icon: <Sunset />, label: "일몰" },
 };
-const credits = [
-  [
-    "위성사진",
-    "EOxCloudless 2016 (Contains modified Copernicus Sentinel data 2016)",
-    "https://cloudless.eox.at",
-  ],
-  [
-    "지형",
-    "Mapzen (SRTM, ETOPO1)",
-    "https://registry.opendata.aws/terrain-tiles/",
-  ],
-  [
-    "강, 풍력발전기",
-    "© OpenStreetMap contributors",
-    "https://www.openstreetmap.org/copyright",
-  ],
-  [
-    "지구, 도시 불빛",
-    "NASA Earth Observatory",
-    "https://earthobservatory.nasa.gov",
-  ],
-  ["눈", "Open-Meteo", "https://open-meteo.com"],
-];
-
 // The flight from space is a welcome. Once per visit is enough.
 let welcomed = false;
 
@@ -149,6 +130,7 @@ export function Diorama({
   const [shown, setShown] = useState<Shown | null>(null);
   const [posts, setPosts] = useState<Note[]>([]);
   const [about, setAbout] = useState(false);
+  const [ahead, setAhead] = useState(false);
 
   useLayoutEffect(() => {
     const element = dialog.current!;
@@ -183,6 +165,10 @@ export function Diorama({
         voyage,
         now,
         onShow: setShown,
+        onSight(name) {
+          engine.current?.visit(name);
+          setAhead(false);
+        },
         onLost() {
           // Phones take the graphics memory away from pages in the background.
           if (recovered.current) return setStatus("error");
@@ -197,6 +183,7 @@ export function Diorama({
     let scene: Engine;
     setStatus("loading");
     setShown(null);
+    setAhead(false);
     try {
       scene = build();
     } catch {
@@ -229,16 +216,18 @@ export function Diorama({
     if (voyage) engine.current?.setVoyage(voyage);
   }, [points, ended]);
   // The track only brings the short notes without photos.
-  useEffect(() => {
-    if (!points.length) return;
+  const said = useMemo(() => {
     const known = new Set(posts.map((p) => p.id));
-    engine.current?.setNotes([
+    return [
       ...posts,
       ...notes
         .filter((n) => !known.has(n.id))
         .map((n) => ({ id: n.id, at: Date.parse(n.at), text: n.body })),
-    ]);
-  }, [points, notes, posts, attempt]);
+    ].sort((a, b) => a.at - b.at);
+  }, [notes, posts]);
+  useEffect(() => {
+    if (points.length) engine.current?.setNotes(said);
+  }, [points, said, attempt]);
   // Read the posts again whenever a report or a note came or went.
   const edition =
     points.length &&
@@ -264,6 +253,10 @@ export function Diorama({
     };
   }, [attempt]);
 
+  const visited = shown?.visited;
+  const next = shown?.sights.find((s) => s.away > 0);
+  const listable =
+    status === "ready" && shown && shown.view !== "whole" && !visited;
   return (
     <dialog
       ref={dialog}
@@ -271,11 +264,17 @@ export function Diorama({
       aria-label="3D 지도"
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        if (ahead) setAhead(false);
+        else if (visited) engine.current?.leave();
+        else onClose();
       }}
     >
       <div ref={root} className="diorama-root" tabIndex={-1}>
-        <div ref={view} className="diorama-view" />
+        <div
+          ref={view}
+          className="diorama-view"
+          onPointerDown={() => setAhead(false)}
+        />
         <div ref={pins} className="diorama-pins" aria-hidden="true" />
         <div ref={bubble} className="diorama-bubble" hidden>
           <img alt="" hidden />
@@ -302,32 +301,37 @@ export function Diorama({
               <button
                 type="button"
                 className="diorama-ground"
-                aria-label={shown?.overview ? "따라가기" : "전체 보기"}
-                onClick={() => engine.current?.toggleOverview()}
+                aria-label={shown?.view === "whole" ? "따라가기" : "전체 보기"}
+                onClick={() => engine.current?.toggle("whole")}
               >
-                {shown?.overview ? <LocateFixed /> : <Whole />}
+                {shown?.view === "whole" ? <LocateFixed /> : <Whole />}
               </button>
               <button
                 type="button"
-                aria-label="지도 자료 출처"
-                aria-expanded={about}
-                onClick={() => setAbout(!about)}
+                className="diorama-ground"
+                aria-label={
+                  shown?.view === "peaks" ? "따라가기" : "산 둘러보기"
+                }
+                onClick={() => engine.current?.toggle("peaks")}
               >
-                <Info />
+                {shown?.view === "peaks" ? <LocateFixed /> : <MountainSnow />}
               </button>
+              {shown?.space && (
+                <button
+                  type="button"
+                  aria-label="지도 자료 출처"
+                  aria-expanded={about}
+                  onClick={() => setAbout(!about)}
+                >
+                  <Info />
+                </button>
+              )}
             </>
           )}
         </div>
-        {about && (
+        {about && shown?.space && (
           <aside className="diorama-credits">
-            {credits.map(([what, who, url]) => (
-              <p key={what}>
-                <b>{what}</b>
-                <a href={url} target="_blank" rel="noreferrer">
-                  {who}
-                </a>
-              </p>
-            ))}
+            <Credits />
           </aside>
         )}
 
@@ -355,7 +359,7 @@ export function Diorama({
             <img src="/turtle.svg" alt="" />
           </div>
         </div>
-        {shown && (shown.when === "past" || shown.when === "future") && (
+        {shown && !visited && ["past", "future"].includes(shown.when) && (
           <button
             type="button"
             className="diorama-now diorama-ground"
@@ -363,6 +367,33 @@ export function Diorama({
           >
             지금으로
           </button>
+        )}
+        {listable && (
+          <button
+            type="button"
+            className="diorama-next diorama-ground"
+            aria-expanded={ahead}
+            onClick={() => setAhead(!ahead)}
+          >
+            <em>{next ? "다음" : "퀘스트"}</em>
+            <b>{next ? next.sight.name : score(said)}</b>
+            {next && distance(next.away)}
+          </button>
+        )}
+        {listable && ahead && engine.current && (
+          <RoadAhead
+            stops={shown.sights}
+            posts={said}
+            engine={engine.current}
+            onClose={() => setAhead(false)}
+          />
+        )}
+        {visited && (
+          <SightCard
+            sight={visited}
+            posts={said}
+            onClose={() => engine.current?.leave()}
+          />
         )}
 
         {status === "loading" && (

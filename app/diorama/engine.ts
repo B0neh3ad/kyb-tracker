@@ -3,6 +3,7 @@ import type { Snow } from "../../lib/snow";
 import type { Geo } from "../../lib/trip";
 import {
   kmAt,
+  reachedAt,
   stopAt,
   timetable,
   type Timetable,
@@ -31,6 +32,8 @@ import {
   width,
 } from "./projection";
 import { RouteMap } from "./route-map";
+import { shopsAhead, type Shop, type Shops } from "./shops";
+import { sights, type Sight } from "./sights";
 import { degree, exposure, setSky, type Sky } from "./sky";
 import { Stage } from "./stage";
 import { Terrain } from "./terrain";
@@ -53,10 +56,14 @@ const minute = 60_000;
 const kst = 9 * hour;
 // Some time to look at the sea after the last step.
 const epilogue = 2 * hour;
-const followSize = 4.4,
-  overviewSize = 11;
+// Follow the turtle, see all of the road, or look at the mountains around.
+export type View = "road" | "whole" | "peaks";
+const sizes = { road: 4.4, whole: 11, peaks: 1.3 };
 
 export type Note = { id: string; at: number; text: string; photo?: string };
+// How many km are left to something, negative once it is passed, and when the
+// turtle gets there.
+export type Stop = { away: number; at: number };
 // What the buttons and the card need to know.
 export type Shown = {
   place: string;
@@ -68,9 +75,13 @@ export type Shown = {
   sun: "day" | "sunrise" | "sunset" | null;
   // Share of the moon that is lit, or null while it is below the horizon.
   moon: number | null;
-  overview: boolean;
+  view: View;
   playing: boolean;
   space: boolean;
+  // The sights along the road, in walking order.
+  sights: (Stop & { sight: Sight })[];
+  // The one the visitor is looking at.
+  visited: Sight | null;
 };
 type Elements = {
   root: HTMLElement;
@@ -88,6 +99,7 @@ type Options = {
   voyage: Voyage;
   now: number;
   onShow: (shown: Shown) => void;
+  onSight: (name: string) => void;
   onLost: () => void;
 };
 type Land = {
@@ -139,7 +151,18 @@ export class Engine {
   // Following the present, until the visitor picks another moment.
   private live = true;
   private playing = false;
-  private overview = false;
+  private view: View = "road";
+  // Where to look for mountains first.
+  private outlook?: number;
+  // The sights along the line, and the one the visitor asked to see.
+  private road: { sight: Sight; km: number }[] = [];
+  private visited: {
+    sight: Sight;
+    km: number;
+    // Where to go back to, or null for the present.
+    from: number | null;
+    arrived: boolean;
+  } | null = null;
   private flight: Flight | null = null;
   private leaving = false;
 
@@ -149,7 +172,8 @@ export class Engine {
 
   // Values that ease towards their goal.
   private all = 0;
-  private size = followSize;
+  private aside = 0;
+  private size = sizes.road;
   private sleep = 0;
   private walk = 1;
   private face: number | null = null;
@@ -174,6 +198,7 @@ export class Engine {
   ) {
     this.voyage = options.voyage;
     this.track = new Track(this.voyage.line);
+    this.lineUp();
     this.clock = { now: options.now, at: performance.now() };
     this.table = timetable(this.voyage, options.now);
     this.time = this.heard = this.now;
@@ -224,7 +249,8 @@ export class Engine {
     // Reports may have come or gone while the map was loading.
     land.route.draw(this.stage.renderer, this.track);
     this.rig = new Rig(land.ground);
-    this.labels.land(land.ground);
+    this.labels.land(land.ground, land.landmarks);
+    this.labels.setQuests(this.notes);
     this.applySnow();
     this.resize();
     if (this.flight) this.flight.way = 1;
@@ -326,6 +352,7 @@ export class Engine {
     const before = this.voyage.recorded.at(-1)!.km;
     this.voyage = voyage;
     this.track = new Track(voyage.line);
+    this.lineUp();
     // Walk over to a new report instead of jumping there. A report that was
     // taken back must not show on the way, so there is no walk backwards.
     const ahead = voyage.recorded.at(-1)!.km - before;
@@ -334,12 +361,20 @@ export class Engine {
     this.land?.route.draw(this.stage.renderer, this.track);
   }
 
+  // The road can change with every report, so look up the sights again.
+  private lineUp() {
+    this.road = sights
+      .map((sight) => ({ sight, km: this.track.near(sight).km }))
+      .sort((a, b) => a.km - b.km);
+  }
+
   setNotes(notes: Note[]) {
     this.notes = notes.toSorted((a, b) => a.at - b.at);
     this.note = this.playing
       ? (this.notes.find((n) => n.id === this.note?.id) ?? null)
       : this.noteNear(this.time);
     this.strip.refresh();
+    this.labels.setQuests(this.notes);
   }
 
   setSnow(snow: Snow | null) {
@@ -350,9 +385,6 @@ export class Engine {
     const { land, snow } = this;
     if (!land || !snow) return;
     land.terrain.setSnow(snowTexture(snow));
-    const pass = snowAt(snow, { lat: 37.7, lng: 128.735 });
-    if (pass >= 1)
-      this.labels.setNote("대관령", `지금 눈 ${Math.round(pass)}cm`);
     this.strip.refresh();
   }
 
@@ -370,26 +402,60 @@ export class Engine {
     if (playing && this.time >= this.end - 1000) this.seek(this.table.from);
     this.playing = playing;
     if (playing) this.live = false;
+    this.visited = null;
   }
 
-  toggleOverview() {
-    this.setOverview(!this.overview);
+  // Pressing the same button again leads back to the road.
+  toggle(view: View) {
+    this.setView(this.view === view ? "road" : view);
   }
-  private setOverview(overview: boolean) {
-    this.overview = overview;
+  private setView(view: View) {
+    this.view = view;
+    this.visited = null;
     this.rig?.reset();
+    if (view === "peaks" && this.land)
+      this.outlook = this.labels.outlook(this.land.hero.root.position);
   }
 
   toPresent() {
-    this.setOverview(false);
+    this.setView("road");
     this.strip.glide(this.now);
+  }
+
+  // Walk over to a sight and look at it, and back again.
+  visit(name: string) {
+    const place = this.road.find((p) => p.sight.name === name);
+    if (!place) return;
+    const from = this.visited
+      ? this.visited.from
+      : this.live
+        ? null
+        : this.time;
+    this.setView("road");
+    this.visited = { ...place, from, arrived: false };
+    this.strip.glide(reachedAt(this.table, place.km));
+  }
+  leave() {
+    const from = this.visited?.from;
+    this.setView("road");
+    this.strip.glide(from ?? this.now);
+  }
+
+  private stop(km: number): Stop {
+    return { away: km - this.km, at: reachedAt(this.table, km) };
+  }
+  async shops(): Promise<Shops<Shop & Stop>> {
+    const { store, food, toilet } = await shopsAhead(this.track, this.km);
+    const reach = <T extends Shop | null | undefined>(shop: T) =>
+      shop && { ...shop, ...this.stop(shop.km) };
+    return { store: reach(store), food: reach(food), toilet: reach(toilet) };
   }
 
   // Up into space, or down from there.
   async travel() {
     if (this.flight) {
       if (!this.land) return;
-      this.setOverview(false);
+      this.setView("road");
       if (this.options.still) this.flight = null;
       else this.flight.way = 1;
       return;
@@ -397,6 +463,7 @@ export class Engine {
     if (this.leaving) return;
     await this.loadGlobe();
     this.playing = false;
+    this.visited = null;
     this.strip.stop();
     this.rig?.reset();
     if (this.options.still) this.flight = { step: 0, way: 0, turn: 0, tilt: 0 };
@@ -405,11 +472,14 @@ export class Engine {
 
   private listen() {
     const { canvas, signal, fingers } = this;
+    // Where a tap began, until it turns out to be a drag.
+    let tap: { x: number; y: number } | null = null;
     canvas.addEventListener(
       "pointerdown",
       (e) => {
         canvas.setPointerCapture(e.pointerId);
         fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        tap = fingers.size === 1 ? { x: e.clientX, y: e.clientY } : null;
         this.spread = 0;
       },
       { signal },
@@ -418,9 +488,14 @@ export class Engine {
       "pointermove",
       (e) => {
         const before = fingers.get(e.pointerId);
-        if (!before) return;
+        if (!before) {
+          canvas.style.cursor = this.sightAt(e) ? "pointer" : "";
+          return;
+        }
         const x = e.clientX - before.x,
           y = e.clientY - before.y;
+        if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8)
+          tap = null;
         fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (fingers.size === 1 && this.flight) {
           this.flight.turn -= x * 0.32;
@@ -432,6 +507,14 @@ export class Engine {
           if (this.spread) this.rig?.scale(this.spread / spread);
           this.spread = spread;
         }
+      },
+      { signal },
+    );
+    canvas.addEventListener(
+      "pointerup",
+      (e) => {
+        const name = tap && this.sightAt(e);
+        if (name) this.options.onSight(name);
       },
       { signal },
     );
@@ -459,6 +542,11 @@ export class Engine {
       },
       { signal },
     );
+  }
+
+  private sightAt({ offsetX, offsetY }: PointerEvent) {
+    if (!this.rig) return;
+    return this.labels.sightAt(this.rig.camera, offsetX, offsetY);
   }
 
   private resize() {
@@ -604,13 +692,10 @@ export class Engine {
     const { ground, hero, terrain, landmarks } = land;
     const ease = (speed: number) => 1 - Math.exp(-seconds * speed);
     const aspect = stage.width / stage.height;
-    const goal = this.overview ? 1 : 0;
+    const goal = this.view === "whole" ? 1 : 0;
     this.all = lerp(this.all, goal, ease(3.2));
-    this.size = lerp(
-      this.size,
-      this.overview ? overviewSize : followSize,
-      ease(3.2),
-    );
+    this.aside = lerp(this.aside, Number(this.view === "peaks"), ease(5));
+    this.size = lerp(this.size, sizes[this.view], ease(3.2));
 
     // The turtle
     const rest = this.rest();
@@ -630,8 +715,10 @@ export class Engine {
     // Everyone up at dawn turns to watch the sun rise.
     const watching =
       rest.length > 20 * minute && !rest.asleep && sky.morning && sky.sun < 8;
-    const face =
-      watching && sky.sun > -8
+    const sign = this.visiting(landmarks);
+    const face = sign
+      ? Math.atan2(sign.x - x, sign.z - z)
+      : watching && sky.sun > -8
         ? Math.PI - sky.sunAzimuth * degree
         : this.track.heading(this.km);
     this.face ??= face;
@@ -645,15 +732,21 @@ export class Engine {
     const turtle = { x, y, z, size: this.size };
     let view;
     if (this.leaving) view = rig.leaving();
-    else if (this.overview) view = rig.overview(stage.width, stage.height);
+    else if (this.view === "whole")
+      view = rig.overview(stage.width, stage.height);
     else {
       const a = this.track.at(Math.max(0, this.km - 5)),
         b = this.track.at(Math.min(this.track.length, this.km + 9));
       const road = Math.atan2(b.x - a.x, a.z - b.z);
-      view = rig.behind(turtle, road, sky, aspect);
+      if (this.view === "peaks") {
+        view = rig.among(turtle, this.outlook ?? road, aspect);
+        // Look around slowly until the visitor takes over.
+        if (!this.options.still && !rig.held) rig.spin(seconds * 0.07);
+      } else if (sign) view = rig.beside(turtle, sign, road, aspect);
+      else view = rig.behind(turtle, road, sky, aspect);
     }
     const pull = ease(goal === Math.round(this.all) ? 2.8 : 2);
-    const follow = this.playing && !this.overview ? Math.max(pull, 0.12) : pull;
+    const follow = this.playing && !goal ? Math.max(pull, 0.12) : pull;
     rig.move(view, pull, follow, !!this.fingers.size && !this.leaving);
 
     // The light
@@ -661,18 +754,24 @@ export class Engine {
     light.uTurtle.value.set(x, y, z);
     light.uTurtleSize.value = this.size;
     light.uAll.value = this.all;
+    light.uAway.value = this.aside;
     light.uDip.value = this.dip(rig.camera.position, sky);
     this.castShadows(terrain);
     const night = light.uNight.value;
     stage.light(exposure(), lerp(0.12, 0.3, night), lerp(1.5, 1.05, night));
     terrain.update(this.km, rig.distance);
-    landmarks.update(turtle, this.all, this.options.still ? 0 : clock);
+    const beat = this.options.still ? 0 : clock;
+    landmarks.update(turtle, this.all, this.aside, beat);
     stage.render(land.scene, rig.camera, seconds);
     this.labels.overMap(
       rig.camera,
       { ...turtle, sleep: this.sleep },
-      this.all,
-      this.speech(),
+      {
+        whole: this.all > 0.5,
+        peaks: this.view === "peaks",
+        sight: sign?.sight,
+      },
+      sign ? null : this.speech(),
     );
 
     if (this.leaving && rig.distance > 400) {
@@ -680,6 +779,22 @@ export class Engine {
       this.flight = { step: 1, way: -1, turn: 0, tilt: 0 };
       this.flash = 1;
     }
+  }
+
+  // The sign of the sight the visitor asked for, once the turtle is there.
+  private visiting({ signs }: Landmarks) {
+    const { visited } = this;
+    if (!visited) return null;
+    if (Math.abs(this.km - visited.km) > 2) {
+      // The visitor went on to another moment.
+      if (visited.arrived) this.visited = null;
+      return null;
+    }
+    visited.arrived = true;
+    const sign = signs.find((s) => s.sight === visited.sight)!;
+    const { x, z } = this.track.at(this.km);
+    // On the road itself there is nothing to turn to.
+    return Math.hypot(sign.x - x, sign.z - z) > 2 ? sign : null;
   }
 
   // Is the turtle walking, resting or sleeping at the shown moment?
@@ -766,9 +881,14 @@ export class Engine {
               : "sunset"
             : null,
       moon: sky.moon > 0 ? sky.moonlit : null,
-      overview: this.overview,
+      view: this.view,
       playing: this.playing,
       space: !!this.flight || this.leaving,
+      sights: this.road.map(({ sight, km }) => {
+        const { away, at } = this.stop(km);
+        return { sight, away: Math.round(away * 10) / 10, at };
+      }),
+      visited: this.visited && this.visited.sight,
     };
     const key = JSON.stringify({
       ...shown,

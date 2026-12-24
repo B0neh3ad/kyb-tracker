@@ -97,6 +97,63 @@
 .diorama-pin.me::after {
   background: #ff7a28;
 }
+/* The mark of a quest. */
+.diorama-pin[data-quest]::before,
+.diorama-quest i {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: #ffc629;
+  color: #17302a;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+}
+.diorama-pin[data-quest]::before {
+  content: "!";
+  position: absolute;
+  left: -9px;
+  top: -10px;
+  box-shadow: 0 0 0 2.5px #fff;
+}
+.diorama-pin[data-quest="done"]::before,
+.diorama-quest[data-quest="done"] i {
+  background: var(--green);
+  color: #fff;
+}
+.diorama-pin[data-quest="done"]::before {
+  content: "✓";
+}
+/* Names of mountains stand on a thin line over the top. */
+.diorama-pin.peak {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.25;
+  text-shadow:
+    0 0 3px rgb(6 30 25 / 75%),
+    0 1px 7px rgb(6 30 25 / 60%);
+}
+.diorama-pin.peak span {
+  display: block;
+  color: inherit;
+  font-size: 11px;
+}
+.diorama-pin.peak::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1.5px;
+  height: 11px;
+  margin-left: -0.75px;
+  background: rgb(255 255 255 / 85%);
+}
 .diorama-pin.below::after {
   bottom: auto;
   top: -14px;
@@ -146,6 +203,9 @@
 .diorama-card,
 .diorama-side button,
 .diorama-now,
+.diorama-next,
+.diorama-road,
+.diorama-sight,
 .diorama-credits,
 .diorama-loading {
   background: rgb(255 255 255 / 94%);
@@ -177,7 +237,8 @@
   margin-top: 2px;
   font-size: 13px;
 }
-.diorama-card em {
+.diorama-card em,
+.diorama-next em {
   padding: 1px 6px;
   border-radius: 7px;
   background: #e6f3ec;
@@ -228,17 +289,21 @@
   font-size: 12px;
   line-height: 1.45;
 }
-.diorama-credits p {
+.diorama-credits p,
+.diorama-road p {
   margin: 0 0 7px;
 }
-.diorama-credits p:last-child {
+.diorama-credits p:last-child,
+.diorama-road p:last-child {
   margin: 0;
 }
 .diorama-credits b,
-.diorama-credits a {
+.diorama-credits a,
+.diorama-road p b {
   display: block;
 }
-.diorama-credits a {
+.diorama-credits a,
+.diorama-road p a {
   color: #4d6b62;
   text-decoration: underline;
 }
@@ -370,6 +435,228 @@
   color: var(--green);
   font-weight: 700;
 }
+.diorama-next {
+  position: absolute;
+  left: max(var(--side), 50% - 330px);
+  bottom: calc(var(--bottom) + 108px);
+  /* Leave room for "지금으로". */
+  max-width: calc(100% - 2 * var(--side) - 92px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 13px 9px 9px;
+  border-radius: 18px;
+  white-space: nowrap;
+}
+.diorama-next b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.diorama-road,
+.diorama-sight {
+  position: absolute;
+  left: max(var(--side), 50% - 330px);
+  bottom: var(--bottom);
+  z-index: 2;
+  width: min(370px, 100% - 2 * var(--side));
+  max-height: min(440px, 100% - var(--top) - var(--bottom) - 110px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 16px 14px;
+  border-radius: 22px;
+  background: #fff;
+}
+.diorama-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -8px 0 0;
+  font-size: 17px;
+}
+.diorama-road .diorama-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -16px;
+  padding: 9px 8px 5px 16px;
+  background: #fff;
+}
+.diorama-head button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+}
+.diorama-road h4 {
+  margin: 0;
+  padding: 14px 0 6px;
+  border-top: 1px solid #e6ede9;
+  color: #4d6b62;
+  font-size: 13px;
+}
+.diorama-road ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diorama-road li b {
+  font-size: 15px;
+}
+.diorama-road li button {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 1px 10px;
+  padding: 10px 0;
+  border-top: 1px solid #e6ede9;
+  text-align: left;
+  white-space: normal;
+}
+.diorama-road li button b {
+  flex: 1;
+}
+.diorama-road li button span {
+  width: 100%;
+  color: #4d6b62;
+  font-size: 13.5px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.diorama-road small,
+.diorama-sight small {
+  flex: none;
+  color: #4d6b62;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.diorama-road em,
+.diorama-sight em {
+  margin-right: 3px;
+  color: var(--green);
+  font-style: normal;
+  font-weight: 700;
+}
+.diorama-quest {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.diorama-quest svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3.4;
+}
+.diorama-sight {
+  bottom: calc(var(--bottom) + 108px);
+  padding: 7px 16px 14px;
+}
+.diorama-sight p {
+  margin: 0;
+  color: #4d6b62;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+.diorama-task {
+  display: grid;
+  gap: 9px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #e6ede9;
+}
+.diorama-sight .diorama-quest {
+  font-size: 16px;
+}
+.diorama-proof {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.diorama-proof img {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.diorama-proof span {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  line-height: 1.45;
+}
+.diorama-proof svg {
+  flex: none;
+  width: 18px;
+  color: #62796f;
+}
+.diorama-road .diorama-shops {
+  padding-bottom: 8px;
+}
+.diorama-shops li,
+.diorama-shops a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.diorama-shops li {
+  height: 34px;
+}
+.diorama-shops svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--green);
+}
+.diorama-shops a {
+  flex: 1;
+  height: 100%;
+}
+.diorama-shops a svg {
+  width: 13px;
+  height: 13px;
+  margin: 0 auto 0 -3px;
+  color: #62796f;
+}
+.diorama-shops b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.diorama-shops span {
+  color: #62796f;
+}
+.diorama-road details {
+  padding-top: 10px;
+  border-top: 1px solid #e6ede9;
+  color: #4d6b62;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.diorama-road details[open] summary {
+  margin-bottom: 8px;
+}
+/* Room to keep the time bar in reach. */
+@media (min-width: 700px) and (min-height: 561px) {
+  .diorama-road {
+    bottom: calc(var(--bottom) + 108px);
+    max-height: min(440px, 100% - var(--top) - var(--bottom) - 230px);
+  }
+}
 .diorama :focus-visible {
   outline: 3px solid #ff9a4a;
   outline-offset: 2px;
@@ -429,8 +716,7 @@
     grid-auto-flow: column;
     direction: rtl;
   }
-  .diorama-now {
-    right: auto;
-    left: var(--side);
+  .diorama-sight {
+    bottom: var(--bottom);
   }
 }

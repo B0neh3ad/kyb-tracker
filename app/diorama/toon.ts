@@ -23,6 +23,8 @@ export const light = {
   uTurtleSize: { value: 4 },
   // 0 while following the turtle, 1 when the whole map is in view.
   uAll: { value: 0 },
+  // 1 while the landmarks make room for the mountains.
+  uAway: { value: 0 },
 };
 
 // Cartoon shading in three steps with a dark outline. Every vertex carries
@@ -34,7 +36,7 @@ export function toon({ outline = 0, spin = false, pop = 0 } = {}) {
     attribute vec3 color, hull, fx;
     varying vec3 vColor, vNormal, vWorld;
     varying vec2 vFx;
-    uniform float uOutline, uPop, uTime, uAll;
+    uniform float uOutline, uPop, uTime, uAll, uAway;
     uniform vec3 uTurtle;
 
     void main() {
@@ -68,7 +70,7 @@ export function toon({ outline = 0, spin = false, pop = 0 } = {}) {
         float along = clamp(dot(offset, toCamera) / dot(toCamera, toCamera), 0., 1.);
         float room = smoothstep(4.5, 9., length(base - cameraPosition))
           * smoothstep(1., 2.6, length(offset - toCamera * along));
-        size *= mix(room, 1., uAll);
+        size *= mix(room, 1., uAll) * (1. - uAway);
       }
       vec4 world = m * vec4(p * size, 1.);
       vColor = color;
