@@ -108,6 +108,12 @@ export function routeMeters(p: Geo) {
   return nearest(main, p, 2000)?.point.meters ?? null;
 }
 
+// The rest of the planned road, starting at the spot closest to p.
+export function roadAhead(p: Geo): Vertex[] {
+  const { index, point } = nearest(main, p, Infinity)!;
+  return [point, ...main.points.slice(index + 1)];
+}
+
 function ahead(w: Walk, a: Geo, b: Geo) {
   const cos = Math.cos((a.lat * Math.PI) / 180);
   return (

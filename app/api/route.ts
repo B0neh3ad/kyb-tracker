@@ -25,6 +25,7 @@ import { requestLink, resetPassword, updateEmail } from "../../lib/reset";
 import { requireSender } from "../../lib/mail";
 import { latest, location, pointNotes } from "../../lib/location";
 import { weatherAt } from "../../lib/weather";
+import { snowDepth } from "../../lib/snow";
 import { content, interactionPoints } from "../../lib/content";
 import { donation, mapDonations } from "../../lib/donation";
 import { operations } from "../../lib/operations";
@@ -163,6 +164,7 @@ export async function POST(req: NextRequest) {
       if (!p || p.id !== b.point) return reply({ weather: null });
       return reply({ weather: await weatherAt({ lat: p.lat, lng: p.lng }) });
     }
+    if (a === "snow") return reply({ snow: await snowDepth() });
     if (a === "forgot") {
       requireSender();
       const email = address.parse(b.email);
