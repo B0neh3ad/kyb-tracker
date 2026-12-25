@@ -179,6 +179,23 @@ if (approach) {
 }
 // Reject the previous split at Seowon before replacing the packed files.
 assert.equal(recommended[2].legs.at(-1).steps.at(-1).turnDesc, "횡성읍");
+// The saved searches split at Saemal and Dunnae. Keep every road leg,
+// but end Dec 25 at Dunnae and Dec 26 at the Myeonon post office.
+const [saemal, dunnae, jangpyeong] = recommended.slice(3, 6);
+if (saemal.legs.at(-1).steps.at(-1).turnDesc === "새말삼거리") {
+  assert.equal(dunnae.legs.at(-1).steps.at(-1).turnDesc, "둔내면사무소");
+  assert.equal(
+    jangpyeong.legs[0].steps.at(-1).turnDesc,
+    "평창우체국 면온출장소",
+  );
+  recommended.splice(
+    3,
+    3,
+    { legs: [...saemal.legs, ...dunnae.legs] },
+    { legs: jangpyeong.legs.slice(0, 1) },
+    { legs: jangpyeong.legs.slice(1) },
+  );
+}
 const main = pack(recommended, true);
 const alternatives = days.flatMap((routes) =>
   routes
