@@ -21,7 +21,7 @@ function sample(at: string, meters: number) {
 test("match the scheduled distances at all nine packed day boundaries", () => {
   assert.deepEqual(
     goals.map(({ meters }) => Number(plannedKm(meters).toFixed(1))),
-    [53, 85, 120.8, 132.6, 152.4, 178.9, 197.6, 214.5, 245.7],
+    [53, 85, 120.8, 152.4, 167.1, 178.9, 197.6, 214.5, 245.7],
   );
   assert.equal(plannedKm((goals[0].meters + goals[1].meters) / 2), 69);
   assert.equal(plannedKm(0).toFixed(1), "33.8");
@@ -46,11 +46,19 @@ test("Dec 24 follows the direct road to Hoengseong and Dec 25 starts there", () 
   assert.equal(arrival.goal.toFixed(1), "35.8");
   assert.equal(arrival.total.toFixed(1), "245.7");
   const next = { ...town, at: sample("25T10:00", 35717).at };
-  const finish = { ...sample("25T13:00", 47533), ...goals[3] };
-  const following = journeyProgress([town, next, finish])!;
-  assert.equal(following.goal.toFixed(1), "11.8");
+  const saemal = {
+    ...sample("25T13:00", 47533),
+    lat: 37.44642,
+    lng: 128.07738,
+  };
+  const passing = journeyProgress([town, next, saemal])!;
+  assert.equal(passing.daily?.toFixed(1), "11.8");
+  assert.equal((passing.goal - passing.daily!).toFixed(1), "19.8");
+  const finish = { ...sample("25T20:00", 67361), ...goals[3] };
+  const following = journeyProgress([town, next, saemal, finish])!;
+  assert.equal(following.goal.toFixed(1), "31.6");
   assert.equal(following.daily, following.goal);
-  assert.equal(following.km, 132.6);
+  assert.equal(following.km, 152.4);
 });
 
 test("use the live forecast speed even when earlier reports make the daily average different", () => {

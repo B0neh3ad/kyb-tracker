@@ -9,7 +9,9 @@ test("each goal matches its packed endpoint and advances at KST midnight", () =>
   const midnight = Date.parse("2026-12-24T00:00:00+09:00");
   assert.equal(plannedGoal(dayIndex(midnight - 1))?.destination, "단월");
   assert.equal(plannedGoal(dayIndex(midnight))?.destination, "횡성읍");
-  assert.equal(plannedGoal(dayIndex(midnight + day))?.destination, "새말");
+  assert.equal(plannedGoal(dayIndex(midnight + day))?.destination, "둔내");
+  assert.equal(plannedGoal(dayIndex(midnight + 2 * day))?.destination, "면온");
+  assert.equal(plannedGoal(dayIndex(midnight + 3 * day))?.destination, "장평");
   for (const [i, { meters }] of goals.entries()) {
     const goal = plannedGoal(i + 1)!;
     assert.ok(Math.abs(routeMeters(goal)! - meters) < 2);
