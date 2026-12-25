@@ -103,3 +103,12 @@ test("the direct forecast continues east through Yuhyeon to Gonggeun", () => {
   const later = project(plan, at + 2 * 3600000)!;
   assert.ok(distance(later, { lat: 37.52654, lng: 127.90302 }) < 500);
 });
+
+test("the Dec 25 walking forecast follows Gyeonggang-ro east of Hoengseong", () => {
+  const at = Date.parse("2026-12-25T15:00:00+09:00");
+  const plan = planWalk(pair(128.073, 37.488, at))!;
+  assert.equal(plan.kind, "route");
+  const next = project(plan, at + 30 * 60_000)!;
+  assert.ok(next.lng > 128.085 && next.lat > 37.49);
+  assert.equal(next.stopped, false);
+});
