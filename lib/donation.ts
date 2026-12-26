@@ -1,10 +1,26 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
-import { Context, one, rows, check, audit, open, seal, digest } from "./db";
+import {
+  Context,
+  one,
+  rows,
+  check,
+  audit,
+  open,
+  seal,
+  digest,
+  local,
+} from "./db";
 import { alias } from "./auth";
 const field = z.string().trim().min(1).max(40);
 const amount = z.int().positive().max(999999999);
 const mode = z.enum(["named", "anonymous", "private"]);
+
+// Archived in deployed environments. Keep the original intake flow available
+// to the local test database so donation review can still be exercised end to end.
+export function donationIntakeOpen() {
+  return local() && process.env.DONATIONS === "1";
+}
 // Return only the fields the donor agreed to publish on the live map.
 export async function mapDonations({ tx }: Context) {
   return rows(
@@ -33,13 +49,13 @@ export async function mapDonations({ tx }: Context) {
 export async function donation(c: Context, a: string, b: any) {
   const { me, admin, tx } = c;
   const uid = me?.id || null;
+  const intakeOpen = donationIntakeOpen();
   if (a === "support") {
-    const account = await one(
-      tx,
-      sql`select * from kyb.accounts order by at desc limit 1`,
-    );
+    const account = intakeOpen
+      ? await one(tx, sql`select * from kyb.accounts order by at desc limit 1`)
+      : undefined;
     return {
-      account: account && { ...account, number: open(account.number) },
+      ...(account && { account: { ...account, number: open(account.number) } }),
       items: await rows(
         tx,
         sql`select rank,total,case when mode='named' then coalesce(nickname,donor) else '익명' end nickname,coalesce(uid=${uid},false) mine from kyb.ranking left join kyb.users on uid=id order by rank`,
@@ -97,6 +113,9 @@ export async function donation(c: Context, a: string, b: any) {
         : sql`select d.*,u.nickname from kyb.deposits d left join kyb.users u on d.uid=u.id where cancelled is null order by d.at desc`,
     );
     return { items: items.map((i) => ({ ...i, sender: open(i.sender) })) };
+  }
+  if (["request", "manual", "account", "revise"].includes(a)) {
+    check(intakeOpen, "후원 접수가 종료됐습니다");
   }
   if (a === "request" || a === "cancel") {
     check(

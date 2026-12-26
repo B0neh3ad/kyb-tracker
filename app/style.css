@@ -1143,6 +1143,37 @@ main:has(.inline-composer) .notice {
   stroke-width: 4.8;
 }
 /* One stride in the turtle's 160-unit viewBox. Only the character moves. */
+.marker.sleeping {
+  position: relative;
+}
+.sleep-sign {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 5px);
+  border-radius: 11px;
+  padding: 3px 6px;
+  background: #ecf3ff;
+  color: #32547d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduce) .sleep-sign {
+    animation: sleep-drift 2s ease-in-out infinite alternate;
+  }
+}
+@keyframes sleep-drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-4px);
+  }
+}
 .walking .marker {
   --stride: 1.12s;
 }

@@ -233,7 +233,7 @@ export default function Page() {
   const journey = trip(now);
   // The header and the tracker share one public feed, including in the day map.
   const live = !!state.csrf && page === "트래커" && !arg.pin;
-  const track = useTrack(undefined, !!state.donations, true, live);
+  const track = useTrack(undefined, !!state.donationIntake, true, live);
   const auto = useAutoShare(owner && journey.open ? me.id : undefined);
   return (
     <App.Provider
@@ -249,6 +249,7 @@ export default function Page() {
         refresh,
         liveTrack: live ? track : undefined,
         donations: state.donations,
+        donationIntake: !!state.donationIntake,
         pending,
         now,
         revision,

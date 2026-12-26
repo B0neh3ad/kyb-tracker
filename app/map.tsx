@@ -48,7 +48,7 @@ import {
 } from "./auto-share";
 import { dayIndex, stamp, trip, type Geo } from "../lib/trip";
 import { approachFor } from "../lib/approach";
-import { plannedGoal } from "../lib/daily-goal";
+import { plannedGoal, restingNearGoal } from "../lib/daily-goal";
 import { TripPins } from "./goal-pin";
 import { loadFont } from "./typography";
 import { forecastAge, recentWalk, walkingHours } from "../lib/walk-estimate";
@@ -342,7 +342,10 @@ function DonorRank({ rank }: { rank: number | null }) {
     </span>
   );
 }
-function turtleMarker(enabled: boolean) {
+function turtleMarker(enabled: boolean, sleeping: boolean) {
+  if (sleeping) {
+    return '<img src="/turtle-sleep.svg" width="58" alt="잠든 거북이"/><span class="sleep-sign" aria-hidden="true">zZZ</span>';
+  }
   if (!enabled) return '<img src="/turtle.svg" width="58" alt="김용범"/>';
   return `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="김용범"
       stroke="#133d34" stroke-linejoin="round" stroke-linecap="round">
@@ -481,7 +484,7 @@ export function MapView({
   test,
   auto,
 }: {
-  test?: TestNotes & { controls: React.ReactNode };
+  test?: TestNotes & { controls: React.ReactNode; sleeping?: boolean };
   auto?: AutoShare;
   bubbles?: Data[];
   notes?: Data[];
@@ -545,7 +548,12 @@ export function MapView({
     () => (forecast ? recentWalk(points as PathPoint[]) : null),
     [forecast, points],
   );
-  const active = enabled && !reduced && !browsing && walkingHours(now);
+  const sleeping =
+    !browsing &&
+    (test?.sleeping === true ||
+      (liveTracker && restingNearGoal(points as PathPoint[], now)));
+  const active =
+    enabled && !reduced && !browsing && !sleeping && walkingHours(now);
   const [routes, setRoutes] = useState<Routes | null>(null);
   const eligible = active && forecastAge(walk, now) !== null;
   useEffect(() => {
@@ -790,14 +798,20 @@ export function MapView({
 
     const interactive = !past && !preview;
     const marker = document.createElement("div");
-    marker.className = past ? "marker past" : "marker";
+    marker.className = past
+      ? "marker past"
+      : sleeping
+        ? "marker sleeping"
+        : "marker";
     if (interactive) {
       const trigger = document.createElement("button");
       trigger.type = "button";
       trigger.className = "turtle-trigger";
       trigger.setAttribute("aria-label", "김용범의 시선 메뉴");
       trigger.setAttribute("aria-expanded", "false");
-      trigger.innerHTML = turtleMarker(animate && open);
+      if (sleeping)
+        trigger.setAttribute("aria-description", "기록상 휴식 중으로 추정");
+      trigger.innerHTML = turtleMarker(animate && open, sleeping);
       trigger.addEventListener("pointerdown", (event) =>
         event.stopPropagation(),
       );
@@ -809,7 +823,7 @@ export function MapView({
     } else {
       marker.innerHTML = past
         ? "<strong>댓글 당시</strong><i></i>"
-        : turtleMarker(animate && open) + "<i></i>";
+        : turtleMarker(animate && open, sleeping) + "<i></i>";
     }
     v.marker = marker;
     v.overlay = add(
@@ -846,6 +860,7 @@ export function MapView({
     preview,
     past,
     open,
+    sleeping,
     animate,
     forecast,
     approach,

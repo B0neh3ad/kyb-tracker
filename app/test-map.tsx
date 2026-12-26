@@ -1,19 +1,27 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { LocateFixed, Pause, Route, Undo2 } from "lucide-react";
-import { pathFrom, type Sample } from "../lib/path";
+import { pathFrom, type PathPoint, type Sample } from "../lib/path";
 import { roadBetween } from "../lib/walk-routes";
-import { snap, type Geo } from "../lib/trip";
+import { snap, start as tripStart, type Geo } from "../lib/trip";
 import { currentPoint } from "./auto-share";
 import { MapView } from "./map";
 import { useRouteTests } from "./route-tests";
-import { Top, useApp } from "./ui";
+import { Switch, Top, useApp } from "./ui";
 
 type Trial = {
   samples: (Sample & { report?: boolean })[];
   notes: { id: string; point: string; body: string; at: string }[];
 };
 const empty: Trial = { samples: [], notes: [] };
+const sleepPreviewPoint: PathPoint = {
+  id: "sleep-preview",
+  lat: 37.46,
+  lng: 126.952,
+  at: new Date(tripStart).toISOString(),
+  segment: 0,
+  meters: 0,
+};
 
 function restore(key: string): Trial {
   try {
@@ -30,6 +38,7 @@ export function TestMap() {
   const [trial, setTrial] = useState(() => restore(key));
   const { routes } = useRouteTests();
   const [active, start] = useState(false);
+  const [sleepPreview, setSleepPreview] = useState(false);
   const [locating, busy] = useState(false);
   const [unsaved, warn] = useState(false);
   const { samples, notes } = trial;
@@ -174,6 +183,11 @@ export function TestMap() {
             초기화
           </button>
         </div>
+        <Switch
+          label="잠든 모습 보기"
+          value={sleepPreview}
+          set={setSleepPreview}
+        />
         <small>
           {unsaved
             ? "탭 저장 실패 · 이 화면을 나가면 변경사항이 사라져요"
@@ -181,13 +195,14 @@ export function TestMap() {
         </small>
       </div>
       <MapView
-        points={points}
+        points={sleepPreview && !points.length ? [sleepPreviewPoint] : points}
         notes={notes}
         pick={(p) => {
           start(false);
           add(p);
         }}
         test={{
+          sleeping: sleepPreview,
           writeNote(body) {
             if (!last)
               throw Error("먼저 지도를 누르거나 위치 공유를 켜 주세요.");

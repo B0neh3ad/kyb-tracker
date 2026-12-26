@@ -27,7 +27,7 @@ import { latest, location, pointNotes } from "../../lib/location";
 import { weatherAt } from "../../lib/weather";
 import { snowDepth } from "../../lib/snow";
 import { content, interactionPoints } from "../../lib/content";
-import { donation, mapDonations } from "../../lib/donation";
+import { donation, donationIntakeOpen, mapDonations } from "../../lib/donation";
 import { operations } from "../../lib/operations";
 import { upload } from "../../lib/media";
 const secure =
@@ -74,6 +74,7 @@ export async function GET(req: NextRequest) {
       csrf,
       now: Date.now(),
       donations: process.env.DONATIONS === "1",
+      donationIntake: donationIntakeOpen(),
     });
     r.cookies.set(key("visitor"), visitor + "." + digest("visitor" + visitor), {
       ...options,
@@ -243,7 +244,7 @@ export async function POST(req: NextRequest) {
               ]),
             ).sort();
           }
-          if (b.bubbles === true && process.env.DONATIONS === "1")
+          if (b.bubbles === true && donationIntakeOpen())
             extra.bubbles = await mapDonations(c);
           return { ...result, ...extra };
         }

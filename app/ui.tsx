@@ -30,6 +30,7 @@ type Store = {
   refresh: () => Promise<any>;
   run: (f: () => Promise<any>) => Promise<void>;
   donations: boolean;
+  donationIntake: boolean;
   pending: { count: number; latest: number };
   now: number;
   revision: number;
