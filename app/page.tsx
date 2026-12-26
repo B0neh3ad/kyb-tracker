@@ -21,7 +21,7 @@ import { loadFont, useCachedFont } from "./typography";
 import { useAutoShare } from "./auto-share";
 import { planEnd } from "../lib/itinerary";
 import { ItineraryButton } from "./itinerary-button";
-import { Tracker, Report, prepareMap } from "./map";
+import { Tracker, Report, prepareMap, useTrack } from "./map";
 import { Account } from "./account";
 import { Social } from "./social";
 import { Support } from "./support";
@@ -231,6 +231,9 @@ export default function Page() {
     page === "후원",
   );
   const journey = trip(now);
+  // The header and the tracker share one public feed, including in the day map.
+  const live = !!state.csrf && page === "트래커" && !arg.pin;
+  const track = useTrack(undefined, !!state.donations, true, live);
   const auto = useAutoShare(owner && journey.open ? me.id : undefined);
   return (
     <App.Provider
@@ -244,6 +247,7 @@ export default function Page() {
         run,
         toast,
         refresh,
+        liveTrack: live ? track : undefined,
         donations: state.donations,
         pending,
         now,

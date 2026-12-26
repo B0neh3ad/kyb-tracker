@@ -329,6 +329,27 @@ try {
   await page.keyboard.press("Escape");
   await pinInfo.waitFor({ state: "hidden" });
   console.log("Departure and goal pin details verified");
+
+  const countBefore = reports();
+  await page.locator(".journey-day").click();
+  await selected.locator("button").click();
+  const dayMap = page.getByRole("dialog", { name: "날짜별 경로" });
+  const tip = dayMap.locator(".report-time");
+  await tip.waitFor();
+  assert.equal(await tip.locator("small").innerText(), "12.22");
+  assert.match(await tip.innerText(), /22:30$/);
+  await click("이전 날짜");
+  assert.ok(await dayMap.getByLabel("이전 날짜").isDisabled());
+  await click("선택 구간");
+  await dayMap.getByLabel("최근 공개 위치로 이동").click();
+  await tip.waitFor();
+  await dayMap.getByRole("button", { name: "전체 경로", exact: true }).click();
+  await click("다음 날짜");
+  await click("전체 여정");
+  await selected.waitFor();
+  await click("전체 여정 닫기");
+  assert.equal(reports(), countBefore);
+  console.log("Day routes, last report label and shared feed verified");
   await page.locator(".turtle-trigger").click();
   const roadviewTrigger = page.getByRole("button", {
     name: "김용범의 시선",

@@ -19,6 +19,7 @@ import {
 export type Data = Record<string, any>;
 export type Nav = (page: string, data?: Data) => void;
 type Store = {
+  liveTrack?: ReturnType<typeof import("./map").useTrack>;
   me: Data | null;
   admin: boolean;
   owner: boolean;

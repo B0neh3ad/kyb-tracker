@@ -126,6 +126,24 @@ export function routeMeters(p: Geo) {
   return meters;
 }
 
+// At a restart, arrival and departure share a mileage but are different
+// places. Include the arrival at the end and the departure at the start.
+export function roadSection(from: number, to: number): Geo[] {
+  const { points } = main;
+  if (from >= to) return [];
+  const path: Geo[] = [];
+  for (const [i, p] of points.entries()) {
+    if (p.meters > to) break;
+    if (p.meters < from || points[i + 1]?.meters === from) continue;
+    const prev = points[i - 1];
+    if (!path.length && prev && prev.meters < from && p.meters > from)
+      path.push(mix(prev, p, (from - prev.meters) / (p.meters - prev.meters)));
+    path.push(p);
+    if (p.meters === to) break;
+  }
+  return path;
+}
+
 // The rest of the planned road, starting at the spot closest to p.
 export function roadAhead(p: Geo): Vertex[] {
   const { index, point } = nearest(main, p, Infinity)!;
