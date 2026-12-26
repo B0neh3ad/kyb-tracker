@@ -23,30 +23,36 @@ const posePreviewPoint: PathPoint = {
   meters: 0,
 };
 
-// Use the same artwork as the live marker. Only this admin preview supplies
-// the slouched pose, tired expression and dressings.
-const tiredTurtle = `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="지치고 다친 거북이"
+// The admin preview reuses the live turtle's artwork and step animation.
+const tiredTurtle = `<svg class="walking tired-turtle-preview" style="--stride:1.85s" viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="다친 채 걷는 거북이"
     stroke="#133d34" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
-  <g transform="translate(-8 9) rotate(12 77 105)">
-    <use href="/turtle.svg#rear-leg" transform="translate(6 21) scale(1 .85)"/>
-    <use href="/turtle.svg#front-leg" transform="translate(-2 12) scale(1 .92)"/>
+  <g transform="translate(-7 5) rotate(10 77 105)">
+    <g class="rear-leg">
+      <use href="/turtle.svg#rear-leg"/>
+      <path d="m33 128 15 6-4 5-14-6z" fill="#fff2d4" stroke="#775439" stroke-width="2"/>
+      <path d="m32 132 15 6" stroke="#be8d5d" stroke-width="1.6"/>
+    </g>
+    <g class="front-leg" transform="rotate(-15 70 116)">
+      <use href="/turtle.svg#front-leg"/>
+    </g>
     <use href="/turtle.svg#body"/>
-    <path d="M36 80l5 4m-8 2 4 4" stroke="#a4a37c" stroke-width="3" fill="none"/>
-    <use href="/turtle.svg#pole" transform="rotate(-12 135 140)"/>
+    <path d="m32 80 7 5m-9 2 6 5m-3 13 7 4m-3-8 6 4" stroke="#b8ae84" stroke-width="3" fill="none"/>
+    <g transform="rotate(17 59 105)" stroke="#775439" stroke-width="1.8">
+      <rect x="47" y="101" width="23" height="9" rx="3" fill="#ffe4ac"/>
+      <path d="M55 103v5m7-5v5" stroke="#be8d5d"/>
+    </g>
+    <use href="/turtle.svg#pole" transform="rotate(-9 135 140)"/>
     <use href="/turtle.svg#arm" transform="translate(-1 3) rotate(-4 100 109)"/>
-    <g transform="translate(2 5) rotate(8 99 82)">
+    <path d="m107 105 4 11 6-1-4-11z" fill="#fff2d4" stroke="#775439" stroke-width="1.8"/>
+    <g transform="translate(2 3) rotate(2 99 82)">
       <use href="/turtle.svg#head"/>
-      <g fill="#A9EABF" stroke="none">
-        <circle cx="85" cy="70" r="4.5"/>
-        <circle cx="120" cy="68" r="4.5"/>
-        <path d="M94 81h21v13H94z"/>
-      </g>
-      <path d="M79 69q6 4 12 0m23-2q6 4 12 0m-26 21q4-4 9-1" fill="none" stroke-width="3.4"/>
+      <path d="M95 83q9 1 18-1v11H95z" fill="#A9EABF" stroke="none"/>
+      <path d="m79 63 10 3m26-2 10-4m-26 28q5-3 11-1" fill="none" stroke-width="3.2"/>
       <g transform="rotate(-19 74 86)" stroke="#775439" stroke-width="2">
         <rect x="64" y="81" width="20" height="10" rx="3.5" fill="#ffe4ac"/>
         <path d="M71 83v6m6-6v6" stroke="#be8d5d"/>
       </g>
-      <path d="M139 84q1 7 5 9c3 2 6 0 6-3q0-3-7-9" fill="#9ad9ed" stroke-width="2.7"/>
+      <path d="m127 84 3 4m1-6 3 4" stroke="#965345" stroke-width="2.1" fill="none"/>
     </g>
   </g>
 </svg>`;
