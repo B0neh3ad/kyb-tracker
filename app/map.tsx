@@ -502,7 +502,11 @@ export function MapView({
   test,
   auto,
 }: {
-  test?: TestNotes & { controls: React.ReactNode; sleeping?: boolean };
+  test?: TestNotes & {
+    controls: React.ReactNode;
+    sleeping?: boolean;
+    turtlePreview?: string;
+  };
   auto?: AutoShare;
   bubbles?: Data[];
   notes?: Data[];
@@ -566,6 +570,7 @@ export function MapView({
     () => (forecast ? recentWalk(points as PathPoint[]) : null),
     [forecast, points],
   );
+  const turtlePreview = browsing ? undefined : test?.turtlePreview;
   const sleeping =
     !browsing &&
     (test?.sleeping === true ||
@@ -829,7 +834,8 @@ export function MapView({
       trigger.setAttribute("aria-expanded", "false");
       if (sleeping)
         trigger.setAttribute("aria-description", "기록상 휴식 중으로 추정");
-      trigger.innerHTML = turtleMarker(animate && open, sleeping);
+      trigger.innerHTML =
+        turtlePreview ?? turtleMarker(animate && open, sleeping);
       trigger.addEventListener("pointerdown", (event) =>
         event.stopPropagation(),
       );
@@ -879,6 +885,7 @@ export function MapView({
     past,
     open,
     sleeping,
+    turtlePreview,
     animate,
     forecast,
     approach,

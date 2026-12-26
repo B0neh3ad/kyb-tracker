@@ -14,14 +14,42 @@ type Trial = {
   notes: { id: string; point: string; body: string; at: string }[];
 };
 const empty: Trial = { samples: [], notes: [] };
-const sleepPreviewPoint: PathPoint = {
-  id: "sleep-preview",
+const posePreviewPoint: PathPoint = {
+  id: "turtle-pose-preview",
   lat: 37.46,
   lng: 126.952,
   at: new Date(tripStart).toISOString(),
   segment: 0,
   meters: 0,
 };
+
+// Use the same artwork as the live marker. Only this admin preview supplies
+// the slouched pose, tired expression and dressings.
+const tiredTurtle = `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="지치고 다친 거북이"
+    stroke="#133d34" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(-8 9) rotate(12 77 105)">
+    <use href="/turtle.svg#rear-leg" transform="translate(6 21) scale(1 .85)"/>
+    <use href="/turtle.svg#front-leg" transform="translate(-2 12) scale(1 .92)"/>
+    <use href="/turtle.svg#body"/>
+    <path d="M36 80l5 4m-8 2 4 4" stroke="#a4a37c" stroke-width="3" fill="none"/>
+    <use href="/turtle.svg#pole" transform="rotate(-12 135 140)"/>
+    <use href="/turtle.svg#arm" transform="translate(-1 3) rotate(-4 100 109)"/>
+    <g transform="translate(2 5) rotate(8 99 82)">
+      <use href="/turtle.svg#head"/>
+      <g fill="#A9EABF" stroke="none">
+        <circle cx="85" cy="70" r="4.5"/>
+        <circle cx="120" cy="68" r="4.5"/>
+        <path d="M94 81h21v13H94z"/>
+      </g>
+      <path d="M79 69q6 4 12 0m23-2q6 4 12 0m-26 21q4-4 9-1" fill="none" stroke-width="3.4"/>
+      <g transform="rotate(-19 74 86)" stroke="#775439" stroke-width="2">
+        <rect x="64" y="81" width="20" height="10" rx="3.5" fill="#ffe4ac"/>
+        <path d="M71 83v6m6-6v6" stroke="#be8d5d"/>
+      </g>
+      <path d="M139 84q1 7 5 9c3 2 6 0 6-3q0-3-7-9" fill="#9ad9ed" stroke-width="2.7"/>
+    </g>
+  </g>
+</svg>`;
 
 function restore(key: string): Trial {
   try {
@@ -38,7 +66,7 @@ export function TestMap() {
   const [trial, setTrial] = useState(() => restore(key));
   const { routes } = useRouteTests();
   const [active, start] = useState(false);
-  const [sleepPreview, setSleepPreview] = useState(false);
+  const [pose, setPose] = useState<"normal" | "sleeping" | "tired">("normal");
   const [locating, busy] = useState(false);
   const [unsaved, warn] = useState(false);
   const { samples, notes } = trial;
@@ -183,11 +211,18 @@ export function TestMap() {
             초기화
           </button>
         </div>
-        <Switch
-          label="잠든 모습 보기"
-          value={sleepPreview}
-          set={setSleepPreview}
-        />
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <Switch
+            label="잠든 모습 보기"
+            value={pose === "sleeping"}
+            set={(visible) => setPose(visible ? "sleeping" : "normal")}
+          />
+          <Switch
+            label="지친 모습 보기"
+            value={pose === "tired"}
+            set={(visible) => setPose(visible ? "tired" : "normal")}
+          />
+        </div>
         <small>
           {unsaved
             ? "탭 저장 실패 · 이 화면을 나가면 변경사항이 사라져요"
@@ -195,14 +230,17 @@ export function TestMap() {
         </small>
       </div>
       <MapView
-        points={sleepPreview && !points.length ? [sleepPreviewPoint] : points}
+        points={
+          pose !== "normal" && !points.length ? [posePreviewPoint] : points
+        }
         notes={notes}
         pick={(p) => {
           start(false);
           add(p);
         }}
         test={{
-          sleeping: sleepPreview,
+          sleeping: pose === "sleeping",
+          turtlePreview: pose === "tired" ? tiredTurtle : undefined,
           writeNote(body) {
             if (!last)
               throw Error("먼저 지도를 누르거나 위치 공유를 켜 주세요.");
