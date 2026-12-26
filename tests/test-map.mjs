@@ -252,7 +252,7 @@ try {
   now = midnight - 1;
   journey = {
     at: points.at(-1).at,
-    total: 241.4,
+    total: 243.5,
     km: 48,
     daily: 20,
     goal: 25,
@@ -271,7 +271,7 @@ try {
   await detail.locator(".journey-leg").click();
   const selected = page.locator('li[aria-current="date"]');
   await selected.getByText("12.22").waitFor();
-  await page.getByText("10일 · 241.4 km", { exact: true }).waitFor();
+  await page.getByText("9일 · 243.5 km", { exact: true }).waitFor();
   const reports = () => calls.filter((a) => a === "track").length;
   const beforeMidnight = reports();
   await page.clock.setFixedTime(midnight);
@@ -288,11 +288,10 @@ try {
   for (const [date, destination, leg, km] of [
     ["12.24", "횡성읍", "단월 → 청운 → 횡성읍", "35.8"],
     ["12.25", "둔내", "횡성읍 → 둔내", "27.3"],
-    ["12.26", "면온", "둔내 → 면온", "14.7"],
-    ["12.27", "장평", "면온 → 장평", "11.8"],
-    ["12.28", "진부", "장평 → 진부", "18.7"],
-    ["12.29", "횡계", "진부 → 횡계", "16.9"],
-    ["12.30", "안목해변", "횡계 → 대관령 정상(일출) → 안목해변", "31.2"],
+    ["12.26", "장평", "둔내 → 장평", "28.6"],
+    ["12.27", "진부", "장평 → 진부", "18.7"],
+    ["12.28", "횡계", "진부 → 횡계", "16.9"],
+    ["12.29", "안목해변", "횡계 → 대관령 정상(일출) → 안목해변", "31.2"],
   ]) {
     await page.clock.setFixedTime(
       Date.parse("2026-12-" + date.slice(3) + "T00:00:00+09:00"),

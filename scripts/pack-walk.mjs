@@ -1,4 +1,4 @@
-// Offline only. Input: one saved walking result per day (22.json … 30.json).
+// Offline only. Input: one saved walking result per day (22.json … 29.json).
 // Keep only route geometry. No tracker samples, POI details or credentials.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ const source = process.argv[2];
 if (!source) throw Error("Usage: node scripts/pack-walk.mjs <directory>");
 const approach = process.argv[3] === "--approach";
 const days = Array.from(
-  { length: approach ? 2 : 9 },
+  { length: approach ? 2 : 8 },
   (_, i) =>
     JSON.parse(
       readFileSync(join(source, (approach ? 21 : 22) + i + ".json"), "utf8"),
@@ -59,7 +59,7 @@ function encode(value) {
   }
   return s + String.fromCharCode(63 + n);
 }
-// Keep the nine planned destinations available without loading the route chunk.
+// Keep the planned destinations available without loading the route chunk.
 const goals = [];
 function goal({ x, y, m }) {
   return { lat: +y.toFixed(5), lng: +x.toFixed(5), meters: +m.toFixed(1) };
@@ -68,6 +68,7 @@ function pack(routes, primary) {
   const p = [],
     stops = [];
   for (const route of routes) {
+    let first = true;
     for (const leg of route.legs) {
       for (const step of leg.steps) {
         if (!step.path) continue;
@@ -76,8 +77,13 @@ function pack(routes, primary) {
           assert(x > (approach ? 126 : 127) && x < 130 && y > 37 && y < 39);
           const last = p.at(-1);
           const gap = last ? distance(last, { x, y }) : 0;
+          // A new departure can differ from yesterday's destination. Keep
+          // both road endpoints at the same mileage, with no connecting line.
+          const restart = first && last && gap > 100;
+          if (restart) stops.push(p.length);
+          first = false;
           if (last && gap < 0.1) continue;
-          p.push({ x, y, m: (last?.m ?? 0) + gap });
+          p.push({ x, y, m: (last?.m ?? 0) + (restart ? 0 : gap) });
         }
       }
       stops.push(p.length - 1);
@@ -132,7 +138,7 @@ function pack(routes, primary) {
     const junction = { x: 128.70881, y: 37.68371 };
     const stop = kept.find((point) => distance(point, junction) < 3);
     assert(stop, "Missing Hoenggye junction on the walking route");
-    goals[29 - 22] = goal(stop);
+    goals[28 - 22] = goal(stop);
   }
   const data = [],
     blocks = [];
@@ -182,14 +188,12 @@ assert.equal(recommended[2].legs.at(-1).steps.at(-1).turnDesc, "횡성읍");
 // Reject the old Saemal detour, even if it was merged into a single day.
 assert.equal(recommended[3].legs.length, 1);
 assert.equal(recommended[3].legs[0].steps.at(-1).turnDesc, "둔내면사무소");
-assert.equal(
-  recommended[4].legs.at(-1).steps.at(-1).turnDesc,
-  "평창우체국 면온출장소",
-);
-assert.equal(
-  recommended[5].legs.at(-1).steps.at(-1).turnDesc,
-  "장평시외버스터미널",
-);
+// Dec 26 goes straight to Jangpyeong without an intermediate via point.
+assert.equal(recommended[4].legs.length, 1);
+const terminal = "장평시외버스터미널";
+assert.equal(recommended[4].legs[0].steps.at(-1).turnDesc, terminal);
+assert.equal(recommended[5].legs[0].steps[0].turnDesc, terminal);
+assert.equal(recommended[5].legs.at(-1).steps.at(-1).turnDesc, "진부면사무소");
 const main = pack(recommended, true);
 const alternatives = days.flatMap((routes) =>
   routes

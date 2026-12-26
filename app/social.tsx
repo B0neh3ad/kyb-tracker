@@ -827,7 +827,7 @@ export function Social() {
             <Avatar size={80} u={{ role: "owner" }} />
             <div>
               <Name u={{ nickname: "김용범", role: "owner" }} />
-              <small>12.21 → 12.30</small>
+              <small>12.21 → 12.29</small>
             </div>
           </div>
         )}

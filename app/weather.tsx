@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, CloudOff, ShieldCheck, X } from "lucide-react";
 import type { Weather } from "../lib/weather";
+import { planEnd } from "../lib/itinerary";
 import { stamp, trip } from "../lib/trip";
 import { api } from "./ui";
 import { RouteOutlook } from "./route-outlook";
@@ -41,7 +42,8 @@ export function WeatherButton({
   const dialog = useRef<HTMLDialogElement>(null);
   const entry = useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const showRoute = expanded && trip(now).open;
+  const hasRoute = trip(now).open && now < planEnd;
+  const showRoute = expanded && hasRoute;
   function back() {
     setExpanded(false);
     requestAnimationFrame(() => entry.current?.focus());
@@ -163,7 +165,7 @@ export function WeatherButton({
                   </div>
                 </>
               )}
-              {trip(now).open && (
+              {hasRoute && (
                 <button
                   type="button"
                   ref={entry}

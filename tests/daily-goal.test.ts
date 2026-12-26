@@ -10,13 +10,13 @@ test("each goal matches its packed endpoint and advances at KST midnight", () =>
   assert.equal(plannedGoal(dayIndex(midnight - 1))?.destination, "단월");
   assert.equal(plannedGoal(dayIndex(midnight))?.destination, "횡성읍");
   assert.equal(plannedGoal(dayIndex(midnight + day))?.destination, "둔내");
-  assert.equal(plannedGoal(dayIndex(midnight + 2 * day))?.destination, "면온");
-  assert.equal(plannedGoal(dayIndex(midnight + 3 * day))?.destination, "장평");
+  assert.equal(plannedGoal(dayIndex(midnight + 2 * day))?.destination, "장평");
+  assert.equal(plannedGoal(dayIndex(midnight + 3 * day))?.destination, "진부");
   for (const [i, { meters }] of goals.entries()) {
     const goal = plannedGoal(i + 1)!;
     assert.ok(Math.abs(routeMeters(goal)! - meters) < 2);
   }
   assert.equal(plannedGoal(0), null);
-  assert.equal(plannedGoal(9)?.destination, "안목해변");
-  assert.equal(plannedGoal(10), null);
+  assert.equal(plannedGoal(8)?.destination, "안목해변");
+  assert.equal(plannedGoal(9), null);
 });
