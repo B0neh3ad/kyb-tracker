@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { pathFrom } from "../lib/path";
 import { distance } from "../lib/trip";
-import { planWalk, project } from "../lib/walk-routes";
+import goals from "../lib/walk-goals.json";
+import {
+  planWalk,
+  project,
+  roadAhead,
+  roadBetween,
+  routeMeters,
+} from "../lib/walk-routes";
 
 const noon = Date.parse("2026-12-23T12:00:00+09:00");
 // Synthetic eastbound reports at 4 km/h near a bend on the packed route.
@@ -111,4 +118,26 @@ test("the Dec 25 walking forecast follows Gyeonggang-ro east of Hoengseong", () 
   const next = project(plan, at + 30 * 60_000)!;
   assert.ok(next.lng > 128.085 && next.lat > 37.49);
   assert.equal(next.stopped, false);
+});
+
+test("the Dec 26 walk starts on its own road and goes directly to Jangpyeong", () => {
+  const previous = goals[3],
+    target = goals[4];
+  const road = roadAhead({ lat: 37.496, lng: 128.242 });
+  const start = roadAhead(previous).find(
+    (p) => p.meters === previous.meters && distance(p, previous) > 1000,
+  )!;
+  assert.equal(routeMeters(start), previous.meters);
+  assert.equal(routeMeters(road[0]), previous.meters);
+  const beyond = road.find((p) => p.meters > start.meters + 200)!;
+  assert.equal(routeMeters(beyond), beyond.meters);
+  assert.equal(roadBetween(previous, start), undefined);
+  const leg = road.filter((p) => p.meters <= target.meters);
+  assert.ok(leg.every((p) => distance(p, previous) > 450));
+  assert.equal(distance(leg.at(-1)!, target), 0);
+  assert.ok(Math.abs(target.meters - start.meters - 28631) < 50);
+  const at = Date.parse("2026-12-26T13:00:00+09:00");
+  const plan = planWalk(pair(128.242, 37.496, at))!;
+  assert.equal(plan.kind, "route");
+  assert.ok(project(plan, at + 600000)!.lat > 37.496);
 });

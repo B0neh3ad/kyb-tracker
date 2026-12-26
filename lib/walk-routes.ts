@@ -14,7 +14,10 @@ type Vertex = Geo & { meters: number };
 type Walk = NonNullable<ReturnType<typeof recentWalk>>;
 function decode({ data, blocks, anchors }: (typeof packed)[number]) {
   const points = decodeWalk(data);
-  return { points, blocks, anchors: anchors.map((i) => points[i]) };
+  const breaks = anchors.filter(
+    (i) => i > 0 && points[i].meters === points[i - 1].meters,
+  );
+  return { points, blocks, breaks, anchors: anchors.map((i) => points[i]) };
 }
 type Route = ReturnType<typeof decode>;
 const [main, ...alternatives] = packed.map(decode);
@@ -40,6 +43,9 @@ function nearest(route: Route, p: Geo, limit: number) {
     for (let i = block * 32; i < end; i++) {
       const a = points[i],
         b = points[i + 1];
+      // Equal mileage marks a break between a goal and the next departure.
+      // The overnight gap is not a road.
+      if (a.meters === b.meters) continue;
       const x = (p.lng - a.lng) * east,
         y = (p.lat - a.lat) * north;
       const dx = (b.lng - a.lng) * east,
@@ -80,6 +86,9 @@ export function roadBetween(
     if (!start || (anchor && distance(anchor, start.point) > 1)) continue;
     const end = nearest(route, b, roadRadius);
     if (!end) continue;
+    const lo = Math.min(start.index, end.index);
+    const hi = Math.max(start.index, end.index);
+    if (route.breaks.some((i) => i > lo && i <= hi)) continue;
     const along = Math.abs(end.point.meters - start.point.meters);
     const offset = start.offset + end.offset;
     // At a hairpin or crossing, nearby positions can project kilometres apart.
@@ -105,7 +114,16 @@ export function roadBetween(
 
 // Distance on the planned route, independent of heading and forecast settings.
 export function routeMeters(p: Geo) {
-  return nearest(main, p, 2000)?.point.meters ?? null;
+  const hit = nearest(main, p, 2000);
+  if (!hit) return null;
+  // A rounded overnight report can project a few metres into the new day.
+  // Keep the first public grid cell at the departure for progress only.
+  const meters = hit.point.meters;
+  for (const i of main.breaks) {
+    const start = main.points[i].meters;
+    if (meters >= start && meters - start < roadRadius) return start;
+  }
+  return meters;
 }
 
 // The rest of the planned road, starting at the spot closest to p.
@@ -141,6 +159,7 @@ function follow(walk: Walk, hit: Match, kind: Plan["kind"]): Plan | null {
     start = hit.point.meters;
   for (let i = hit.index + 1; i < hit.route.points.length; i++) {
     const v = hit.route.points[i];
+    if (v.meters === hit.route.points[i - 1].meters) break;
     if (v.meters > line.at(-1)!.meters) line.push(v);
     if (v.meters >= start + maxTravelMeters) break;
   }

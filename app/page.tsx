@@ -19,6 +19,7 @@ import { useKeyboard } from "./use-keyboard";
 import { trip, tabs } from "../lib/trip";
 import { loadFont, useCachedFont } from "./typography";
 import { useAutoShare } from "./auto-share";
+import { planEnd } from "../lib/itinerary";
 import { ItineraryButton } from "./itinerary-button";
 import { Tracker, Report, prepareMap } from "./map";
 import { Account } from "./account";
@@ -297,7 +298,7 @@ export default function Page() {
                   </button>
                 ) : (
                   <ItineraryButton now={now} className="journey-day">
-                    {journey.label}
+                    {now < planEnd ? journey.label : "전체 여정"}
                     {journey.ended && <span>여정 종료</span>}
                   </ItineraryButton>
                 )}

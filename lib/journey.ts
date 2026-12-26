@@ -26,7 +26,8 @@ export function journeyProgress(points: PathPoint[]) {
   if (!last) return null;
   const at = Date.parse(last.at);
   if (!trip(at).open) return null;
-  const index = dayIndex(at);
+  // A late report on the return day still belongs to the final walking leg.
+  const index = Math.min(dayIndex(at), itinerary.length - 1);
   const [leg, planned] = itinerary[index];
   // Use the exact flag position, not the rounded distance in the schedule.
   const destination = goals[index - 1];

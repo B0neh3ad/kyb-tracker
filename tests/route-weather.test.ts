@@ -5,7 +5,7 @@ import { forecastStops, routeWeather } from "../lib/route-weather";
 import { end, start, stamp } from "../lib/trip";
 
 const hour = 3600_000;
-const morning = Date.parse("2026-12-30T00:00:00+09:00");
+const morning = Date.parse("2026-12-29T00:00:00+09:00");
 function site(at: number) {
   return {
     hourly: {
@@ -21,6 +21,11 @@ function site(at: number) {
 test("forecast follows remaining KST walking windows, splitting sunrise, descent and coast", () => {
   assert.deepEqual(forecastStops(start - 1), []);
   assert.deepEqual(forecastStops(end), []);
+  assert.deepEqual(forecastStops(morning + 24 * hour), []);
+  assert.deepEqual(
+    forecastStops(morning - 72 * hour).map((r) => r.place),
+    ["장평", "진부", "횡계", "대관령 정상", "어흘리", "안목해변"],
+  );
   assert.equal(forecastStops(morning - 5 * hour)[0].place, "횡계");
   assert.deepEqual(forecastStops(morning - 1), forecastStops(morning));
   assert.deepEqual(

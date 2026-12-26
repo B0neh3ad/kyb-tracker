@@ -1,5 +1,6 @@
 import { approachFor } from "./approach";
 import type { PathPoint } from "./path";
+import { planEnd } from "./itinerary";
 import { day, distance, start, type Geo } from "./trip";
 import goals from "./walk-goals.json";
 import { roadAhead, routeMeters } from "./walk-routes";
@@ -28,9 +29,9 @@ const pace = 4.3;
 const wake = 10,
   sleep = 23;
 const pass = { lat: 37.6847, lng: 128.7577 };
-// The sun rises over the pass at about 07:39 on December 30.
-const dawn = Date.parse("2026-12-30T07:20:00+09:00");
-const afterDawn = Date.parse("2026-12-30T08:00:00+09:00");
+// Reserve the morning of the final walking day for the pass.
+const dawn = planEnd - day + 7 * hour + 20 * 60_000;
+const afterDawn = planEnd - day + 8 * hour;
 
 export function voyageOf(points: PathPoint[], ended = false): Voyage | null {
   const reports = points.filter((p) => !p.markerOnly);

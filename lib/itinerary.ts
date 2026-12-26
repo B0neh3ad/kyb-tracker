@@ -1,4 +1,4 @@
-import { dayIndex, stamp, trip } from "./trip";
+import { day, dayIndex, stamp, start, trip } from "./trip";
 import type { Journey } from "./journey";
 
 export const departure = "서울대 정문";
@@ -11,27 +11,28 @@ export const itinerary = [
   ["국수 → 용문 → 단월", 32],
   ["단월 → 청운 → 횡성읍", 35.8],
   ["횡성읍 → 둔내", 27.3],
-  ["둔내 → 면온", 14.7],
-  ["면온 → 장평", 11.8],
+  ["둔내 → 장평", 28.6],
   ["장평 → 진부", 18.7],
   ["진부 → 횡계", 16.9],
   ["횡계 → 대관령 정상(일출) → 안목해변", 31.2],
 ] as const;
+// The walking plan finishes before the reporting window closes.
+export const planEnd = start + itinerary.length * day;
 export const total = itinerary.reduce((sum, [, km]) => sum + km, 0);
 
 // Advance with the viewer's server-synchronised clock even if the track API
 // returns "unchanged". Outside the trip, retain the last dated result.
 export function dailyPlan(journey: Journey, now: number) {
   const recorded = Date.parse(journey.at);
-  const current = trip(now).open;
-  const time = current ? now : recorded;
+  const current = trip(now).open && now < planEnd;
+  const time = current ? now : Math.min(recorded, planEnd - 1);
   const index = dayIndex(time);
-  const waiting = index !== dayIndex(recorded);
+  const waiting = current && index !== dayIndex(recorded);
   const [leg, planned] = itinerary[index];
   return {
     label: trip(time).label,
     leg,
-    date: current ? "오늘" : stamp(recorded).slice(0, 5),
+    date: current ? "오늘" : stamp(time).slice(0, 5),
     waiting,
     daily: waiting ? 0 : journey.daily,
     goal: waiting ? planned : journey.goal,
