@@ -342,7 +342,40 @@ function DonorRank({ rank }: { rank: number | null }) {
     </span>
   );
 }
-function turtleMarker(enabled: boolean, sleeping: boolean) {
+const injuredTurtle = `<svg class="injured-turtle" style="--stride:1.85s" viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="다친 채 걷는 거북이"
+    stroke="#133d34" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="translate(-7 5) rotate(10 77 105)">
+    <g class="rear-leg">
+      <use href="/turtle.svg#rear-leg"/>
+      <path d="m33 128 15 6-4 5-14-6z" fill="#fff2d4" stroke="#775439" stroke-width="2"/>
+      <path d="m32 132 15 6" stroke="#be8d5d" stroke-width="1.6"/>
+    </g>
+    <g class="front-leg" transform="rotate(-15 70 116)">
+      <use href="/turtle.svg#front-leg"/>
+    </g>
+    <use href="/turtle.svg#body"/>
+    <path d="m32 80 7 5m-9 2 6 5m-3 13 7 4m-3-8 6 4" stroke="#b8ae84" stroke-width="3" fill="none"/>
+    <g transform="rotate(17 59 105)" stroke="#775439" stroke-width="1.8">
+      <rect x="47" y="101" width="23" height="9" rx="3" fill="#ffe4ac"/>
+      <path d="M55 103v5m7-5v5" stroke="#be8d5d"/>
+    </g>
+    <use href="/turtle.svg#pole" transform="rotate(-9 135 140)"/>
+    <use href="/turtle.svg#arm" transform="translate(-1 3) rotate(-4 100 109)"/>
+    <path d="m107 105 4 11 6-1-4-11z" fill="#fff2d4" stroke="#775439" stroke-width="1.8"/>
+    <g transform="translate(2 3) rotate(2 99 82)">
+      <use href="/turtle.svg#head"/>
+      <path d="M95 83q9 1 18-1v11H95z" fill="#A9EABF" stroke="none"/>
+      <path d="m79 63 10 3m26-2 10-4m-26 28q5-3 11-1" fill="none" stroke-width="3.2"/>
+      <g transform="rotate(-19 74 86)" stroke="#775439" stroke-width="2">
+        <rect x="64" y="81" width="20" height="10" rx="3.5" fill="#ffe4ac"/>
+        <path d="M71 83v6m6-6v6" stroke="#be8d5d"/>
+      </g>
+      <path d="m127 84 3 4m1-6 3 4" stroke="#965345" stroke-width="2.1" fill="none"/>
+    </g>
+  </g>
+</svg>`;
+
+function turtleMarker(sleeping: boolean, injured: boolean) {
   if (sleeping) {
     return `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="잠든 거북이"
         stroke="#133d34" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
@@ -364,20 +397,8 @@ function turtleMarker(enabled: boolean, sleeping: boolean) {
       </g>
     </svg><span class="sleep-sign" aria-hidden="true">zZZ</span>`;
   }
-  if (!enabled) return '<img src="/turtle.svg" width="58" alt="김용범"/>';
-  return `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="김용범"
-      stroke="#133d34" stroke-linejoin="round" stroke-linecap="round">
-    <use class="rear-leg" href="/turtle.svg#rear-leg"/>
-    <use class="front-leg" href="/turtle.svg#front-leg"/>
-    <g class="walker">
-      <use href="/turtle.svg#body"/>
-      <g class="stride-arm">
-        <use class="pole" href="/turtle.svg#pole"/>
-        <use href="/turtle.svg#arm"/>
-      </g>
-      <use class="head" href="/turtle.svg#head"/>
-    </g>
-  </svg>`;
+  if (injured) return injuredTurtle;
+  return '<img src="/turtle.svg" width="58" alt="김용범"/>';
 }
 
 // Let Kakao move its own overlays during a gesture. Resume from wall time
@@ -505,7 +526,7 @@ export function MapView({
   test?: TestNotes & {
     controls: React.ReactNode;
     sleeping?: boolean;
-    turtlePreview?: string;
+    injured?: boolean;
   };
   auto?: AutoShare;
   bubbles?: Data[];
@@ -543,7 +564,7 @@ export function MapView({
     [sky, toggle] = useState(false);
   const { home, now } = useApp();
   const p = points.at(-1),
-    { ended, open } = trip(now);
+    { ended } = trip(now);
   const [showWaypoints, setShowWaypoints] = useState(
     () =>
       typeof window === "undefined" ||
@@ -570,7 +591,8 @@ export function MapView({
     () => (forecast ? recentWalk(points as PathPoint[]) : null),
     [forecast, points],
   );
-  const turtlePreview = browsing ? undefined : test?.turtlePreview;
+  const previewInjured = !browsing && test?.injured === true;
+  const injured = liveTracker || previewInjured;
   const sleeping =
     !browsing &&
     (test?.sleeping === true ||
@@ -834,8 +856,7 @@ export function MapView({
       trigger.setAttribute("aria-expanded", "false");
       if (sleeping)
         trigger.setAttribute("aria-description", "기록상 휴식 중으로 추정");
-      trigger.innerHTML =
-        turtlePreview ?? turtleMarker(animate && open, sleeping);
+      trigger.innerHTML = turtleMarker(sleeping, injured);
       trigger.addEventListener("pointerdown", (event) =>
         event.stopPropagation(),
       );
@@ -847,7 +868,7 @@ export function MapView({
     } else {
       marker.innerHTML = past
         ? "<strong>댓글 당시</strong><i></i>"
-        : turtleMarker(animate && open, sleeping) + "<i></i>";
+        : turtleMarker(sleeping, injured) + "<i></i>";
     }
     v.marker = marker;
     v.overlay = add(
@@ -883,9 +904,8 @@ export function MapView({
     liveTracker,
     preview,
     past,
-    open,
     sleeping,
-    turtlePreview,
+    injured,
     animate,
     forecast,
     approach,
@@ -1288,7 +1308,9 @@ export function MapView({
         "map",
         preview ? "preview" : "public-map",
         wide ? "map-wide" : "",
-        active && animate && !estimate?.stopped ? "walking" : "",
+        previewInjured || (active && animate && !estimate?.stopped)
+          ? "walking"
+          : "",
       ].join(" ")}
     >
       <div ref={el} className="map-canvas absolute inset-0" hidden={!!failed} />
