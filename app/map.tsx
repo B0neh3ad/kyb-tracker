@@ -54,7 +54,7 @@ import { loadFont } from "./typography";
 import { forecastAge, recentWalk, walkingHours } from "../lib/walk-estimate";
 type Routes = typeof import("../lib/walk-routes");
 let loading: Promise<any> | undefined;
-function sdk() {
+export function sdk() {
   const key = process.env.NEXT_PUBLIC_KAKAO_MAP_KEY;
   if (!key) return Promise.reject();
   return (loading ??= new Promise((resolve, reject) => {
@@ -171,7 +171,12 @@ function watchTiles(node: HTMLElement, failed: (value: boolean) => void) {
   return stop;
 }
 
-export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
+export function useTrack(
+  pin?: string,
+  withBubbles = false,
+  withNotes = false,
+  enabled = true,
+) {
   const [attempt, retry] = useState(0);
   const [journey, setJourney] = useState<Journey | null>(null);
   const [notes, setNotes] = useState<Data[]>([]);
@@ -188,6 +193,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
     setBubbles([]);
     setNotes([]);
     setWaypoints([]);
+    if (!enabled) return;
     const sync = async () => {
       const i = ++seq;
       if (document.hidden) {
@@ -241,7 +247,7 @@ export function useTrack(pin?: string, withBubbles = false, withNotes = false) {
       document.removeEventListener("visibilitychange", sync);
       window.removeEventListener(reportEvent, sync);
     };
-  }, [pin, withBubbles, withNotes, attempt]);
+  }, [pin, withBubbles, withNotes, attempt, enabled]);
   return {
     journey,
     notes,
@@ -1491,7 +1497,8 @@ export function Tracker({
   auto?: AutoShare;
   displayHost: HTMLElement | null;
 }) {
-  const { arg, donations } = useApp(),
+  const { arg, liveTrack } = useApp(),
+    pinned = useTrack(arg.pin, false, false, !!arg.pin),
     {
       points,
       pending,
@@ -1502,7 +1509,7 @@ export function Tracker({
       notes,
       waypoints,
       journey,
-    } = useTrack(arg.pin, donations && !arg.pin, !arg.pin);
+    } = liveTrack ?? pinned;
   return (
     <>
       <MapView

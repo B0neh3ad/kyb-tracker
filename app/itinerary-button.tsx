@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { departure, itinerary, total } from "../lib/itinerary";
 import { day, dayIndex, start } from "../lib/trip";
+
+import type DayMap from "./day-map";
 
 function dateLabel(index: number) {
   const date = new Date(start + index * day + 9 * 3600000);
@@ -19,6 +21,27 @@ export function ItineraryButton({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [selected, select] = useState<number | null>(null);
+  const [View, setView] = useState<typeof DayMap>();
+  const [failed, fail] = useState(false);
+  useEffect(() => {
+    if (selected === null || View) return;
+    let live = true;
+    import("./day-map").then(
+      (m) => {
+        if (live) setView(() => m.default);
+      },
+      () => {
+        if (live) {
+          fail(true);
+          select(null);
+        }
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [selected, View]);
   const today = dayIndex(now);
   useEffect(() => {
     const dialog = ref.current;
@@ -47,7 +70,11 @@ export function ItineraryButton({
           className="journey-dialog itinerary-dialog"
           aria-label="전체 여정"
           ref={ref}
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            select(null);
+            fail(false);
+          }}
           onClick={(event) => {
             if (event.target === event.currentTarget)
               event.currentTarget.close();
@@ -74,20 +101,47 @@ export function ItineraryButton({
             <ol>
               {itinerary.map(([leg, km], i) => (
                 <li key={leg} aria-current={i === today ? "date" : undefined}>
-                  <div>
-                    <b>DAY {i + 1}</b>
-                    <small>{dateLabel(i)}</small>
-                  </div>
-                  <span>{leg}</span>
-                  <b>{km} km</b>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-busy={selected === i && !View}
+                    onClick={() => {
+                      fail(false);
+                      select(i);
+                    }}
+                  >
+                    <b>
+                      DAY {i + 1}
+                      <small>{dateLabel(i)}</small>
+                    </b>
+                    <span>{leg}</span>
+                    <b>{km} km</b>
+                    <ChevronRight size={16} />
+                  </button>
                 </li>
               ))}
             </ol>
             <small className="mt-3">
-              계획 거리 기준이며 둘째 날은 25 km로 가정했어요.
+              {failed
+                ? "지도를 불러오지 못했어요. 날짜를 다시 눌러 주세요."
+                : selected !== null && !View
+                  ? "지도를 불러오는 중이에요."
+                  : "날짜별 경로 보기 · 둘째 날은 25 km로 가정했어요."}
             </small>
           </section>
         </dialog>
+      )}
+      {open && selected !== null && View && (
+        <View
+          initial={selected}
+          today={today}
+          back={() => select(null)}
+          close={() => {
+            const dialog = ref.current!;
+            dialog.close();
+            dialog.parentElement?.closest("dialog")?.close();
+          }}
+        />
       )}
     </>
   );
