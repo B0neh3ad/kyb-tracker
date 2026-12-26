@@ -344,7 +344,25 @@ function DonorRank({ rank }: { rank: number | null }) {
 }
 function turtleMarker(enabled: boolean, sleeping: boolean) {
   if (sleeping) {
-    return '<img src="/turtle-sleep.svg" width="58" alt="잠든 거북이"/><span class="sleep-sign" aria-hidden="true">zZZ</span>';
+    return `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="잠든 거북이"
+        stroke="#133d34" stroke-width="4.8" stroke-linejoin="round" stroke-linecap="round">
+      <g transform="translate(-6 17) rotate(19 79 90)">
+        <g transform="translate(4 68) scale(1 .44)">
+          <use href="/turtle.svg#rear-leg"/>
+          <use href="/turtle.svg#front-leg"/>
+        </g>
+        <use href="/turtle.svg#body"/>
+        <use href="/turtle.svg#arm" transform="translate(-8 -1) rotate(18 100 113)"/>
+        <g transform="translate(3 6) rotate(7 97 82)">
+          <use href="/turtle.svg#head"/>
+          <g fill="#A9EABF" stroke="none">
+            <circle cx="85" cy="70" r="4.5"/>
+            <circle cx="120" cy="68" r="4.5"/>
+          </g>
+          <path d="M79 69q6 6 12 0m23-2q6 6 12 0" fill="none" stroke-width="3.6"/>
+        </g>
+      </g>
+    </svg><span class="sleep-sign" aria-hidden="true">zZZ</span>`;
   }
   if (!enabled) return '<img src="/turtle.svg" width="58" alt="김용범"/>';
   return `<svg viewBox="0 0 160 160" width="58" height="58" role="img" aria-label="김용범"
