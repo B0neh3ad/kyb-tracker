@@ -141,3 +141,11 @@ test("the Dec 26 walk starts on its own road and goes directly to Jangpyeong", (
   assert.equal(plan.kind, "route");
   assert.ok(project(plan, at + 600000)!.lat > 37.496);
 });
+
+test("an off-route approach from the west heads toward the Hoenggye day goal", () => {
+  const at = Date.parse("2026-12-28T16:00:00+09:00");
+  const plan = planWalk(pair(128.699, 37.673, at))!;
+  assert.equal(plan.kind, "waypoint");
+  assert.equal(distance(plan.line[1], goals[6]), 0);
+  assert.equal(plan.limit, 500);
+});

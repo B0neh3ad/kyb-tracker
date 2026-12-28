@@ -132,14 +132,6 @@ function pack(routes, primary) {
     anchors.push(kept.length - 1);
     prev = end;
   }
-  if (primary) {
-    // The saved routes split at Eoheul-ri. Move only the overnight goal
-    // to the Kkotbatyangji-gil junction in Hoenggye, before the summit.
-    const junction = { x: 128.70881, y: 37.68371 };
-    const stop = kept.find((point) => distance(point, junction) < 3);
-    assert(stop, "Missing Hoenggye junction on the walking route");
-    goals[28 - 22] = goal(stop);
-  }
   const data = [],
     blocks = [];
   let x = 0,
@@ -194,6 +186,11 @@ const terminal = "장평시외버스터미널";
 assert.equal(recommended[4].legs[0].steps.at(-1).turnDesc, terminal);
 assert.equal(recommended[5].legs[0].steps[0].turnDesc, terminal);
 assert.equal(recommended[5].legs.at(-1).steps.at(-1).turnDesc, "진부면사무소");
+// Use the village stop as the day boundary, before the sunrise climb.
+const hoenggye = "횡계로터리";
+assert.equal(recommended[6].legs.at(-1).steps.at(-1).turnDesc, hoenggye);
+assert.equal(recommended[7].legs[0].steps[0].turnDesc, hoenggye);
+assert.equal(recommended[7].legs[0].steps.at(-1).turnDesc, "대관령정상");
 const main = pack(recommended, true);
 const alternatives = days.flatMap((routes) =>
   routes
