@@ -1,7 +1,8 @@
 import { decodeWalk } from "./decode-walk";
 // This module and the generated geometry are one lazy, content-hashed chunk.
 import packed from "./walk-data.json";
-import { distance, type Geo } from "./trip";
+import goals from "./walk-goals.json";
+import { dayIndex, distance, type Geo } from "./trip";
 import type { PathPoint, RoadLink } from "./path";
 import {
   forecastAge,
@@ -172,12 +173,21 @@ export type Plan = {
   line: Vertex[];
   limit: number;
 };
-function follow(walk: Walk, hit: Match, kind: Plan["kind"]): Plan | null {
+// Keep the last report's KST destination even if the forecast resumes
+// after a night. Day 2 is the first packed leg, and Day 10 has no new leg.
+function forecastGoal(walk: Walk) {
+  return goals[Math.min(dayIndex(walk.at) - 1, goals.length - 1)];
+}
+
+function follow(walk: Walk, hit: Match): Plan | null {
+  const kind = hit.route === main ? "route" : "alternative";
+  // Alternative routes have their own local mileage and end at a day goal.
+  const end = hit.route === main ? forecastGoal(walk).meters : Infinity;
   const line = [hit.point],
     start = hit.point.meters;
   for (let i = hit.index + 1; i < hit.route.points.length; i++) {
     const v = hit.route.points[i];
-    if (v.meters === hit.route.points[i - 1].meters) break;
+    if (v.meters > end || v.meters === hit.route.points[i - 1].meters) break;
     if (v.meters > line.at(-1)!.meters) line.push(v);
     if (v.meters >= start + maxTravelMeters) break;
   }
@@ -197,11 +207,12 @@ export function planWalk(
 ): Plan | null {
   if (!w) return null;
   const hit = nearest(main, w.last, 2000);
-  if (!hit) return null;
+  const goal = forecastGoal(w);
+  if (!goal || !hit || hit.point.meters >= goal.meters) return null;
   let passed = hit.point.meters;
   let detached: boolean | undefined =
     hit.offset > 250 ? true : hit.offset <= 100 ? false : undefined;
-  if (detached === false) return follow(w, hit, "route");
+  if (detached === false) return follow(w, hit);
   for (let i = points.length - 2; i >= 0; i--) {
     const p = points[i];
     if (p.markerOnly) continue;
@@ -215,17 +226,21 @@ export function planWalk(
     }
     if (p.bridge) break;
   }
-  if (!detached && aligned(w, hit)) return follow(w, hit, "route");
+  if (!detached && aligned(w, hit)) return follow(w, hit);
   let alt: Match | null = null;
   for (const route of alternatives) {
     const candidate = nearest(route, w.last, alt?.offset ?? 100);
-    if (candidate && aligned(w, candidate)) alt = candidate;
+    if (!candidate) continue;
+    const end = goals.find((g) => distance(g, route.points.at(-1)!) === 0);
+    if (!end || end.meters > goal.meters) continue;
+    if (aligned(w, candidate)) alt = candidate;
   }
-  if (alt) return follow(w, alt, "alternative");
+  if (alt) return follow(w, alt);
   let target: Vertex | undefined,
     length = Infinity;
   const east = 111195 * Math.cos((w.last.lat * Math.PI) / 180);
   for (const p of main.anchors) {
+    if (p.meters > goal.meters) break;
     if (p.meters <= passed + 50 || !ahead(w, w.last, p)) continue;
     const meters = Math.hypot(
       (p.lng - w.last.lng) * east,
@@ -254,6 +269,7 @@ export function project(plan: Plan, now: number) {
   const elapsed = forecastAge(walk, now);
   if (!elapsed) return null;
   const travel = (elapsed * walk.speed) / 3600;
+  const stopped = travel >= limit;
   const at = line[0].meters + Math.min(travel, limit);
   let lo = 1,
     hi = line.length - 1;
@@ -270,7 +286,8 @@ export function project(plan: Plan, now: number) {
     kind,
     speed: walk.speed,
     west: b.lng < a.lng,
-    stopped: travel >= limit,
+    stopped,
+    atGoal: stopped && distance(point, forecastGoal(walk)) === 0,
     index: lo,
   };
 }

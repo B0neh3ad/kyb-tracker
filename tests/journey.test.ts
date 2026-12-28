@@ -76,7 +76,8 @@ test("use the live forecast speed even when earlier reports make the daily avera
     project(planWalk(points)!, at + 1000)?.speed,
   );
   assert.equal(currentSpeed(j.forecast, at + 11 * hour), null);
-  assert.equal(currentSpeed(j.forecast, at + 22 * hour), 4);
+  // This walk already reached the day goal before the overnight break.
+  assert.equal(currentSpeed(j.forecast, at + 22 * hour), null);
   assert.equal(currentSpeed(j.forecast, at + 24 * hour), null);
   assert.equal(journeyProgress([points[2]])!.forecast, null);
   const pinned = journeyProgress([
@@ -212,4 +213,19 @@ test("Hoenggye ends Dec 28 and the sunrise walk counts toward Dec 29 before fore
   const done = journeyProgress([town, next, summit, finish])!;
   assert.equal(done.daily, done.goal);
   assert.equal(done.km, done.total);
+});
+
+test("Hoenggye stops the speed card and the pin at the same instant", () => {
+  const points = [
+    { ...sample("28T15:58:30", 0), lat: 37.67326, lng: 128.704076 },
+    { ...sample("28T16:00", 100), lat: 37.67326, lng: 128.70521 },
+  ];
+  const journey = journeyProgress(points)!;
+  const plan = planWalk(points)!;
+  const at = plan.walk.at + Math.ceil((plan.limit * 3600) / plan.walk.speed);
+  assert.equal(currentSpeed(journey.forecast, at - 1), plan.walk.speed);
+  assert.equal(project(plan, at - 1)?.stopped, false);
+  assert.equal(currentSpeed(journey.forecast, at), null);
+  assert.equal(project(plan, at)?.atGoal, true);
+  assert.ok(journey.daily! < journey.goal);
 });

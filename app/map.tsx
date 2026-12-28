@@ -706,6 +706,8 @@ export function MapView({
       eligible && routes ? routes.planWalk(points as PathPoint[], walk) : null,
     [eligible, routes, points, walk],
   );
+  const recordedArrival =
+    forecast && journey?.daily != null && journey.daily >= journey.goal;
   const estimate = useMemo(
     () => (plan && routes ? routes.project(plan, now) : null),
     [routes, plan, now],
@@ -1267,11 +1269,15 @@ export function MapView({
         : estimate.kind === "alternative"
           ? "대체 경로 예상"
           : "예상";
-    const text = showSpeed
-      ? label +
-        " · " +
-        (estimate.stopped ? "예측 한도" : estimate.speed.toFixed(1) + " km/h")
-      : "예상 위치";
+    const text = !showSpeed
+      ? "예상 위치"
+      : estimate.atGoal
+        ? "목표 도착 예상"
+        : label +
+          " · " +
+          (estimate.stopped
+            ? "예측 한도"
+            : estimate.speed.toFixed(1) + " km/h");
     if (v.badge.textContent !== text) v.badge.textContent = text;
     v.forecastPin.setPosition(position);
     if (animate) v.canvas.dispatchEvent(new Event(markerMovedEvent));
@@ -1396,7 +1402,8 @@ export function MapView({
         preview ? "preview" : "public-map",
         wide ? "map-wide" : "",
         replaying ? "replaying walking" : "",
-        previewInjured || (active && animate && !estimate?.stopped)
+        previewInjured ||
+        (active && animate && !recordedArrival && !estimate?.stopped)
           ? "walking"
           : "",
       ].join(" ")}
