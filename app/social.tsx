@@ -12,6 +12,7 @@ import {
   MapPin,
   Ellipsis,
   Send,
+  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Share2,
@@ -33,7 +34,7 @@ import {
   useData,
   postPhoto,
 } from "./ui";
-import { stamp, day } from "../lib/trip";
+import { stamp, day, dayIndex } from "../lib/trip";
 import { useTrack } from "./map";
 function mark(id: string) {
   localStorage.setItem("read:" + id, String(Date.now()));
@@ -42,7 +43,7 @@ function mark(id: string) {
       localStorage.removeItem(k);
 }
 function Pin({ item }: { item: Data }) {
-  const { home } = useApp();
+  const { home, now } = useApp();
   const { points } = useTrack(item.point);
   const p = points.at(-1);
   if (!p) return <small>공개된 위치가 없어요</small>;
@@ -54,7 +55,8 @@ function Pin({ item }: { item: Data }) {
       <Turtle />
       <span>
         <small>당시 용범이 위치</small>
-        {p.lat.toFixed(3)}, {p.lng.toFixed(3)}　{stamp(p.at, true)}
+        {p.lat.toFixed(3)}, {p.lng.toFixed(3)}　
+        {stamp(p.at, dayIndex(Date.parse(p.at)) === dayIndex(now))}
       </span>
       <ChevronRight />
     </button>
@@ -76,6 +78,41 @@ function Photos({ item }: { item: Data }) {
   // Start one full image at a time per visible post. A swipe changes which
   // unfilled slot is closest. Keep completed slides mounted for the way back.
   const photos: string[] = item.photos;
+  const multiple = photos.length > 1;
+  const strip = useRef<HTMLDivElement>(null);
+  const drag = useRef<{
+    pointer: number;
+    x: number;
+    left: number;
+    start: number;
+  } | null>(null);
+  function slide(index: number) {
+    const node = strip.current;
+    if (!node) return;
+    const target = Math.max(0, Math.min(photos.length - 1, index));
+    node.scrollTo({
+      left: target * node.clientWidth,
+      behavior:
+        document.documentElement.classList.contains("reduce") ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+    });
+  }
+  function finishDrag(pointer: number, x?: number) {
+    const node = strip.current;
+    const from = drag.current;
+    if (!node || !from || pointer !== from.pointer) return;
+    drag.current = null;
+    delete node.dataset.dragging;
+    const delta = x === undefined ? 0 : from.x - x;
+    slide(
+      from.start +
+        (Math.abs(delta) >= Math.min(48, node.clientWidth * 0.15)
+          ? Math.sign(delta)
+          : 0),
+    );
+  }
   const next = seen
     ? photos
         .map((id, i) => ({ id, distance: Math.abs(i - idx) }))
@@ -120,9 +157,49 @@ function Photos({ item }: { item: Data }) {
     return () => observer.disconnect();
   }, [item.id]);
   return (
-    <div ref={el} className="relative">
+    <div
+      ref={el}
+      className="relative"
+      role={multiple ? "group" : undefined}
+      aria-label={multiple ? "게시물 사진" : undefined}
+      onKeyDown={(e) => {
+        if (
+          !multiple ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          (e.key !== "ArrowLeft" && e.key !== "ArrowRight")
+        )
+          return;
+        e.preventDefault();
+        slide(idx + (e.key === "ArrowLeft" ? -1 : 1));
+      }}
+    >
       <div
+        ref={strip}
         className="photos"
+        tabIndex={multiple ? 0 : undefined}
+        onPointerDown={(e) => {
+          if (!multiple || e.pointerType !== "mouse" || e.button !== 0) return;
+          const node = e.currentTarget;
+          node.focus({ preventScroll: true });
+          node.setPointerCapture(e.pointerId);
+          drag.current = {
+            pointer: e.pointerId,
+            x: e.clientX,
+            left: node.scrollLeft,
+            start: idx,
+          };
+          node.dataset.dragging = "true";
+        }}
+        onPointerMove={(e) => {
+          const from = drag.current;
+          if (from && from.pointer === e.pointerId)
+            e.currentTarget.scrollLeft = from.left + from.x - e.clientX;
+        }}
+        onPointerUp={(e) => finishDrag(e.pointerId, e.clientX)}
+        onLostPointerCapture={(e) => finishDrag(e.pointerId)}
+        onPointerCancel={(e) => finishDrag(e.pointerId)}
         style={{ aspectRatio: ratio(photos[idx]) }}
         onScroll={(e) => {
           const n = e.currentTarget;
@@ -141,6 +218,7 @@ function Photos({ item }: { item: Data }) {
         {photos.map((v, i) => (
           <img
             key={v}
+            draggable={multiple ? false : undefined}
             fetchPriority={i === idx ? "high" : "low"}
             src={ratios[v] || v === next ? "/media/" + v : undefined}
             alt="여정 사진"
@@ -160,9 +238,27 @@ function Photos({ item }: { item: Data }) {
           />
         ))}
       </div>
-      {item.photos.length > 1 && (
+      {multiple && (
         <>
-          <span className="count">
+          <button
+            type="button"
+            aria-label="이전 사진"
+            className="photo-arrow previous"
+            disabled={idx === 0}
+            onClick={() => slide(idx - 1)}
+          >
+            <ChevronLeft size={22} />
+          </button>
+          <button
+            type="button"
+            aria-label="다음 사진"
+            className="photo-arrow next"
+            disabled={idx === photos.length - 1}
+            onClick={() => slide(idx + 1)}
+          >
+            <ChevronRight size={22} />
+          </button>
+          <span className="count" aria-live="polite">
             {idx + 1} / {item.photos.length}
           </span>
           <div className="dots">
@@ -197,7 +293,7 @@ function Entry({
   reply?: Discussion;
   onChange: () => void;
 }) {
-  const { go, run, admin, toast, home, page } = useApp(),
+  const { go, run, admin, toast, home, page, now } = useApp(),
     [pin, set] = useState(false),
     [expanded, expand] = useState(false);
   const draft = useState("");
@@ -305,7 +401,9 @@ function Entry({
   const head = (
     <div className="row">
       <Name u={i} />
-      <small className="shrink-0">{stamp(i.at, !post)}</small>
+      <small className="shrink-0">
+        {stamp(i.at, !post && dayIndex(Date.parse(i.at)) === dayIndex(now))}
+      </small>
       {compact && source}
       {(admin || i.mine) && (
         <button
