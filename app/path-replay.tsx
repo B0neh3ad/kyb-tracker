@@ -1,10 +1,16 @@
 "use client";
 
-import { useEffect, useEffectEvent, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { SkipForward } from "lucide-react";
 import type { PathPoint } from "../lib/path";
 import { distance, stamp, type Geo } from "../lib/trip";
 import type { Data } from "./ui";
+
+const rates = [0.25, 0.5, 1, 2, 4];
+const initialZoomMs = 400;
+const arrivalMs = 900;
+// Leave a little headroom for the next frame and the handoff to the live map.
+const maxTravelMs = 10000 - initialZoomMs - arrivalMs - 300;
 
 type Frame = Geo & { at: number; meters: number; progress: number };
 
@@ -80,6 +86,18 @@ export function PathReplay({
   const first = frames[0],
     last = frames.at(-1)!;
   const done = useEffectEvent(finish);
+  const [rate, setRate] = useState(1);
+  // Anchor each change to the playback position reached at the old rate.
+  // The map, trail, and animation frame loop stay mounted.
+  const clock = useRef({ start: 0, elapsed: 0, rate: 1 });
+  function changeRate(next: number) {
+    const c = clock.current;
+    const now = Math.max(c.start, performance.now());
+    c.elapsed += (now - c.start) * c.rate;
+    c.start = now;
+    c.rate = next;
+    setRate(next);
+  }
   useEffect(() => {
     const { map, m, canvas } = view;
     const pos = (v: Geo) => new m.LatLng(v.lat, v.lng);
@@ -129,15 +147,19 @@ export function PathReplay({
     map.setCenter(vertices[0]);
     if (map.getLevel() !== level)
       map.setLevel(level, { animate: { duration: 350 } });
-    const runtime = Math.min(13500, 3000 + Math.sqrt(last.meters) * 24);
+    const runtime = Math.min(maxTravelMs, 3000 + Math.sqrt(last.meters) * 24);
     let index = 1,
       chunk = 0,
       request = 0,
       lastUpdate = -Infinity;
-    const begin = performance.now() + 400;
+    const begin = performance.now() + initialZoomMs;
+    clock.current.start = begin;
+    clock.current.elapsed = 0;
 
     function tick(now: number) {
-      const t = Math.min(1, Math.max(0, (now - begin) / runtime));
+      const c = clock.current;
+      const elapsed = c.elapsed + Math.max(0, now - c.start) * c.rate;
+      const t = Math.min(1, elapsed / runtime);
       const progress = t * t * (3 - 2 * t);
       while (index < frames.length - 1 && frames[index].progress <= progress)
         index++;
@@ -174,7 +196,7 @@ export function PathReplay({
       if (t === 1) {
         if (map.getLevel() !== 5)
           map.setLevel(5, { animate: { duration: 400 } });
-        returnTimer = window.setTimeout(() => done(), 1200);
+        returnTimer = window.setTimeout(() => done(), arrivalMs);
       } else request = requestAnimationFrame(tick);
     }
     let returnTimer = 0;
@@ -210,6 +232,24 @@ export function PathReplay({
         max={1}
         value={current.progress}
       />
+      <div
+        className="replay-speeds"
+        role="group"
+        aria-label="기본 재생 속도 기준 배속"
+      >
+        {rates.map((value) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={rate === value}
+            aria-label={value + "배속"}
+            disabled={complete}
+            onClick={() => changeRate(value)}
+          >
+            {value}×
+          </button>
+        ))}
+      </div>
     </section>
   );
 }
