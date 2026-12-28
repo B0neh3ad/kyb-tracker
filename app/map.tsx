@@ -642,7 +642,7 @@ export function MapView({
   const { home, now } = useApp();
   const p = points.at(-1),
     { ended } = trip(now);
-  const place = usePlace(!preview && activeMap ? p : undefined);
+  const place = usePlace(!preview && activeMap ? p : undefined) ?? "";
   const tracking = past || liveTracker;
   const replaying =
     playing && past && !failed && activeMap && playing[0].id === p?.id;
