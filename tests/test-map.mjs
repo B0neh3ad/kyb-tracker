@@ -142,6 +142,8 @@ try {
     await hold;
     await route.continue();
   });
+  // This tile-drag fixture lies just beyond Guksu, on the Dec 23 leg.
+  now = Date.parse("2026-12-23T12:00:00+09:00");
   const report = (i) => ({
     id: String(i),
     segment: 0,
@@ -149,9 +151,7 @@ try {
     meters: i * 100,
     lat: 37.5119,
     lng: 127.4226 + (i - 3) * 0.001134,
-    at: new Date(
-      Date.parse("2026-12-22T11:59:00+09:00") + (i - 3) * 90000,
-    ).toISOString(),
+    at: new Date(now - 60000 + (i - 3) * 90000).toISOString(),
   });
   points.push(...[0, 1, 2].map(report));
   await page.goto(site, { waitUntil: "domcontentloaded" });
@@ -229,6 +229,27 @@ try {
   console.log("Motion settings, early forecast and live map reuse verified");
   const badge = page.locator(".projected span");
   assert.match(await badge.innerText(), /km\/h$/);
+  // Move the fixture to the approach to Guksu. Keep the projection and
+  // the measured pin visible when the forecast reaches the day goal.
+  now = Date.parse("2026-12-22T12:00:00+09:00");
+  points.splice(
+    0,
+    points.length,
+    ...[0, 1, 2, 3].map((i) => ({
+      ...report(i),
+      lat: 37.51489,
+      lng: 127.39533 + (i - 3) * 0.001134,
+    })),
+  );
+  now += 15 * 60000;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.getByText("목표 도착 예상", { exact: true }).waitFor();
+  assert.equal(await page.locator(".walking").count(), 0);
+  assert.equal(await recorded.count(), 1);
+  console.log("Daily forecast stopped at the goal, recorded position retained");
+  now -= 15 * 60000;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator(".walking .marker.projected").waitFor();
   for (const walking of [true, false]) {
     await click("메뉴");
     await click("설정");
