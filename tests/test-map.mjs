@@ -252,7 +252,7 @@ try {
   now = midnight - 1;
   journey = {
     at: points.at(-1).at,
-    total: 243.5,
+    total: 244.3,
     km: 48,
     daily: 20,
     goal: 25,
@@ -271,7 +271,7 @@ try {
   await detail.locator(".journey-leg").click();
   const selected = page.locator('li[aria-current="date"]');
   await selected.getByText("12.22").waitFor();
-  await page.getByText("9일 · 243.5 km", { exact: true }).waitFor();
+  await page.getByText("9일 · 244.3 km", { exact: true }).waitFor();
   const reports = () => calls.filter((a) => a === "track").length;
   const beforeMidnight = reports();
   await page.clock.setFixedTime(midnight);
@@ -290,8 +290,8 @@ try {
     ["12.25", "둔내", "횡성읍 → 둔내", "27.3"],
     ["12.26", "장평", "둔내 → 장평", "28.6"],
     ["12.27", "진부", "장평 → 진부", "18.7"],
-    ["12.28", "횡계", "진부 → 횡계", "16.9"],
-    ["12.29", "안목해변", "횡계 → 대관령 정상(일출) → 안목해변", "31.2"],
+    ["12.28", "횡계", "진부 → 횡계", "17.6"],
+    ["12.29", "안목해변", "횡계 → 대관령 정상(일출) → 안목해변", "31.3"],
   ]) {
     await page.clock.setFixedTime(
       Date.parse("2026-12-" + date.slice(3) + "T00:00:00+09:00"),

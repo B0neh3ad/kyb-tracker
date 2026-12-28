@@ -69,3 +69,13 @@ test("clip today's plan at the latest report and keep future days, without joini
   const mid = roadSection(goals[4].meters - 10, goals[4].meters);
   assert.ok(Math.abs(distance(mid[0], goals[4]) - 10) <= 1);
 });
+
+test("Dec 28 and 29 meet at Hoenggye rotary before the sunrise climb", () => {
+  const { days } = dayRoutes([], 7);
+  const rotary = { lat: 37.67251, lng: 128.70797 };
+  const arrival = days[7].planned.at(-1)!;
+  assert.ok(distance(arrival, rotary) < 10);
+  assert.equal(distance(arrival, days[8].planned[0]), 0);
+  const summit = { lat: 37.68472, lng: 128.75773 };
+  assert.ok(days[8].planned.some((point) => distance(point, summit) < 10));
+});

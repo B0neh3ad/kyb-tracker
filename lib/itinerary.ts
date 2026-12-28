@@ -13,8 +13,8 @@ export const itinerary = [
   ["횡성읍 → 둔내", 27.3],
   ["둔내 → 장평", 28.6],
   ["장평 → 진부", 18.7],
-  ["진부 → 횡계", 16.9],
-  ["횡계 → 대관령 정상(일출) → 안목해변", 31.2],
+  ["진부 → 횡계", 17.6],
+  ["횡계 → 대관령 정상(일출) → 안목해변", 31.3],
 ] as const;
 // The walking plan finishes before the reporting window closes.
 export const planEnd = start + itinerary.length * day;
