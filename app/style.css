@@ -3342,3 +3342,86 @@ button.record-info:disabled {
     bottom: 60px;
   }
 }
+
+.pinpop {
+  max-width: calc(100% - 14px);
+}
+.pinpop span {
+  min-width: 0;
+}
+.pinpop b {
+  display: block;
+  font-size: 15px;
+  margin-top: 2px;
+}
+.replaying .map-canvas {
+  pointer-events: none;
+}
+.replaying > .round,
+.replaying .marker.past,
+.replaying .bridge-note {
+  visibility: hidden;
+}
+.replay-card {
+  padding: 14px 16px;
+  bottom: 20px;
+}
+.replay-card .row {
+  gap: 6px;
+}
+.replay-card strong {
+  display: block;
+  font-size: 15px;
+  margin-top: 3px;
+  letter-spacing: -0.03em;
+}
+.replay-card small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.replay-card button {
+  flex: none;
+  min-height: 40px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--green);
+  gap: 4px;
+  border-radius: 20px;
+  background: #eaf6ee;
+  padding: 0 11px;
+}
+.replay-card progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: 10px;
+  appearance: none;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #e1ede6;
+  accent-color: var(--green);
+}
+.replay-card progress::-webkit-progress-bar {
+  background: #e1ede6;
+}
+.replay-card progress::-webkit-progress-value {
+  background: var(--green);
+}
+@media (max-width: 360px) {
+  .replay-card {
+    padding: 12px;
+  }
+  .replay-card strong {
+    font-size: 13px;
+  }
+  .replay-card small {
+    font-size: 11px;
+  }
+  .replay-card button {
+    padding: 0 8px;
+  }
+  .replay-card button svg {
+    display: none;
+  }
+}

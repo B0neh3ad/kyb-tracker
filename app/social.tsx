@@ -35,7 +35,7 @@ import {
   postPhoto,
 } from "./ui";
 import { stamp, day, dayIndex } from "../lib/trip";
-import { useTrack } from "./map";
+import { useTrack, usePlace } from "./map";
 function mark(id: string) {
   localStorage.setItem("read:" + id, String(Date.now()));
   for (const k of Object.keys(localStorage))
@@ -46,6 +46,7 @@ function Pin({ item }: { item: Data }) {
   const { home, now } = useApp();
   const { points } = useTrack(item.point);
   const p = points.at(-1);
+  const place = usePlace(p);
   if (!p) return <small>공개된 위치가 없어요</small>;
   return (
     <button
@@ -54,9 +55,15 @@ function Pin({ item }: { item: Data }) {
     >
       <Turtle />
       <span>
-        <small>당시 용범이 위치</small>
-        {p.lat.toFixed(3)}, {p.lng.toFixed(3)}　
-        {stamp(p.at, dayIndex(Date.parse(p.at)) === dayIndex(now))}
+        <small>
+          당시 용범이 위치 ·{" "}
+          {stamp(p.at, dayIndex(Date.parse(p.at)) === dayIndex(now))}
+        </small>
+        <b>
+          {place === undefined
+            ? "지역 확인 중…"
+            : place || "지도에서 위치 보기"}
+        </b>
       </span>
       <ChevronRight />
     </button>

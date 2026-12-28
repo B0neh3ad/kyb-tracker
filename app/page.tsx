@@ -232,7 +232,7 @@ export default function Page() {
   );
   const journey = trip(now);
   // The header and the tracker share one public feed, including in the day map.
-  const live = !!state.csrf && page === "트래커" && !arg.pin;
+  const live = !!state.csrf && page === "트래커";
   const track = useTrack(undefined, !!state.donationIntake, true, live);
   const auto = useAutoShare(owner && journey.open ? me.id : undefined);
   return (
@@ -342,7 +342,7 @@ export default function Page() {
             <div
               className={page === "메뉴" ? "screen menu-screen" : "screen"}
               onScrollCapture={onScroll}
-              key={page + stack.length + (arg.id || "") + (arg.pin || "")}
+              key={page + stack.length + (arg.id || "")}
             >
               {page === "트래커" ? (
                 <Tracker

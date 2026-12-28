@@ -36,6 +36,7 @@ import {
 import { headingFor } from "../lib/roadview";
 import { positionAt, type PathPoint } from "../lib/path";
 import { DioramaButton } from "./diorama-button";
+import { PathReplay } from "./path-replay";
 import { JourneyCard } from "./journey-card";
 import { WeatherButton } from "./weather";
 import type { Journey } from "../lib/journey";
@@ -83,6 +84,59 @@ export function sdk() {
 // Start downloading while the session resolves. MapView owns errors and retry.
 export function prepareMap() {
   void sdk().catch(() => {});
+}
+
+// Prefer the legal district so rural locations include the village (리).
+const places = new Map<string, Promise<string>>();
+export function usePlace(point?: Data) {
+  const lat = point?.lat,
+    lng = point?.lng;
+  const key = lat + "," + lng;
+  const [place, setPlace] = useState<{ key: string; label: string }>();
+  useEffect(() => {
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    let active = true;
+    let lookup = places.get(key);
+    if (!lookup) {
+      lookup = sdk()
+        .then(
+          (m) =>
+            new Promise<string>((resolve) => {
+              const timer = setTimeout(() => resolve(""), 6000);
+              new m.services.Geocoder().coord2RegionCode(
+                lng,
+                lat,
+                (rows: Data[]) => {
+                  clearTimeout(timer);
+                  const area =
+                    rows?.find((r) => r.region_type === "B") ?? rows?.[0];
+                  const label = area?.region_4depth_name
+                    ? [area.region_3depth_name, area.region_4depth_name]
+                        .filter(Boolean)
+                        .join(" ")
+                    : area?.address_name
+                        ?.trim()
+                        .split(/\s+/)
+                        .slice(-2)
+                        .join(" ");
+                  resolve(label || "");
+                },
+              );
+            }),
+        )
+        .catch(() => "");
+      if (places.size >= 100) places.delete(places.keys().next().value!);
+      places.set(key, lookup);
+    }
+    lookup.then((label) => {
+      if (!label) places.delete(key);
+      if (active) setPlace({ key, label });
+    });
+    return () => {
+      active = false;
+    };
+  }, [key, lat, lng]);
+  return place?.key === key ? place.label : undefined;
 }
 
 const tileSelector = 'img[src*="/tile/"]';
@@ -535,6 +589,7 @@ export function MapView({
   displayHost,
   liveTracker = false,
   past = false,
+  replayPoints,
   empty = false,
   pending = false,
   preview = false,
@@ -558,6 +613,7 @@ export function MapView({
   journey?: Journey | null;
   liveTracker?: boolean;
   past?: boolean;
+  replayPoints?: PathPoint[];
   empty?: boolean;
   pending?: boolean;
   preview?: boolean;
@@ -581,11 +637,18 @@ export function MapView({
   const [showChat, setShowChat] = useState(true);
   const [retry, reload] = useState(0);
   const [failed, fail] = useState<"sdk" | "tiles" | null>(null),
-    [place, set] = useState(""),
+    [playing, play] = useState<PathPoint[] | null>(null),
     [sky, toggle] = useState(false);
   const { home, now } = useApp();
   const p = points.at(-1),
     { ended } = trip(now);
+  const place = usePlace(!preview && activeMap ? p : undefined);
+  const tracking = past || liveTracker;
+  const replaying =
+    playing && past && !failed && activeMap && playing[0].id === p?.id;
+  useEffect(() => {
+    if (!past || pending || failed || !p) play(null);
+  }, [past, pending, failed, p]);
   const [showWaypoints, setShowWaypoints] = useState(
     () =>
       typeof window === "undefined" ||
@@ -595,17 +658,18 @@ export function MapView({
     () =>
       typeof window === "undefined" || localStorage.kybNoteVisibility !== "off",
   );
-  const [{ animate, forecast, showSpeed }] = useState(() => {
+  const [preferences] = useState(() => {
     const live =
-      liveTracker &&
-      typeof window !== "undefined" &&
-      localStorage.reduce !== "1";
+      tracking && typeof window !== "undefined" && localStorage.reduce !== "1";
     return {
       animate: live && localStorage.kybWalk === "1",
       forecast: live && localStorage.kybForecast === "1",
       showSpeed: typeof window !== "undefined" && localStorage.kybSpeed !== "0",
     };
   });
+  const animate = liveTracker && preferences.animate;
+  const forecast = liveTracker && preferences.forecast;
+  const showSpeed = preferences.showSpeed;
   const enabled = animate || forecast;
   const reduced = useDeviceReducedMotion();
   const walk = useMemo(
@@ -701,12 +765,11 @@ export function MapView({
   }
   // Keep the live SDK instance, camera and map type across report updates.
   // Previews and test maps still start at the selected point.
-  const mapSource = liveTracker ? !!p : p;
+  const mapSource = tracking ? !!p : p;
   const latestPoint = useEffectEvent(() => p);
   const toggleTurtleMenu = useEffectEvent(() => setTurtleMenu((v) => !v));
   useEffect(() => {
     let live = true;
-    set("");
     fail(null);
     setTurtleMenu(false);
     setRoadview(null);
@@ -769,7 +832,7 @@ export function MapView({
         stopWatching = watchTiles(node, (blank) =>
           fail(blank ? "tiles" : null),
         );
-        if (liveTracker) stopGestures = watchGestures(view.current);
+        if (tracking) stopGestures = watchGestures(view.current);
         setActiveMap(view.current);
         if (fitRoute) fitAll();
         if (pickRef.current)
@@ -793,13 +856,12 @@ export function MapView({
       observer.disconnect();
       node.replaceChildren();
     };
-  }, [mapSource, liveTracker, past, fitRoute, retry, pending, preview]);
+  }, [mapSource, tracking, fitRoute, retry, pending, preview]);
 
   useEffect(() => {
     const v = activeMap;
     if (!v || v !== view.current || !p) return;
     const { m, map } = v;
-    let live = true;
     const layers: { setMap(map: null): void }[] = [];
     function add<T extends { setMap(map: null): void }>(layer: T) {
       layers.push(layer);
@@ -808,7 +870,19 @@ export function MapView({
     const pos = (point: Data) => new m.LatLng(point.lat, point.lng);
     const center = pos(p);
     v.center = center;
-    set("");
+    // The historical and live views share the same Kakao canvas during playback.
+    const pin = past ? p.id : null;
+    if (v.pin !== undefined && v.pin !== pin) {
+      v.manual = false;
+      map.setCenter(center);
+      if (map.getLevel() !== 5) map.setLevel(5);
+      v.initialCenter = map.getCenter();
+      setTurtleMenu(false);
+      setRoadview(null);
+      cursor.current = null;
+      seek(null);
+    }
+    v.pin = pin;
     if (
       liveTracker &&
       !v.manual &&
@@ -904,15 +978,7 @@ export function MapView({
     );
     if (cursor.current !== null) move(cursor.current);
     v.canvas.dispatchEvent(new Event(markerMovedEvent));
-    if (!preview)
-      new m.services.Geocoder().coord2RegionCode(p.lng, p.lat, (r: any[]) => {
-        const address = r?.[0]?.address_name;
-        if (live && typeof address === "string")
-          set(address.split(" ").slice(-2).join(" "));
-      });
-
     return () => {
-      live = false;
       for (const layer of layers) layer.setMap(null);
       v.projection?.setMap(null);
       if (!animate) v.forecastPin?.setMap(null);
@@ -1329,6 +1395,7 @@ export function MapView({
         "map",
         preview ? "preview" : "public-map",
         wide ? "map-wide" : "",
+        replaying ? "replaying walking" : "",
         previewInjured || (active && animate && !estimate?.stopped)
           ? "walking"
           : "",
@@ -1348,7 +1415,7 @@ export function MapView({
           >
             지도 다시 불러오기
           </button>
-          {(browsing ? selected : p) && (
+          {!past && (browsing ? selected : p) && (
             <small>
               {(browsing ? selected! : p!).lat.toFixed(4)},{" "}
               {(browsing ? selected! : p!).lng.toFixed(4)}
@@ -1561,10 +1628,35 @@ export function MapView({
           )}
         </section>
       )}
-      {past && p && !wide && (
+      {replaying && (
+        <PathReplay
+          view={activeMap!}
+          points={playing!}
+          turtle={turtleMarker(false, true)}
+          finish={() => {
+            play(null);
+            home("트래커");
+          }}
+        />
+      )}
+      {past && p && !wide && !replaying && (
         <section className="mapcard past-summary">
           {locationButton}
-          <button className="primary" onClick={() => home("트래커")}>
+          <button
+            className="primary"
+            onClick={() => {
+              if (
+                !activeMap?.overlay ||
+                failed ||
+                !replayPoints ||
+                replayPoints.length < 2 ||
+                reduced ||
+                document.documentElement.classList.contains("reduce")
+              )
+                home("트래커");
+              else play(replayPoints);
+            }}
+          >
             <LocateFixed size={17} />
             {ended ? "마지막" : "현재"} 위치로
           </button>
@@ -1580,24 +1672,33 @@ export function Tracker({
   auto?: AutoShare;
   displayHost: HTMLElement | null;
 }) {
-  const { arg, liveTrack } = useApp(),
-    pinned = useTrack(arg.pin, false, false, !!arg.pin),
-    {
-      points,
-      pending,
-      empty,
-      error,
-      retry,
-      bubbles,
-      notes,
-      waypoints,
-      journey,
-    } = liveTrack ?? pinned;
+  const { arg, liveTrack } = useApp();
+  const {
+    points: all,
+    pending,
+    empty,
+    error,
+    retry,
+    bubbles,
+    notes,
+    waypoints,
+    journey,
+  } = liveTrack!;
+  const { points, replayPoints } = useMemo(() => {
+    if (!arg.pin) return { points: all };
+    const index = all.findIndex((point) => point.id === arg.pin);
+    if (index < 0) return { points: [] };
+    return {
+      points: all.slice(0, index + 1),
+      replayPoints: all.slice(index) as PathPoint[],
+    };
+  }, [all, arg.pin]);
   return (
     <>
       <MapView
         points={points}
-        journey={journey}
+        journey={arg.pin ? null : journey}
+        replayPoints={replayPoints}
         bubbles={bubbles}
         notes={notes}
         waypoints={waypoints}
