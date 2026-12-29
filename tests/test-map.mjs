@@ -326,7 +326,31 @@ try {
   await selected.getByText("12.30").waitFor({ timeout: 2500 });
   assert.equal(await selected.locator("span").innerText(), "입수");
   assert.doesNotMatch(await selected.innerText(), /km/);
-  assert.equal(await selected.locator("button").count(), 0);
+  const swimEntry = selected.getByRole("button");
+  assert.equal(await swimEntry.locator("svg").count(), 0);
+  assert.equal(
+    await swimEntry.evaluate((el) => getComputedStyle(el).cursor),
+    "default",
+  );
+  await swimEntry.tap();
+  const finale = page.getByRole("dialog", { name: "사근진해변 입수" });
+  const player = finale.getByRole("slider", { name: "재생 위치" });
+  await player.fill("13.5");
+  await finale.getByRole("button", { name: "재생", exact: true }).waitFor();
+  await finale.getByRole("button", { name: "여정 건너뛰기" }).click();
+  const jump = finale.getByRole("button", { name: "꾹 눌렀다 놓기" });
+  await jump.tap();
+  await finale.getByRole("button", { name: "다시 도전" }).click();
+  await jump.focus();
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(740);
+  await page.keyboard.up("Space");
+  await finale.locator('canvas[aria-label="후원 감사 크레딧"]').waitFor();
+  await player.fill("5.9");
+  await finale.getByRole("button", { name: "재생", exact: true }).click();
+  await finale.getByRole("button", { name: "처음부터 다시 보기" }).click();
+  await finale.getByRole("button", { name: "여정 건너뛰기" }).waitFor();
+  await finale.getByRole("button", { name: "입수 닫기" }).click();
   assert.equal(await goal.count(), 0);
   await click("전체 여정 닫기");
   assert.match(

@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import { ChevronRight, X } from "lucide-react";
 import { departure, destination, itinerary, total } from "../lib/itinerary";
 import { day, dayIndex, start } from "../lib/trip";
 
 import type DayMap from "./day-map";
+
+const Finale = dynamic(() => import("./finale"), { ssr: false });
 
 function dateLabel(index: number) {
   const date = new Date(start + index * day + 9 * 3600000);
@@ -21,6 +24,7 @@ export function ItineraryButton({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  const [swim, showSwim] = useState(false);
   const [selected, select] = useState<number | null>(null);
   const [View, setView] = useState<typeof DayMap>();
   const [failed, fail] = useState(false);
@@ -72,6 +76,7 @@ export function ItineraryButton({
           ref={ref}
           onClose={() => {
             setOpen(false);
+            showSwim(false);
             select(null);
             fail(false);
           }}
@@ -114,7 +119,17 @@ export function ItineraryButton({
                 return (
                   <li key={leg} aria-current={i === today ? "date" : undefined}>
                     {km === null ? (
-                      <div>{summary}</div>
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        className="swim-entry"
+                        onClick={() => {
+                          select(null);
+                          showSwim(true);
+                        }}
+                      >
+                        {summary}
+                      </button>
                     ) : (
                       <button
                         type="button"
@@ -144,6 +159,7 @@ export function ItineraryButton({
           </section>
         </dialog>
       )}
+      {open && swim && <Finale close={() => showSwim(false)} />}
       {open && selected !== null && View && (
         <View
           initial={selected}

@@ -2030,6 +2030,12 @@ button.record-info:disabled {
   padding: 9px 8px;
   line-height: 1.4;
 }
+/* Keep the event row visually plain, with normal keyboard focus. */
+.itinerary-dialog .swim-entry {
+  cursor: default;
+  opacity: 1;
+  -webkit-tap-highlight-color: transparent;
+}
 .itinerary-dialog li + li {
   border-top: 1px solid var(--line);
 }
