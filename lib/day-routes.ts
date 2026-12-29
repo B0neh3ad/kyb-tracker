@@ -1,5 +1,5 @@
 import { approachFor } from "./approach";
-import { itinerary } from "./itinerary";
+import { walks } from "./itinerary";
 import type { PathPoint } from "./path";
 import { dayIndex, distance, type Geo } from "./trip";
 import goals from "./walk-goals.json";
@@ -12,7 +12,7 @@ export type DayRoute = {
 };
 
 export function dayRoutes(points: PathPoint[], today: number) {
-  const days: DayRoute[] = itinerary.map(() => ({
+  const days: DayRoute[] = walks.map(() => ({
     recorded: [],
     planned: [],
     estimated: false,
@@ -34,7 +34,7 @@ export function dayRoutes(points: PathPoint[], today: number) {
   let latestDay = -1;
   for (const p of points) {
     if (p.markerOnly) continue;
-    const index = Math.min(days.length - 1, dayIndex(Date.parse(p.at)));
+    const index = dayIndex(Date.parse(p.at));
     if (!days[index]) continue;
     const lines = days[index].recorded;
     const split = last && (p.bridge || p.segment !== last.segment);

@@ -26,7 +26,8 @@ import {
   X,
 } from "lucide-react";
 import type { PathPoint } from "../../lib/path";
-import { stamp, trip } from "../../lib/trip";
+import { walkEnd } from "../../lib/itinerary";
+import { stamp } from "../../lib/trip";
 import { voyageOf } from "../../lib/voyage";
 import { api, Turtle, useApp, useDeviceReducedMotion, type Data } from "../ui";
 import { Credits } from "./credits";
@@ -111,7 +112,7 @@ export function Diorama({
   onClose: () => void;
 }) {
   const { now } = useApp();
-  const { ended } = trip(now);
+  const ended = now >= walkEnd;
   const reduced = useDeviceReducedMotion();
   const dialog = useRef<HTMLDialogElement>(null);
   const root = useRef<HTMLDivElement>(null);

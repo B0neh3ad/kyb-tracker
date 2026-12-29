@@ -1,3 +1,5 @@
+import { destination } from "../../lib/itinerary";
+import goals from "../../lib/walk-goals.json";
 import type { Geo } from "../../lib/trip";
 
 export type Sight = Geo & {
@@ -188,14 +190,11 @@ export const sights: Sight[] = [
     lift: 3.1,
   },
   {
-    name: "안목해변",
-    story: "도착이에요! 자판기 커피에서 시작된 커피거리가 있어요.",
-    lng: 128.9454,
-    lat: 37.7736,
+    name: destination,
+    story: "서울에서 걸어온 여정의 마지막 지점이에요.",
+    ...goals.at(-1)!,
     quest: "커피 마시며 바다 보기",
     model: "mug",
-    // Afloat, next to the lighthouses.
-    stands: { lng: 128.9514, lat: 37.806 },
     lift: 3.8,
     main: true,
   },

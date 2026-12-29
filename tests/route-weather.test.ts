@@ -26,7 +26,15 @@ test("forecast follows remaining KST walking windows, splitting sunrise, descent
   assert.deepEqual(forecastStops(beachDay + 12 * hour), []);
   assert.deepEqual(
     forecastStops(morning - 72 * hour).map((r) => r.place),
-    ["장평", "진부", "횡계", "대관령 정상", "어흘리", "강릉 시내", "안목해변"],
+    [
+      "장평",
+      "진부",
+      "횡계",
+      "대관령 정상",
+      "어흘리",
+      "사근진해변",
+      "사근진해변",
+    ],
   );
   assert.equal(forecastStops(morning - 5 * hour)[0].place, "횡계");
   assert.deepEqual(forecastStops(morning - 1), forecastStops(morning));
@@ -39,8 +47,8 @@ test("forecast follows remaining KST walking windows, splitting sunrise, descent
     [
       ["대관령 정상", "05:00", "09:00"],
       ["어흘리", "10:00", "13:00"],
-      ["강릉 시내", "14:00", "19:00"],
-      ["안목해변", "07:00", "11:00"],
+      ["사근진해변", "14:00", "19:00"],
+      ["사근진해변", "07:00", "11:00"],
     ],
   );
   assert.equal(forecastStops(morning + 10 * hour)[0].place, "어흘리");
@@ -83,7 +91,7 @@ test("single-location responses work, stale times and missing locations fail clo
   const one = site(beachDay);
   t.mock.method(globalThis, "fetch", async () => Response.json(one));
   const now = beachDay + 8 * hour;
-  assert.equal((await routeWeather(now)).rows[0].place, "안목해변");
+  assert.equal((await routeWeather(now)).rows[0].place, "사근진해변");
   await assert.rejects(routeWeather(morning));
   one.hourly.time[9] -= 86400;
   await assert.rejects(routeWeather(now));
@@ -134,7 +142,7 @@ test("an outage keeps the original timestamp, drops finished stops and recovers"
     assert.equal(data.stale, true);
     assert.deepEqual(
       data.rows.map((row: { place: string }) => row.place),
-      ["어흘리", "강릉 시내", "안목해변"],
+      ["어흘리", "사근진해변", "사근진해변"],
     );
   }
   now += 59_000;

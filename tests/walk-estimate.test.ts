@@ -86,7 +86,7 @@ test("expire after 24 wall-clock hours but exclude the KST night from movement",
 });
 test("a 24-hour horizon does not extend the speed sample or the trip", () => {
   assert.equal(recentWalk(pathFrom([point(-5401, -5401), point(0, 0)])), null);
-  const last = Date.parse("2026-12-30T15:00:00+09:00");
+  const last = Date.parse("2026-12-29T15:00:00+09:00");
   assert.equal(forecastAge(recentWalk(pair(last)), last + 20 * 3600000), null);
 });
 

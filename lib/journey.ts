@@ -2,13 +2,13 @@ import type { PathPoint } from "./path";
 import { day, dayIndex, start, trip } from "./trip";
 import goals from "./walk-goals.json";
 import { planWalk, routeMeters } from "./walk-routes";
-import { itinerary, total } from "./itinerary";
+import { itinerary, total, walkEnd, walks } from "./itinerary";
 
 // Scale each packed day to the distance shown in the itinerary.
 export function plannedKm(meters: number) {
-  let km: number = itinerary[0][1];
+  let km: number = walks[0][1];
   for (const [i, { meters: end }] of goals.entries()) {
-    const length = itinerary[i + 1][1];
+    const length = walks[i + 1][1];
     if (meters < end) {
       if (!i) return km + length - (end - meters) / 1000;
       const from = goals[i - 1].meters;
@@ -28,6 +28,22 @@ export function journeyProgress(points: PathPoint[]) {
   if (!trip(at).open) return null;
   const index = Math.min(dayIndex(at), itinerary.length - 1);
   const [leg, planned] = itinerary[index];
+  if (planned === null) {
+    // A report on the swim day must not undo the previous day's finish.
+    const finish = points.findLast(
+      (p) => !p.markerOnly && Date.parse(p.at) < walkEnd,
+    );
+    const meters = routeMeters(finish ?? last);
+    return {
+      km: meters === null ? null : plannedKm(meters),
+      total,
+      daily: null,
+      goal: 0,
+      leg,
+      forecast: null,
+      at: last.at,
+    };
+  }
   // Use the exact flag position, not the rounded distance in the schedule.
   const destination = goals[index - 1];
   const target = destination ? plannedKm(destination.meters) : planned;

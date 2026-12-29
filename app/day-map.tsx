@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Expand, Flag, X } from "lucide-react";
 import { dayRoutes, type DayRoute } from "../lib/day-routes";
-import { itinerary } from "../lib/itinerary";
+import { destination, walks } from "../lib/itinerary";
 import type { PathPoint } from "../lib/path";
 import { day, stamp, start, type Geo } from "../lib/trip";
 import { sdk, useTrack } from "./map";
 import { useApp } from "./ui";
 
 type View = { maps: any; map: any };
-const end = itinerary.length - 1;
+const end = walks.length - 1;
 function endpoints(route: DayRoute) {
   const first = route.recorded[0]?.[0] ?? route.planned[0];
   const last = route.planned.at(-1) ?? route.recorded.at(-1)?.at(-1);
@@ -84,7 +84,7 @@ function Pins({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [outside, setOutside] = useState(false);
-  const names = itinerary[index][0].split(" → ");
+  const names = walks[index][0].split(" → ");
   const current = days[index];
   const past = !current.planned.length;
   const pins = [
@@ -110,7 +110,7 @@ function Pins({
     {
       point: index !== end && endpoints(days[end])[1],
       active: false,
-      name: "안목해변",
+      name: destination,
       finish: true,
     },
   ].filter((p) => p.point);
@@ -259,7 +259,7 @@ export default function DayMap({
   );
   const route = days[index];
   const available = !!endpoints(route).length;
-  const [name, km] = itinerary[index];
+  const [name, km] = walks[index];
   const at = start + index * day;
   const status = pending
     ? "확인 중"
