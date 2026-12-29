@@ -22,7 +22,7 @@ test("wait at the last report, then follow the itinerary day by day", () => {
   const v = voyageOf([report("23T18:00", goals[1])])!;
   assert.deepEqual(
     v.stops.map((s) => s.day),
-    [3, 4, 5, 6, 7, 8, 9],
+    [3, 4, 5, 6, 7, 8],
   );
   const now = time("23T20:00");
   const t = timetable(v, now);
@@ -52,16 +52,16 @@ test("a place is reached at the first moment the turtle gets that far", () => {
   assert.equal(reachedAt(t, v.stops.at(-1)!.km + 1), t.to);
 });
 
-test("watch sunrise on the pass, stop in town and reach the beach the next morning", () => {
+test("watch sunrise on the pass, finish at Sageunjin the same day", () => {
   const v = voyageOf([report("28T18:00", goals[6])])!;
   const t = timetable(v, time("28T21:00"));
   assert.ok(Math.abs(kmAt(t, time("29T07:38")) - v.summit!) < 1e-6);
   assert.ok(kmAt(t, time("29T05:00")) === 0);
   assert.ok(kmAt(t, time("29T09:00")) > v.summit!);
-  const city = v.stops.at(-2)!;
-  assert.equal(kmAt(t, time("29T20:00")), city.km);
-  assert.equal(kmAt(t, time("30T07:00")), city.km);
-  assert.ok(t.to > time("30T07:00") && t.to < time("30T12:00"));
+  const sageunjin = v.stops.at(-1)!;
+  assert.equal(kmAt(t, time("29T20:00")), sageunjin.km);
+  assert.equal(kmAt(t, time("30T07:00")), sageunjin.km);
+  assert.ok(t.to < time("30T00:00"));
   // Too late for the sunrise: carry on from here at once.
   const late = timetable(v, time("29T09:30"));
   assert.ok(kmAt(late, time("29T11:00")) > 0);

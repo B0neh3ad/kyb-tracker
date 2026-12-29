@@ -21,7 +21,7 @@ function sample(at: string, meters: number) {
 test("match the scheduled distances at all eight packed day boundaries", () => {
   assert.deepEqual(
     goals.map(({ meters }) => Number(plannedKm(meters).toFixed(1))),
-    [53, 85, 120.8, 148.1, 176.7, 195.4, 213.0, 238.9, 244.5],
+    [53, 85, 120.8, 148.1, 176.7, 195.4, 213.0, 245.5],
   );
   assert.equal(plannedKm((goals[0].meters + goals[1].meters) / 2), 69);
   assert.equal(plannedKm(0).toFixed(1), "33.8");
@@ -44,7 +44,7 @@ test("Dec 24 follows the direct road to Hoengseong and Dec 25 starts there", () 
   const arrival = journeyProgress([start, gonggeun, town])!;
   assert.equal(arrival.daily, arrival.goal);
   assert.equal(arrival.goal.toFixed(1), "35.8");
-  assert.equal(arrival.total.toFixed(1), "244.5");
+  assert.equal(arrival.total.toFixed(1), "245.5");
   const next = { ...town, at: sample("25T10:00", 35717).at };
   // The former Saemal junction is more than 2 km south of the direct road.
   assert.equal(routeMeters({ lat: 37.44642, lng: 128.07738 }), null);
@@ -112,15 +112,13 @@ test("off-route locations, empty paths and identical timestamps never invent pro
 });
 
 test("reaching the beach completes the entire plan even ahead of schedule", () => {
-  const j = journeyProgress([
-    { ...sample("28T18:00", 1000), lat: 37.77359, lng: 128.94543 },
-  ])!;
+  const j = journeyProgress([{ ...sample("28T18:00", 1000), ...goals[7] }])!;
   assert.equal(j.km, j.total);
   assert.equal(j.daily, j.goal);
 });
 
 test("advance the plan at each KST midnight without a new track response", () => {
-  for (let i = 1; i < itinerary.length; i++) {
+  for (let i = 1; i < itinerary.length - 1; i++) {
     const midnight = start + i * day;
     const j = journeyProgress([
       { ...sample("23T12:00", 0), at: new Date(midnight - 1).toISOString() },
@@ -142,7 +140,7 @@ test("advance the plan at each KST midnight without a new track response", () =>
   const old = journeyProgress([sample("23T21:00", 0)])!;
   assert.equal(dailyPlan(old, end - day - 1).label, "DAY 9");
   assert.equal(dailyPlan(old, end - day).label, "DAY 10");
-  const late = journeyProgress([{ ...sample("30T10:00", 0), ...goals[8] }])!;
+  const late = journeyProgress([{ ...sample("30T10:00", 0), ...goals[7] }])!;
   assert.equal(late.km, late.total);
   const final = dailyPlan(late, end - 1);
   assert.equal(final.label, "DAY 10");
@@ -206,19 +204,22 @@ test("Hoenggye ends Dec 28 and the sunrise walk counts toward Dec 29 before fore
     lng: 128.75773,
   };
   const morning = journeyProgress([town, next, summit])!;
-  assert.equal(morning.goal.toFixed(1), "25.9");
+  assert.equal(morning.goal.toFixed(1), "32.5");
   assert.ok(Math.abs(morning.daily! - 5.1) < 0.1);
   assert.equal(morning.forecast, null);
   const finish = { ...sample("29T17:00", 0), ...goals[7] };
   const done = journeyProgress([town, next, summit, finish])!;
   assert.equal(done.daily, done.goal);
-  assert.equal(done.km!.toFixed(1), "238.9");
-  assert.ok(done.km! < done.total);
-  const city = { ...sample("30T07:00", 0), ...goals[7] };
-  const beach = { ...sample("30T08:30", 5560), ...goals[8] };
-  const last = journeyProgress([finish, city, beach])!;
-  assert.equal(last.goal.toFixed(1), "5.6");
-  assert.equal(last.daily, last.goal);
+  assert.equal(done.km!.toFixed(1), "245.5");
+  assert.equal(done.km, done.total);
+  const event = dailyPlan(done, end - day);
+  assert.equal(event.leg, "입수");
+  assert.equal(event.daily, null);
+  assert.equal(event.goal, null);
+  assert.equal(event.waiting, false);
+  const swim = { ...sample("30T08:30", 0), lat: 37.80986, lng: 128.9012 };
+  const last = journeyProgress([finish, swim])!;
+  assert.equal(last.daily, null);
   assert.equal(last.km, last.total);
   assert.equal(last.forecast, null);
   assert.equal(dailyPlan(last, end).date, "12.30");

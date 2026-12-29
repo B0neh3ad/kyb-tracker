@@ -1,4 +1,5 @@
 import type { PathPoint } from "./path";
+import { walkEnd } from "./itinerary";
 import { day, distance, trip } from "./trip";
 
 const minute = 60_000;
@@ -18,7 +19,9 @@ export const maxTravelMeters = (sleep - wake) * maxSpeed * 1000;
 
 export function walkingHours(now: number) {
   const localHour = new Date(now + kst).getUTCHours();
-  return localHour >= wake && localHour < sleep && trip(now).open;
+  return (
+    localHour >= wake && localHour < sleep && trip(now).open && now < walkEnd
+  );
 }
 
 // A long gap can include breaks. Blend its average with the median of

@@ -62,12 +62,12 @@ test("off route, choose an upcoming anchor and stop at 500 metres", () => {
   assert.equal(planWalk(pair())!.kind, "route");
 });
 test("stop at the destination and never predict after bedtime", () => {
-  const finalDay = Date.parse("2026-12-30T12:00:00+09:00");
-  const plan = planWalk(pair(128.94543, 37.7732, finalDay))!;
+  const finalDay = Date.parse("2026-12-29T12:00:00+09:00");
+  const plan = planWalk(pair(128.899, 37.81176, finalDay, -1))!;
   const last = project(plan, finalDay + 120000)!;
   assert.equal(last.stopped, true);
-  assert.equal(distance(last, { lat: 37.77359, lng: 128.94543 }), 0);
-  assert.equal(planWalk(pair(128.94543, 37.77359, finalDay)), null);
+  assert.equal(distance(last, goals[7]), 0);
+  assert.equal(planWalk(pair(goals[7].lng, goals[7].lat, finalDay)), null);
   const night = Date.parse("2026-12-23T23:00:00+09:00");
   const late = planWalk(pair(undefined, undefined, night - 60000))!;
   assert.ok(project(late, night - 1));
@@ -182,13 +182,11 @@ test("an alternative ends at its own day's goal despite its different mileage", 
   assert.equal(distance(end, goals[0]), 0);
 });
 
-test("the Dec 29 forecast waits downtown for new Dec 30 reports", () => {
+test("no walking forecast carries over to the swim day", () => {
   const at = Date.parse("2026-12-29T15:00:00+09:00");
-  const plan = planWalk(pair(128.89684, 37.75264, at))!;
   const morning = Date.parse("2026-12-30T10:30:00+09:00");
-  assert.equal(project(plan, morning)?.atGoal, true);
-  assert.equal(distance(project(plan, morning)!, goals[7]), 0);
-  assert.equal(planWalk(pair(128.89957, 37.75372, at)), null);
-  const next = planWalk(pair(128.89957, 37.75372, morning))!;
-  assert.equal(distance(next.line.at(-1)!, goals[8]), 0);
+  const plan = planWalk(pair(128.9012, 37.80986, at, -1))!;
+  assert.equal(distance(plan.line.at(-1)!, goals[7]), 0);
+  assert.equal(project(plan, morning), null);
+  assert.equal(planWalk(pair(128.9012, 37.80986, morning, -1)), null);
 });

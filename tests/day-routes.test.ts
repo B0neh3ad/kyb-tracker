@@ -80,10 +80,14 @@ test("Dec 28 and 29 meet at Hoenggye rotary before the sunrise climb", () => {
   assert.ok(days[8].planned.some((point) => distance(point, summit) < 10));
 });
 
-test("the morning beach leg starts at the downtown finish with no overnight gap", () => {
+test("the walking map ends at Sageunjin and skips swim-day reports", () => {
   const { days } = dayRoutes([], 8);
-  const town = days[8].planned.at(-1)!;
-  assert.equal(distance(town, days[9].planned[0]), 0);
-  assert.ok(distance(town, { lat: 37.75367, lng: 128.89897 }) < 20);
-  assert.equal(distance(days[9].planned.at(-1)!, goals[8]), 0);
+  assert.equal(days.length, 9);
+  const sageunjin = days[8].planned.at(-1)!;
+  assert.ok(distance(sageunjin, { lat: 37.81221, lng: 128.8985 }) < 20);
+  const finish = sample(8);
+  const swim = { ...sample(9), lat: 37.812, lng: 128.898 };
+  const after = dayRoutes([finish, swim], 9);
+  assert.deepEqual(after.days[8].recorded, [[finish]]);
+  assert.deepEqual(after.days[8].planned, []);
 });

@@ -1,18 +1,19 @@
 import { z } from "zod";
 import { plannedGoal } from "./daily-goal";
-import { itinerary, passDay } from "./itinerary";
+import { itinerary, passDay, walks } from "./itinerary";
 import { day, dayIndex, start, trip } from "./trip";
 import { condition } from "./weather";
 
 const hour = 3600_000;
 
 // Representative walking hours in Korea, not predicted arrival times.
-// Separate the sunrise climb, descent and city from the next morning at the coast.
+// Separate the sunrise climb, descent and Sageunjin from the next morning at the coast.
 export function forecastStops(now: number) {
   if (!trip(now).open) return [];
   return itinerary.flatMap((_, index) => {
     if (index < dayIndex(now)) return [];
-    const goal = plannedGoal(index);
+    const swim = index === walks.length;
+    const goal = plannedGoal(swim ? index - 1 : index);
     if (!goal) return [];
     const midnight = start + index * day;
     const windows =
@@ -28,7 +29,7 @@ export function forecastStops(now: number) {
             { place: "어흘리", lat: 37.7095, lng: 128.781, from: 10, to: 13 },
             { place: goal.destination, ...goal, from: 14, to: 19 },
           ]
-        : index === itinerary.length - 1
+        : swim
           ? [{ place: goal.destination, ...goal, from: 7, to: 11 }]
           : [{ place: goal.destination, ...goal, from: 10, to: 19 }];
     return windows.flatMap(({ place, lat, lng, from, to }) => {

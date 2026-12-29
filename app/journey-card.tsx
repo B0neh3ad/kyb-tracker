@@ -6,14 +6,14 @@ import {
   X,
   createLucideIcon,
 } from "lucide-react";
-import { dailyPlan, departure } from "../lib/itinerary";
+import { dailyPlan, departure, destination } from "../lib/itinerary";
 import type { Journey } from "../lib/journey";
 import { ItineraryButton } from "./itinerary-button";
 import { currentSpeed, walkingHours } from "../lib/walk-estimate";
 import { trip } from "../lib/trip";
 
-function percent(km: number | null, goal: number) {
-  if (km === null) return "—";
+function percent(km: number | null, goal: number | null) {
+  if (km === null || goal === null) return "—";
   return goal === 0 ? "100.0%" : ((100 * km) / goal).toFixed(1) + "%";
 }
 
@@ -126,7 +126,7 @@ export function JourneyCard({
             <JourneyBar value={overall} endpoints />
             <span>
               <span className="sr-only">
-                {departure}에서 강릉 안목해변까지 전체 진행률{" "}
+                {departure}에서 강릉 {destination}까지 전체 진행률{" "}
               </span>
               {overall}
             </span>
@@ -166,7 +166,9 @@ export function JourneyCard({
               <JourneyBar value={overall} endpoints />
               <small className="row justify-between mt-2 mb-4">
                 <span>{departure}</span>
-                <span>안목해변까지 {(total - km).toFixed(1)} km</span>
+                <span>
+                  {destination}까지 {(total - km).toFixed(1)} km
+                </span>
               </small>
             </>
           )}
@@ -177,7 +179,7 @@ export function JourneyCard({
             </span>
             <ChevronRight className="ml-auto" size={16} />
           </ItineraryButton>
-          {showDaily && (
+          {showDaily && goal !== null && (
             <>
               <div className="row justify-between mt-4">
                 {date} 진행률<b>{dailyPercent}</b>
@@ -198,7 +200,7 @@ export function JourneyCard({
               )}
             </>
           )}
-          {showSpeed && (
+          {showSpeed && goal !== null && (
             <>
               <div className="row relative mt-4">
                 현재 예상 속도

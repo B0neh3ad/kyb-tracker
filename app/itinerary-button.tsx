@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
-import { departure, itinerary, total } from "../lib/itinerary";
+import { departure, destination, itinerary, total } from "../lib/itinerary";
 import { day, dayIndex, start } from "../lib/trip";
 
 import type DayMap from "./day-map";
@@ -92,37 +92,47 @@ export function ItineraryButton({
                 </button>
               </div>
               <div className="row justify-between">
-                <b>{departure} → 안목해변</b>
+                <b>
+                  {departure} → {destination}
+                </b>
                 <span>
                   {itinerary.length}일 · {total.toFixed(1)} km
                 </span>
               </div>
             </div>
             <ol>
-              {itinerary.map(([leg, km, note], i) => (
-                <li key={leg} aria-current={i === today ? "date" : undefined}>
-                  <button
-                    type="button"
-                    aria-haspopup="dialog"
-                    aria-busy={selected === i && !View}
-                    onClick={() => {
-                      fail(false);
-                      select(i);
-                    }}
-                  >
+              {itinerary.map(([leg, km], i) => {
+                const summary = (
+                  <>
                     <b>
                       DAY {i + 1}
                       <small>{dateLabel(i)}</small>
                     </b>
-                    <span>
-                      {leg}
-                      {note && <small className="block">{note}</small>}
-                    </span>
-                    <b>{km} km</b>
-                    <ChevronRight size={16} />
-                  </button>
-                </li>
-              ))}
+                    <span>{leg}</span>
+                  </>
+                );
+                return (
+                  <li key={leg} aria-current={i === today ? "date" : undefined}>
+                    {km === null ? (
+                      <div>{summary}</div>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        aria-busy={selected === i && !View}
+                        onClick={() => {
+                          fail(false);
+                          select(i);
+                        }}
+                      >
+                        {summary}
+                        <b>{km} km</b>
+                        <ChevronRight size={16} />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
             </ol>
             <small className="mt-3">
               {failed
