@@ -20,6 +20,7 @@ import { trip, tabs } from "../lib/trip";
 import { loadFont, useCachedFont } from "./typography";
 import { useAutoShare } from "./auto-share";
 import { planEnd } from "../lib/itinerary";
+import { ArrivalBanner } from "./arrival-banner";
 import { ItineraryButton } from "./itinerary-button";
 import { Tracker, Report, prepareMap, useTrack } from "./map";
 import { Account } from "./account";
@@ -285,6 +286,7 @@ export default function Page() {
           </div>
         ) : (
           <>
+            <ArrivalBanner active={live && !arg.pin} now={now} />
             {main && (
               <header>
                 <button className="brand" onClick={() => home(tabs[0])}>

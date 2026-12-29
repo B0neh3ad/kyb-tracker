@@ -3457,3 +3457,76 @@ button.record-info:disabled {
   color: white;
   box-shadow: 0 2px 5px #113c3320;
 }
+
+dialog.arrival-banner {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(360px, 100vw - 36px);
+  max-height: calc(100dvh - 36px);
+  border: 0;
+  border-radius: 24px;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 14px 60px #072f3340;
+  text-align: center;
+}
+.arrival-banner::backdrop {
+  background: #082b3091;
+}
+.arrival-art {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.arrival-message {
+  padding: 14px 22px 19px;
+  background: linear-gradient(#fff6e2, #fff 56%);
+}
+.arrival-message h2 {
+  font-size: clamp(24px, 7.5vw, 29px);
+  font-weight: 820;
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+.arrival-message p {
+  font-size: 15px;
+  margin: 8px 0 17px;
+  color: #416156;
+}
+.arrival-message .primary {
+  min-height: 48px;
+  background: var(--green);
+}
+.arrival-options {
+  border-top: 1px solid var(--line);
+  padding-inline: 20px 12px;
+  justify-content: space-between;
+}
+.arrival-options label {
+  cursor: pointer;
+  color: #466357;
+  min-height: 54px;
+  gap: 8px;
+}
+.arrival-options button {
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 48px;
+  padding-inline: 11px;
+}
+@media (max-height: 460px) {
+  .arrival-art {
+    height: 78px;
+    background: #fff6e2;
+  }
+  .arrival-message {
+    padding-block: 6px 12px;
+  }
+  .arrival-message p {
+    margin-block: 4px 10px;
+  }
+}

@@ -6,7 +6,7 @@ import { day, dayIndex, start } from "../lib/trip";
 
 import type DayMap from "./day-map";
 
-const Finale = dynamic(() => import("./finale"), { ssr: false });
+export const Finale = dynamic(() => import("./finale"), { ssr: false });
 
 function dateLabel(index: number) {
   const date = new Date(start + index * day + 9 * 3600000);
