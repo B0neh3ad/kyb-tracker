@@ -19,7 +19,9 @@ export const walks = [
 ] as const;
 // The last calendar day has an event but no walking leg.
 export const itinerary = [...walks, ["입수", null]] as const;
-export const walkEnd = start + walks.length * day;
+// The 17:57 KST report was confirmed as the finish at Sageunjin.
+// The public point is about 208 m from the planned pin on the same beach.
+export const walkEnd = Date.parse("2026-12-29T17:57:00+09:00");
 export const passDay = dayIndex(Date.parse("2026-12-29T00:00:00+09:00"));
 export const planEnd = start + itinerary.length * day;
 export const total = walks.reduce((sum, [, km]) => sum + km, 0);

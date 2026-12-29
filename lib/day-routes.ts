@@ -1,5 +1,5 @@
 import { approachFor } from "./approach";
-import { walks } from "./itinerary";
+import { walkEnd, walks } from "./itinerary";
 import type { PathPoint } from "./path";
 import { dayIndex, distance, type Geo } from "./trip";
 import goals from "./walk-goals.json";
@@ -45,6 +45,7 @@ export function dayRoutes(points: PathPoint[], today: number) {
     last = p;
     latestDay = index;
   }
+  if (last && Date.parse(last.at) >= walkEnd) return { days, last };
   const progress = last && routeMeters(last);
   for (let i = 1; i < days.length; i++) {
     const route = days[i];

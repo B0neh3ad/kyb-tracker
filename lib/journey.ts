@@ -29,13 +29,9 @@ export function journeyProgress(points: PathPoint[]) {
   const index = Math.min(dayIndex(at), itinerary.length - 1);
   const [leg, planned] = itinerary[index];
   if (planned === null) {
-    // A report on the swim day must not undo the previous day's finish.
-    const finish = points.findLast(
-      (p) => !p.markerOnly && Date.parse(p.at) < walkEnd,
-    );
-    const meters = routeMeters(finish ?? last);
+    // Swim-day reports cannot reopen the completed walk.
     return {
-      km: meters === null ? null : plannedKm(meters),
+      km: total,
       total,
       daily: null,
       goal: 0,
@@ -48,7 +44,9 @@ export function journeyProgress(points: PathPoint[]) {
   const destination = goals[index - 1];
   const target = destination ? plannedKm(destination.meters) : planned;
   const meters = routeMeters(last);
-  const km = meters === null ? null : plannedKm(meters);
+  // Keep the recorded location and distance intact, including later detours.
+  const finished = at >= walkEnd;
+  const km = finished ? total : meters === null ? null : plannedKm(meters);
 
   // Keep the scheduled destination, but start from today's first public
   // position on the route, even if yesterday ended short of its goal.
@@ -69,11 +67,11 @@ export function journeyProgress(points: PathPoint[]) {
 
   // Share only the forecast parameters. The speed display doesn't need
   // the route geometry, even when the map overlay is switched off.
-  const plan = planWalk(points);
+  const plan = finished ? null : planWalk(points);
   return {
     km,
     total,
-    daily,
+    daily: finished ? goal : daily,
     goal,
     leg,
     forecast: plan

@@ -239,3 +239,30 @@ test("Hoenggye stops the speed card and the pin at the same instant", () => {
   assert.equal(project(plan, at)?.atGoal, true);
   assert.ok(journey.daily! < journey.goal);
 });
+
+test("confirmed beach arrival completes the day and the trip without moving the public pin", () => {
+  const start = { ...sample("29T05:30", 0), ...goals[6] };
+  const coast = { lat: 37.81079, lng: 128.90002 };
+  const before = { ...sample("29T17:56:59", 32000), ...coast };
+  const finish = { ...sample("29T17:57", 32100), ...coast };
+  const earlier = journeyProgress([start, before])!;
+  assert.ok(earlier.km! < earlier.total);
+  assert.ok(earlier.daily! < earlier.goal);
+  const points = [start, finish];
+  const original = structuredClone(points);
+  for (const track of [
+    points,
+    [...points, { ...sample("29T19:00", 33900), lat: 37.75 }],
+  ]) {
+    const done = journeyProgress(track)!;
+    assert.equal(done.km, done.total);
+    assert.equal(done.goal, earlier.goal);
+    assert.equal(done.daily, done.goal);
+    assert.equal(done.forecast, null);
+  }
+  assert.deepEqual(points, original);
+  const swim = journeyProgress([...points, sample("30T08:01", 34000)])!;
+  assert.equal(swim.km, swim.total);
+  assert.equal(swim.daily, null);
+  assert.equal(swim.forecast, null);
+});
