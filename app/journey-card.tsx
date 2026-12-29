@@ -200,7 +200,7 @@ export function JourneyCard({
               )}
             </>
           )}
-          {showSpeed && goal !== null && (
+          {showSpeed && goal !== null && km !== total && (
             <>
               <div className="row relative mt-4">
                 현재 예상 속도

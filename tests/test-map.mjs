@@ -22,6 +22,12 @@ const click = (name) =>
   page.getByRole("button", { name, exact: true }).first().click();
 const link = page.getByText("테스트 지도", { exact: true });
 try {
+  await page.addLocatorHandler(
+    page.locator(".arrival-banner"),
+    async (banner) => {
+      await banner.getByRole("button", { name: "닫기", exact: true }).click();
+    },
+  );
   await page.route(site + "/api", (route) => {
     const req = route.request();
     if (req.method() === "GET")

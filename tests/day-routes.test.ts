@@ -91,3 +91,13 @@ test("the walking map ends at Sageunjin and skips swim-day reports", () => {
   assert.deepEqual(after.days[8].recorded, [[finish]]);
   assert.deepEqual(after.days[8].planned, []);
 });
+
+test("the confirmed finish leaves no planned tail on the recorded beach walk", () => {
+  const beach = { ...sample(8), lat: 37.81079, lng: 128.90002 };
+  const arrival = { ...beach, at: "2026-12-29T17:57:00+09:00" };
+  assert.ok(dayRoutes([beach], 8).days[8].planned.length > 0);
+  const { days, last } = dayRoutes([arrival], 8);
+  assert.equal(last, arrival);
+  assert.deepEqual(days[8].recorded, [[arrival]]);
+  assert.deepEqual(days[8].planned, []);
+});

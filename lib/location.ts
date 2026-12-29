@@ -191,7 +191,7 @@ export async function location(c: Context, a: string, b: any) {
       from kyb.points t where ${visible} and (${target}::uuid is null or t.id=${target}) order by at desc,segment desc limit 1`,
     );
     if (!p) return { points: [], version: "" };
-    const version = "roads-v2:" + p.id + ":" + p.n;
+    const version = "roads-v3:" + p.id + ":" + p.n;
     if (version === b.version) return { unchanged: true };
     const samples = await rows(
       tx,
