@@ -174,9 +174,9 @@ export type Plan = {
   limit: number;
 };
 // Keep the last report's KST destination even if the forecast resumes
-// after a night. Day 2 is the first packed leg, and Day 10 has no new leg.
+// after a night. Day 2 is the first packed leg.
 function forecastGoal(walk: Walk) {
-  return goals[Math.min(dayIndex(walk.at) - 1, goals.length - 1)];
+  return goals[dayIndex(walk.at) - 1];
 }
 
 function follow(walk: Walk, hit: Match): Plan | null {

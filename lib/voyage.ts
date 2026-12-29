@@ -1,6 +1,6 @@
 import { approachFor } from "./approach";
 import type { PathPoint } from "./path";
-import { planEnd } from "./itinerary";
+import { passDay } from "./itinerary";
 import { day, distance, start, type Geo } from "./trip";
 import goals from "./walk-goals.json";
 import { roadAhead, routeMeters } from "./walk-routes";
@@ -29,9 +29,9 @@ const pace = 4.3;
 const wake = 10,
   sleep = 23;
 const pass = { lat: 37.6847, lng: 128.7577 };
-// Reserve the morning of the final walking day for the pass.
-const dawn = planEnd - day + 7 * hour + 20 * 60_000;
-const afterDawn = planEnd - day + 8 * hour;
+// The sunrise stop belongs to the descent into Gangneung.
+const dawn = start + passDay * day + 7 * hour + 20 * 60_000;
+const afterDawn = start + passDay * day + 8 * hour;
 
 export function voyageOf(points: PathPoint[], ended = false): Voyage | null {
   const reports = points.filter((p) => !p.markerOnly);
@@ -114,7 +114,7 @@ export function timetable({ recorded, stops, summit }: Voyage, now: number) {
   }
   if (stops.length) wait(now);
   for (const stop of stops) {
-    if (summit !== null && stop === stops.at(-1) && km < summit) {
+    if (summit !== null && stop.day === passDay && km < summit) {
       // Leave early enough to watch the sunrise from the pass.
       const leave = dawn - ((summit - km) / pace) * hour;
       if (leave >= at) {

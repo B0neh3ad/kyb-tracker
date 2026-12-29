@@ -34,7 +34,8 @@ import {
   useData,
   postPhoto,
 } from "./ui";
-import { stamp, day, dayIndex } from "../lib/trip";
+import { stamp, day, dayIndex, start } from "../lib/trip";
+import { planEnd } from "../lib/itinerary";
 import { useTrack, usePlace } from "./map";
 function mark(id: string) {
   localStorage.setItem("read:" + id, String(Date.now()));
@@ -932,7 +933,9 @@ export function Social() {
             <Avatar size={80} u={{ role: "owner" }} />
             <div>
               <Name u={{ nickname: "김용범", role: "owner" }} />
-              <small>12.21 → 12.29</small>
+              <small>
+                {stamp(start).slice(0, 5)} → {stamp(planEnd - 1).slice(0, 5)}
+              </small>
             </div>
           </div>
         )}

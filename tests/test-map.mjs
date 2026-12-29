@@ -273,7 +273,7 @@ try {
   now = midnight - 1;
   journey = {
     at: points.at(-1).at,
-    total: 244.3,
+    total: 244.5,
     km: 48,
     daily: 20,
     goal: 25,
@@ -292,7 +292,7 @@ try {
   await detail.locator(".journey-leg").click();
   const selected = page.locator('li[aria-current="date"]');
   await selected.getByText("12.22").waitFor();
-  await page.getByText("9일 · 244.3 km", { exact: true }).waitFor();
+  await page.getByText("10일 · 244.5 km", { exact: true }).waitFor();
   const reports = () => calls.filter((a) => a === "track").length;
   const beforeMidnight = reports();
   await page.clock.setFixedTime(midnight);
@@ -312,14 +312,18 @@ try {
     ["12.26", "장평", "둔내 → 장평", "28.6"],
     ["12.27", "진부", "장평 → 진부", "18.7"],
     ["12.28", "횡계", "진부 → 횡계", "17.6"],
-    ["12.29", "안목해변", "횡계 → 대관령 정상(일출) → 안목해변", "31.3"],
+    ["12.29", "강릉 시내", "횡계 → 대관령 정상(일출) → 강릉 시내", "25.9"],
+    ["12.30", "안목해변", "강릉 시내 → 안목해변", "5.6"],
   ]) {
     await page.clock.setFixedTime(
       Date.parse("2026-12-" + date.slice(3) + "T00:00:00+09:00"),
     );
     await selected.getByText(date).waitFor({ timeout: 2500 });
     assert.equal(await goal.innerText(), "오늘 목표 · " + destination);
-    assert.equal(await selected.locator("span").innerText(), leg);
+    assert.deepEqual(
+      (await selected.locator("span").innerText()).split("\n"),
+      date === "12.30" ? [leg, "아침 · 동해 입수 예정"] : [leg],
+    );
     assert.equal(await selected.locator("b").last().innerText(), km + " km");
   }
   assert.equal(reports(), beforeMidnight);

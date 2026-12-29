@@ -99,7 +99,7 @@ export function ItineraryButton({
               </div>
             </div>
             <ol>
-              {itinerary.map(([leg, km], i) => (
+              {itinerary.map(([leg, km, note], i) => (
                 <li key={leg} aria-current={i === today ? "date" : undefined}>
                   <button
                     type="button"
@@ -114,7 +114,10 @@ export function ItineraryButton({
                       DAY {i + 1}
                       <small>{dateLabel(i)}</small>
                     </b>
-                    <span>{leg}</span>
+                    <span>
+                      {leg}
+                      {note && <small className="block">{note}</small>}
+                    </span>
                     <b>{km} km</b>
                     <ChevronRight size={16} />
                   </button>

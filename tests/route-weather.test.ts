@@ -6,6 +6,7 @@ import { end, start, stamp } from "../lib/trip";
 
 const hour = 3600_000;
 const morning = Date.parse("2026-12-29T00:00:00+09:00");
+const beachDay = morning + 24 * hour;
 function site(at: number) {
   return {
     hourly: {
@@ -21,10 +22,11 @@ function site(at: number) {
 test("forecast follows remaining KST walking windows, splitting sunrise, descent and coast", () => {
   assert.deepEqual(forecastStops(start - 1), []);
   assert.deepEqual(forecastStops(end), []);
-  assert.deepEqual(forecastStops(morning + 24 * hour), []);
+  assert.equal(forecastStops(beachDay)[0].first, beachDay + 7 * hour);
+  assert.deepEqual(forecastStops(beachDay + 12 * hour), []);
   assert.deepEqual(
     forecastStops(morning - 72 * hour).map((r) => r.place),
-    ["장평", "진부", "횡계", "대관령 정상", "어흘리", "안목해변"],
+    ["장평", "진부", "횡계", "대관령 정상", "어흘리", "강릉 시내", "안목해변"],
   );
   assert.equal(forecastStops(morning - 5 * hour)[0].place, "횡계");
   assert.deepEqual(forecastStops(morning - 1), forecastStops(morning));
@@ -37,15 +39,16 @@ test("forecast follows remaining KST walking windows, splitting sunrise, descent
     [
       ["대관령 정상", "05:00", "09:00"],
       ["어흘리", "10:00", "13:00"],
-      ["안목해변", "14:00", "19:00"],
+      ["강릉 시내", "14:00", "19:00"],
+      ["안목해변", "07:00", "11:00"],
     ],
   );
   assert.equal(forecastStops(morning + 10 * hour)[0].place, "어흘리");
-  assert.deepEqual(forecastStops(morning + 20 * hour), []);
+  assert.deepEqual(forecastStops(morning + 20 * hour), forecastStops(beachDay));
 });
 
 test("one request aggregates each stop without leaking elapsed or off-window extremes", async (t) => {
-  const sites = [site(morning), site(morning), site(morning)];
+  const sites = [site(morning), site(morning), site(morning), site(beachDay)];
   const h = sites[0].hourly;
   h.weather_code[5] = 95;
   h.weather_code[7] = 71;
@@ -60,7 +63,7 @@ test("one request aggregates each stop without leaking elapsed or off-window ext
   const { rows } = await routeWeather(morning + 6.5 * hour);
   assert.equal(mock.mock.callCount(), 1);
   const params = new URL(String(mock.mock.calls[0].arguments[0])).searchParams;
-  assert.equal(params.get("latitude")?.split(",").length, 3);
+  assert.equal(params.get("latitude")?.split(",").length, 4);
   assert.equal(params.get("wind_speed_unit"), "ms");
   assert.equal(params.get("timezone"), "Asia/Seoul");
   assert.deepEqual(rows[0].weather, {
@@ -72,15 +75,17 @@ test("one request aggregates each stop without leaking elapsed or off-window ext
   });
   assert.equal(rows[1].weather, null);
   assert.equal(rows[2].weather?.sky, "맑음");
+  assert.equal(rows[3].weather?.sky, "맑음");
+  assert.equal(params.get("forecast_days"), "2");
 });
 
 test("single-location responses work, stale times and missing locations fail closed", async (t) => {
-  const one = site(morning);
+  const one = site(beachDay);
   t.mock.method(globalThis, "fetch", async () => Response.json(one));
-  const now = morning + 15 * hour;
+  const now = beachDay + 8 * hour;
   assert.equal((await routeWeather(now)).rows[0].place, "안목해변");
   await assert.rejects(routeWeather(morning));
-  one.hourly.time[17] -= 86400;
+  one.hourly.time[9] -= 86400;
   await assert.rejects(routeWeather(now));
 });
 
@@ -90,7 +95,7 @@ test("the shared forecast expires at KST midnight even when the same stops remai
   const request = t.mock.method(globalThis, "fetch", async () => {
     const pass = site(morning);
     pass.hourly.weather_code[6] = now < morning ? 1 : 71;
-    return Response.json([pass, site(morning), site(morning)]);
+    return Response.json([pass, site(morning), site(morning), site(beachDay)]);
   });
   const before = await GET();
   assert.match(before.headers.get("Cache-Control")!, /max-age=5,/);
@@ -109,9 +114,13 @@ test("an outage keeps the original timestamp, drops finished stops and recovers"
   let online = true;
   const request = t.mock.method(globalThis, "fetch", async () => {
     if (!online) throw Error("network down");
-    return Response.json(forecastStops(now).map(() => site(morning)));
+    return Response.json(
+      forecastStops(now).map((s) =>
+        site(s.first >= beachDay ? beachDay : morning),
+      ),
+    );
   });
-  assert.equal((await (await GET()).json()).rows.length, 3);
+  assert.equal((await (await GET()).json()).rows.length, 4);
   online = false;
   now += hour / 2;
   const group = await Promise.all(Array.from({ length: 20 }, () => GET()));
@@ -125,7 +134,7 @@ test("an outage keeps the original timestamp, drops finished stops and recovers"
     assert.equal(data.stale, true);
     assert.deepEqual(
       data.rows.map((row: { place: string }) => row.place),
-      ["어흘리", "안목해변"],
+      ["어흘리", "강릉 시내", "안목해변"],
     );
   }
   now += 59_000;
@@ -148,7 +157,7 @@ test("a saved forecast stops being usable two hours after the actual success", a
   t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "fetch", async () =>
     now === at
-      ? Response.json([site(morning), site(morning)])
+      ? Response.json([site(morning), site(morning), site(beachDay)])
       : Response.json({}),
   );
   assert.equal((await GET()).status, 200);
@@ -159,13 +168,13 @@ test("a saved forecast stops being usable two hours after the actual success", a
 });
 
 test("an unavailable forecast is cached once, concurrent retries share one refresh", async (t) => {
-  let now = morning + 15 * hour;
+  let now = beachDay + 8 * hour;
   t.mock.method(Date, "now", () => now);
   let offline = true;
   const mock = t.mock.method(globalThis, "fetch", async () =>
     offline
       ? new Response(null, { status: 503 })
-      : Response.json(site(morning)),
+      : Response.json(site(beachDay)),
   );
   const failure = await GET();
   assert.equal(failure.status, 503);
