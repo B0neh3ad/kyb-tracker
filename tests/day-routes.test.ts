@@ -79,3 +79,11 @@ test("Dec 28 and 29 meet at Hoenggye rotary before the sunrise climb", () => {
   const summit = { lat: 37.68472, lng: 128.75773 };
   assert.ok(days[8].planned.some((point) => distance(point, summit) < 10));
 });
+
+test("the morning beach leg starts at the downtown finish with no overnight gap", () => {
+  const { days } = dayRoutes([], 8);
+  const town = days[8].planned.at(-1)!;
+  assert.equal(distance(town, days[9].planned[0]), 0);
+  assert.ok(distance(town, { lat: 37.75367, lng: 128.89897 }) < 20);
+  assert.equal(distance(days[9].planned.at(-1)!, goals[8]), 0);
+});

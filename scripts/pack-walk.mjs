@@ -1,4 +1,4 @@
-// Offline only. Input: one saved walking result per day (22.json … 29.json).
+// Offline only. Input: one saved walking result per day (22.json … 30.json).
 // Keep only route geometry. No tracker samples, POI details or credentials.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,7 +8,7 @@ const source = process.argv[2];
 if (!source) throw Error("Usage: node scripts/pack-walk.mjs <directory>");
 const approach = process.argv[3] === "--approach";
 const days = Array.from(
-  { length: approach ? 2 : 8 },
+  { length: approach ? 2 : 9 },
   (_, i) =>
     JSON.parse(
       readFileSync(join(source, (approach ? 21 : 22) + i + ".json"), "utf8"),
@@ -191,6 +191,13 @@ const hoenggye = "횡계로터리";
 assert.equal(recommended[6].legs.at(-1).steps.at(-1).turnDesc, hoenggye);
 assert.equal(recommended[7].legs[0].steps[0].turnDesc, hoenggye);
 assert.equal(recommended[7].legs[0].steps.at(-1).turnDesc, "대관령정상");
+const city = "강릉 중앙시장";
+assert.equal(recommended[7].legs.at(-1).steps.at(-1).turnDesc, city);
+assert.equal(recommended[8].legs[0].steps[0].turnDesc, city);
+assert.equal(
+  recommended[8].legs.at(-1).steps.at(-1).turnDesc,
+  "안목해변정류장",
+);
 const main = pack(recommended, true);
 const alternatives = days.flatMap((routes) =>
   routes

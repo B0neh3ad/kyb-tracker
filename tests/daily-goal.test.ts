@@ -17,6 +17,7 @@ test("each goal matches its packed endpoint and advances at KST midnight", () =>
     assert.ok(Math.abs(routeMeters(goal)! - meters) < 2);
   }
   assert.equal(plannedGoal(0), null);
-  assert.equal(plannedGoal(8)?.destination, "안목해변");
-  assert.equal(plannedGoal(9), null);
+  assert.equal(plannedGoal(8)?.destination, "강릉 시내");
+  assert.equal(plannedGoal(9)?.destination, "안목해변");
+  assert.equal(plannedGoal(10), null);
 });
